@@ -1,0 +1,951 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Połączenie z Claude: osobny klucz z uprawnieniami, które wybiera administrator.
+ *
+ * Claude używa go z czatu, żeby tworzyć i zmieniać strony, ustawiać stronę główną, dodawać produkty z cenami
+ * i czytać statystyki. Nie zna hasła administratora. Klucz działa tylko w adresach /lejek/v1/agent/…,
+ * nie daje wejścia do panelu ani do innych części WordPressa. Każde użycie trafia do dziennika.
+ *
+ * Czego Claude nie może: usuwać stron ani produktów, zmieniać ustawień i kluczy Stripe, robić zwrotów,
+ * instalować wtyczek, zarządzać użytkownikami.
+ */
+class Lejek_Agent {
+
+	const OPTION    = 'lejek_agent';
+	const LOG       = 'lejek_agent_log';
+	const NS        = 'lejek/v1';
+	const BASE      = '/agent';
+	const MAX_FAILS = 20;  // błędnych prób z jednego IP na 15 minut
+	const RATE      = 120; // zapytań na minutę
+
+	/** ID administratora, w którego imieniu działa klucz, gdy bieżące zapytanie przeszło weryfikację. */
+	private static $owner = 0;
+
+	public static function init() {
+		add_filter( 'rest_authentication_errors', array( __CLASS__, 'authenticate' ), 999 );
+		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
+		add_action( 'admin_post_lejek_agent_token', array( __CLASS__, 'handle_token' ) );
+		add_action( 'admin_post_lejek_agent_revoke', array( __CLASS__, 'handle_revoke' ) );
+		add_action( 'admin_post_lejek_agent_perms', array( __CLASS__, 'handle_perms' ) );
+	}
+
+	/* ---------- Ustawienia ---------- */
+
+	/** Uprawnienie => [opis, domyślnie włączone]. */
+	public static function perms_labels() {
+		return array(
+			'read'     => array( 'Podgląd: strony, produkty, statystyki', true ),
+			'pages'    => array( 'Tworzenie i edycja stron (jako szkic)', true ),
+			'publish'  => array( 'Publikowanie stron i zmiany na opublikowanych stronach', true ),
+			'home'     => array( 'Ustawianie strony głównej', true ),
+			'products' => array( 'Produkty i ceny (zakładają się też w Stripe)', true ),
+			'orders'   => array( 'Zamówienia z danymi klientów (imię, e-mail, telefon)', false ),
+		);
+	}
+
+	public static function settings() {
+		$defaults = array(
+			'hash'    => '',
+			'hint'    => '',
+			'user'    => 0,
+			'created' => 0,
+			'used'    => 0,
+			'perms'   => array(),
+		);
+		$a        = get_option( self::OPTION, array() );
+		$a        = wp_parse_args( is_array( $a ) ? $a : array(), $defaults );
+		$a['perms'] = is_array( $a['perms'] ) ? $a['perms'] : array();
+		foreach ( self::perms_labels() as $key => $label ) {
+			$a['perms'][ $key ] = isset( $a['perms'][ $key ] ) ? (bool) $a['perms'][ $key ] : $label[1];
+		}
+		return $a;
+	}
+
+	public static function can( $perm ) {
+		$a = self::settings();
+		return ! empty( $a['perms'][ $perm ] );
+	}
+
+	/**
+	 * Tworzy nowy klucz (poprzedni przestaje działać). W bazie zostaje tylko jego skrót SHA-256.
+	 *
+	 * @return string Klucz do jednorazowego pokazania administratorowi.
+	 */
+	public static function create_token( $user_id ) {
+		$token        = 'lejek_' . bin2hex( random_bytes( 24 ) );
+		$a            = self::settings();
+		$a['hash']    = hash( 'sha256', $token );
+		$a['hint']    = substr( $token, -4 );
+		$a['user']    = (int) $user_id;
+		$a['created'] = time();
+		$a['used']    = 0;
+		update_option( self::OPTION, $a, false );
+		return $token;
+	}
+
+	public static function revoke() {
+		$a         = self::settings();
+		$a['hash'] = '';
+		$a['hint'] = '';
+		$a['user'] = 0;
+		update_option( self::OPTION, $a, false );
+	}
+
+	/* ---------- Dziennik ---------- */
+
+	public static function log( $action, $detail = '', $who = 'Claude' ) {
+		$log = get_option( self::LOG, array() );
+		$log = is_array( $log ) ? $log : array();
+		array_unshift(
+			$log,
+			array(
+				't'  => time(),
+				'w'  => $who,
+				'a'  => $action,
+				'd'  => mb_substr( (string) $detail, 0, 300 ),
+				'ip' => self::ip(),
+			)
+		);
+		update_option( self::LOG, array_slice( $log, 0, 300 ), false );
+	}
+
+	public static function log_entries( $limit = 50 ) {
+		$log = get_option( self::LOG, array() );
+		return array_slice( is_array( $log ) ? $log : array(), 0, $limit );
+	}
+
+	/* ---------- Weryfikacja klucza ---------- */
+
+	private static function ip() {
+		return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	}
+
+	/** Czy bieżące zapytanie REST idzie do adresów Claude (/lejek/v1/agent/…). */
+	private static function is_agent_route() {
+		global $wp;
+		$route = ( $wp && isset( $wp->query_vars['rest_route'] ) ) ? (string) $wp->query_vars['rest_route'] : '';
+		$route = strtolower( '/' . trim( $route, '/' ) . '/' );
+		return 0 === strpos( $route, '/' . self::NS . self::BASE . '/' );
+	}
+
+	/** Klucz z nagłówka X-Lejek-Token albo Authorization: Bearer lejek_… ('' gdy brak). */
+	private static function presented_token() {
+		if ( ! empty( $_SERVER['HTTP_X_LEJEK_TOKEN'] ) ) {
+			return trim( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_LEJEK_TOKEN'] ) ) );
+		}
+		foreach ( array( 'HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION' ) as $key ) {
+			if ( ! empty( $_SERVER[ $key ] ) && preg_match( '/^Bearer\s+(lejek_\S+)$/i', trim( wp_unslash( $_SERVER[ $key ] ) ), $m ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+				return $m[1];
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Uruchamia się przy każdym zapytaniu REST. Dla adresów Claude sprawdza klucz i działa w imieniu
+	 * administratora, który go utworzył. Dla wszystkich innych adresów nic nie zmienia.
+	 */
+	public static function authenticate( $result ) {
+		if ( ! self::is_agent_route() ) {
+			return $result;
+		}
+		$token = self::presented_token();
+		if ( '' === $token ) {
+			return $result;
+		}
+
+		$ip   = self::ip();
+		$key  = 'lejek_agent_fail_' . md5( $ip );
+		$fail = (int) get_transient( $key );
+		if ( $fail >= self::MAX_FAILS ) {
+			return new WP_Error( 'lejek_locked', 'Zbyt wiele błędnych prób z tego adresu. Spróbuj za 15 minut.', array( 'status' => 429 ) );
+		}
+
+		$a = self::settings();
+		if ( '' === $a['hash'] || ! hash_equals( $a['hash'], hash( 'sha256', $token ) ) ) {
+			set_transient( $key, $fail + 1, 15 * MINUTE_IN_SECONDS );
+			return new WP_Error( 'lejek_bad_token', 'Nieprawidłowy albo odłączony klucz Claude.', array( 'status' => 401 ) );
+		}
+
+		$user = get_userdata( (int) $a['user'] );
+		if ( ! $user || ! user_can( $user, 'manage_options' ) ) {
+			return new WP_Error( 'lejek_owner', 'Osoba, która utworzyła klucz, nie jest już administratorem. Utwórz nowy klucz.', array( 'status' => 401 ) );
+		}
+
+		wp_set_current_user( $user->ID );
+		self::$owner = (int) $user->ID;
+
+		if ( time() - (int) $a['used'] > MINUTE_IN_SECONDS ) {
+			$a['used'] = time();
+			update_option( self::OPTION, $a, false );
+		}
+		return true;
+	}
+
+	/** permission_callback dla każdego adresu Claude. */
+	public static function check( $perm ) {
+		if ( ! self::$owner || get_current_user_id() !== self::$owner ) {
+			return new WP_Error( 'lejek_no_token', 'Brak klucza Claude. Utwórz go w Lejek → Ustawienia → Połączenie z Claude.', array( 'status' => 401 ) );
+		}
+		if ( ! self::can( $perm ) ) {
+			return self::perm_error( $perm );
+		}
+		$key = 'lejek_agent_rate_' . gmdate( 'YmdHi' );
+		$n   = (int) get_transient( $key ) + 1;
+		set_transient( $key, $n, 2 * MINUTE_IN_SECONDS );
+		if ( $n > self::RATE ) {
+			return new WP_Error( 'lejek_rate', 'Za dużo zapytań. Spróbuj za minutę.', array( 'status' => 429 ) );
+		}
+		return true;
+	}
+
+	private static function perm_error( $perm ) {
+		$labels = self::perms_labels();
+		return new WP_Error(
+			'lejek_perm',
+			sprintf( 'Brak zgody na: „%s”. Można ją włączyć w Lejek → Ustawienia → Połączenie z Claude.', $labels[ $perm ][0] ),
+			array( 'status' => 403 )
+		);
+	}
+
+	private static function error( $code, $message, $status = 400 ) {
+		return new WP_Error( $code, $message, array( 'status' => $status ) );
+	}
+
+	private static function respond( $data, $status = 200 ) {
+		$r = new WP_REST_Response( $data, $status );
+		$r->header( 'Cache-Control', 'no-store' );
+		return $r;
+	}
+
+	/* ---------- Adresy ---------- */
+
+	public static function routes() {
+		$id   = '/(?P<id>\d+)';
+		$list = array(
+			array( '/site', 'GET', 'site', 'read' ),
+			array( '/pages', 'GET', 'pages_list', 'read' ),
+			array( '/pages', 'POST', 'page_create', 'pages' ),
+			array( '/pages' . $id, 'GET', 'page_get', 'read' ),
+			array( '/pages' . $id, 'POST', 'page_update', 'pages' ),
+			array( '/front-page', 'POST', 'front_page', 'home' ),
+			array( '/products', 'GET', 'products_list', 'read' ),
+			array( '/products', 'POST', 'product_create', 'products' ),
+			array( '/products' . $id, 'POST', 'product_update', 'products' ),
+			array( '/stats', 'GET', 'stats', 'read' ),
+			array( '/orders', 'GET', 'orders', 'orders' ),
+			array( '/log', 'GET', 'log_list', 'read' ),
+		);
+		foreach ( $list as $r ) {
+			$perm = $r[3];
+			register_rest_route(
+				self::NS,
+				self::BASE . $r[0],
+				array(
+					'methods'             => $r[1],
+					'callback'            => array( __CLASS__, $r[2] ),
+					'permission_callback' => function () use ( $perm ) {
+						return self::check( $perm );
+					},
+				)
+			);
+		}
+	}
+
+	/* ---------- Strona ---------- */
+
+	private static function front_desc() {
+		$id = (int) get_option( 'page_on_front' );
+		if ( 'page' !== get_option( 'show_on_front' ) || ! $id ) {
+			return array(
+				'type'    => 'posts',
+				'page_id' => 0,
+				'title'   => 'Najnowsze wpisy',
+			);
+		}
+		return array(
+			'type'    => 'page',
+			'page_id' => $id,
+			'title'   => get_the_title( $id ),
+			'link'    => get_permalink( $id ),
+		);
+	}
+
+	public static function site() {
+		$a    = self::settings();
+		$mode = Lejek_Settings::mode();
+		self::log( 'Podgląd strony', 'informacje o witrynie' );
+		return self::respond(
+			array(
+				'name'            => get_bloginfo( 'name' ),
+				'url'             => home_url( '/' ),
+				'wordpress'       => get_bloginfo( 'version' ),
+				'php'             => PHP_VERSION,
+				'lejek'           => LEJEK_VERSION,
+				'timezone'        => wp_timezone_string(),
+				'theme'           => wp_get_theme()->get( 'Name' ),
+				'block_theme'     => wp_is_block_theme(),
+				'front_page'      => self::front_desc(),
+				'thankyou_page'   => (int) Lejek_Settings::get( 'thankyou_page' ),
+				'stripe'          => array(
+					'mode'    => $mode,
+					'key'     => '' !== Lejek_Settings::secret_key(),
+					'webhook' => '' !== Lejek_Settings::webhook_secret( $mode ),
+				),
+				'permissions'     => $a['perms'],
+				'unfiltered_html' => current_user_can( 'unfiltered_html' ),
+			)
+		);
+	}
+
+	/* ---------- Strony ---------- */
+
+	private static function page_out( $post, $with_content = false ) {
+		$out = array(
+			'id'           => (int) $post->ID,
+			'title'        => $post->post_title,
+			'slug'         => $post->post_name,
+			'status'       => $post->post_status,
+			'link'         => get_permalink( $post ),
+			'has_password' => '' !== $post->post_password,
+			'blank'        => (bool) get_post_meta( $post->ID, '_lejek_blank', true ),
+			'noindex'      => (bool) get_post_meta( $post->ID, '_lejek_noindex', true ),
+			'is_front'     => 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === (int) $post->ID,
+			'modified'     => mysql_to_rfc3339( $post->post_modified_gmt ),
+			'edit_link'    => admin_url( 'post.php?post=' . (int) $post->ID . '&action=edit' ),
+		);
+		if ( $with_content ) {
+			$out['content'] = $post->post_content;
+		}
+		return $out;
+	}
+
+	private static function page_or_error( $id ) {
+		$post = get_post( absint( $id ) );
+		if ( ! $post || 'page' !== $post->post_type || in_array( $post->post_status, array( 'trash', 'auto-draft', 'inherit' ), true ) ) {
+			return self::error( 'lejek_not_found', 'Nie ma takiej strony.', 404 );
+		}
+		return $post;
+	}
+
+	/**
+	 * Treść z pola html albo html_base64. Base64 przechodzi przez zapory serwerów, które blokują
+	 * zapytania zawierające znacznik <script>.
+	 *
+	 * @return string|null|WP_Error null, gdy nie podano treści.
+	 */
+	private static function html_param( WP_REST_Request $req ) {
+		$b64 = $req->get_param( 'html_base64' );
+		if ( null !== $b64 ) {
+			$html = base64_decode( preg_replace( '/\s+/', '', (string) $b64 ), true );
+			if ( false === $html || ! wp_check_invalid_utf8( $html ) ) {
+				return self::error( 'lejek_html', 'Pole html_base64 nie jest poprawnym base64 z tekstem UTF-8.' );
+			}
+			return $html;
+		}
+		$html = $req->get_param( 'html' );
+		return null === $html ? null : (string) $html;
+	}
+
+	/** Pola strony z zapytania. Zwraca tylko te, które podano. */
+	private static function page_fields( WP_REST_Request $req ) {
+		$f = array();
+
+		$title = $req->get_param( 'title' );
+		if ( null !== $title ) {
+			$f['post_title'] = sanitize_text_field( (string) $title );
+		}
+
+		$html = self::html_param( $req );
+		if ( is_wp_error( $html ) ) {
+			return $html;
+		}
+		if ( null !== $html ) {
+			if ( ! current_user_can( 'unfiltered_html' ) && preg_match( '/<(script|style|iframe)\b|\son[a-z]+\s*=/i', $html ) ) {
+				return self::error( 'lejek_unfiltered', 'Na tej stronie WordPress nie pozwala zapisywać skryptów ani stylów w treści (DISALLOW_UNFILTERED_HTML albo multisite). Zmieniłby kod strony, więc nic nie zapisałem.', 409 );
+			}
+			$f['post_content'] = has_blocks( $html ) ? $html : "<!-- wp:html -->\n" . $html . "\n<!-- /wp:html -->";
+		}
+
+		$slug = $req->get_param( 'slug' );
+		if ( null !== $slug ) {
+			$f['post_name'] = sanitize_title( (string) $slug );
+		}
+
+		$status = $req->get_param( 'status' );
+		if ( null !== $status ) {
+			if ( ! in_array( $status, array( 'draft', 'publish' ), true ) ) {
+				return self::error( 'lejek_status', 'Status strony: draft (szkic) albo publish (opublikowana).' );
+			}
+			$f['post_status'] = $status;
+		}
+
+		$password = $req->get_param( 'password' );
+		if ( null !== $password ) {
+			$f['post_password'] = mb_substr( trim( (string) $password ), 0, 20 );
+		}
+		return $f;
+	}
+
+	/** Opcje Lejka przy stronie: pusta strona (bez motywu) i ukrycie przed Google. */
+	private static function page_meta( $id, WP_REST_Request $req, $is_new ) {
+		$set = array(
+			'blank'   => array( '_lejek_blank', $is_new ? true : null ),
+			'noindex' => array( '_lejek_noindex', null ),
+		);
+		foreach ( $set as $param => $conf ) {
+			$value = $req->get_param( $param );
+			$value = null === $value ? $conf[1] : rest_sanitize_boolean( $value );
+			if ( null === $value ) {
+				continue;
+			}
+			if ( $value ) {
+				update_post_meta( $id, $conf[0], 1 );
+			} else {
+				delete_post_meta( $id, $conf[0] );
+			}
+		}
+	}
+
+	public static function pages_list( WP_REST_Request $req ) {
+		$args = array(
+			'post_type'   => 'page',
+			'post_status' => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+			'numberposts' => 100,
+			'orderby'     => 'modified',
+			'order'       => 'DESC',
+		);
+		$search = $req->get_param( 'search' );
+		if ( $search ) {
+			$args['s'] = sanitize_text_field( (string) $search );
+		}
+		$out = array();
+		foreach ( get_posts( $args ) as $p ) {
+			$out[] = self::page_out( $p );
+		}
+		self::log( 'Podgląd stron', count( $out ) . ' stron' );
+		return self::respond( array( 'pages' => $out ) );
+	}
+
+	public static function page_get( WP_REST_Request $req ) {
+		$post = self::page_or_error( $req['id'] );
+		if ( is_wp_error( $post ) ) {
+			return $post;
+		}
+		self::log( 'Podgląd strony', sprintf( '„%s” (#%d)', $post->post_title, $post->ID ) );
+		return self::respond( self::page_out( $post, true ) );
+	}
+
+	public static function page_create( WP_REST_Request $req ) {
+		$f = self::page_fields( $req );
+		if ( is_wp_error( $f ) ) {
+			return $f;
+		}
+		if ( empty( $f['post_title'] ) ) {
+			return self::error( 'lejek_title', 'Podaj tytuł strony (title).' );
+		}
+		if ( ! isset( $f['post_content'] ) ) {
+			return self::error( 'lejek_html', 'Podaj treść strony (html albo html_base64).' );
+		}
+		$f['post_status'] = isset( $f['post_status'] ) ? $f['post_status'] : 'draft';
+		if ( 'publish' === $f['post_status'] && ! self::can( 'publish' ) ) {
+			return self::perm_error( 'publish' );
+		}
+		$f['post_type']   = 'page';
+		$f['post_author'] = self::$owner;
+
+		$id = wp_insert_post( wp_slash( $f ), true );
+		if ( is_wp_error( $id ) ) {
+			return self::error( 'lejek_save', 'Nie udało się zapisać strony: ' . $id->get_error_message(), 500 );
+		}
+		self::page_meta( $id, $req, true );
+		$post = get_post( $id );
+		self::log( 'Utworzono stronę', sprintf( '„%s” (#%d, %s)', $post->post_title, $id, 'publish' === $post->post_status ? 'opublikowana' : 'szkic' ) );
+		return self::respond( self::page_out( $post ), 201 );
+	}
+
+	public static function page_update( WP_REST_Request $req ) {
+		$post = self::page_or_error( $req['id'] );
+		if ( is_wp_error( $post ) ) {
+			return $post;
+		}
+		$f = self::page_fields( $req );
+		if ( is_wp_error( $f ) ) {
+			return $f;
+		}
+
+		$live = 'publish' === $post->post_status || ( isset( $f['post_status'] ) && 'publish' === $f['post_status'] );
+		if ( $live && ! self::can( 'publish' ) ) {
+			return self::perm_error( 'publish' );
+		}
+		$is_front = 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === (int) $post->ID;
+		if ( $is_front && isset( $f['post_status'] ) && 'publish' !== $f['post_status'] ) {
+			return self::error( 'lejek_front', 'To jest strona główna. Najpierw ustaw inną stronę główną, potem zmień jej status.', 409 );
+		}
+		if ( $is_front && ! empty( $f['post_password'] ) ) {
+			return self::error( 'lejek_front', 'Strona główna nie może mieć hasła.', 409 );
+		}
+
+		$changed = array_keys( $f );
+		if ( $f ) {
+			$f['ID'] = $post->ID;
+			$r       = wp_update_post( wp_slash( $f ), true );
+			if ( is_wp_error( $r ) ) {
+				return self::error( 'lejek_save', 'Nie udało się zapisać strony: ' . $r->get_error_message(), 500 );
+			}
+		}
+		self::page_meta( $post->ID, $req, false );
+		foreach ( array( 'blank', 'noindex' ) as $p ) {
+			if ( null !== $req->get_param( $p ) ) {
+				$changed[] = $p;
+			}
+		}
+
+		$names = array(
+			'post_title'    => 'tytuł',
+			'post_content'  => 'treść',
+			'post_name'     => 'adres',
+			'post_status'   => 'status',
+			'post_password' => 'hasło',
+			'blank'         => 'pusta strona',
+			'noindex'       => 'noindex',
+		);
+		$labels = array();
+		foreach ( $changed as $c ) {
+			$labels[] = isset( $names[ $c ] ) ? $names[ $c ] : $c;
+		}
+		$post = get_post( $post->ID );
+		self::log( 'Zmieniono stronę', sprintf( '„%s” (#%d): %s', $post->post_title, $post->ID, $labels ? implode( ', ', $labels ) : 'bez zmian' ) );
+		return self::respond( self::page_out( $post ) );
+	}
+
+	public static function front_page( WP_REST_Request $req ) {
+		$param = $req->get_param( 'page_id' );
+		if ( null === $param ) {
+			return self::error( 'lejek_page_id', 'Podaj page_id strony, która ma być główną (0 = najnowsze wpisy).' );
+		}
+		$before = self::front_desc();
+		$id     = absint( $param );
+
+		if ( 0 === $id ) {
+			update_option( 'show_on_front', 'posts' );
+		} else {
+			$post = self::page_or_error( $id );
+			if ( is_wp_error( $post ) ) {
+				return $post;
+			}
+			if ( 'publish' !== $post->post_status ) {
+				return self::error( 'lejek_front', 'Strona główna musi być opublikowana. Najpierw ją opublikuj.', 409 );
+			}
+			if ( '' !== $post->post_password ) {
+				return self::error( 'lejek_front', 'Strona główna nie może mieć hasła.', 409 );
+			}
+			if ( (int) get_option( 'page_for_posts' ) === $id ) {
+				update_option( 'page_for_posts', 0 );
+			}
+			update_option( 'page_on_front', $id );
+			update_option( 'show_on_front', 'page' );
+		}
+
+		$after = self::front_desc();
+		self::log( 'Zmieniono stronę główną', sprintf( 'z „%s” (#%d) na „%s” (#%d)', $before['title'], $before['page_id'], $after['title'], $after['page_id'] ) );
+		return self::respond(
+			array(
+				'front_page' => $after,
+				'previous'   => $before,
+			)
+		);
+	}
+
+	/* ---------- Produkty ---------- */
+
+	private static function product_out( $id ) {
+		$mode = Lejek_Settings::mode();
+		$map  = get_post_meta( $id, '_lejek_stripe', true );
+		$cur  = Lejek_Products::currency( $id );
+		return array(
+			'id'            => (int) $id,
+			'title'         => get_the_title( $id ),
+			'status'        => get_post_status( $id ),
+			'price'         => number_format( Lejek_Products::price( $id ) / 100, 2, '.', '' ),
+			'price_label'   => Lejek_Products::money( Lejek_Products::price( $id ), $cur ),
+			'currency'      => $cur,
+			'slug'          => Lejek_Products::slug( $id ),
+			'limit'         => Lejek_Products::limit( $id ),
+			'reservations'  => Lejek_Products::reservations( $id ),
+			'thankyou_page' => (int) get_post_meta( $id, '_lejek_thankyou', true ),
+			'buy_url'       => Lejek_Products::buy_url( $id ),
+			'availability'  => Lejek_Products::availability( $id ),
+			'stripe'        => array(
+				'mode'   => $mode,
+				'price'  => ( is_array( $map ) && ! empty( $map[ $mode ]['price'] ) ) ? $map[ $mode ]['price'] : '',
+				'error'  => (string) get_post_meta( $id, '_lejek_sync_error', true ),
+			),
+		);
+	}
+
+	private static function product_or_error( $id ) {
+		$post = get_post( absint( $id ) );
+		if ( ! $post || Lejek_Products::CPT !== $post->post_type || in_array( $post->post_status, array( 'trash', 'auto-draft' ), true ) ) {
+			return self::error( 'lejek_not_found', 'Nie ma takiego produktu.', 404 );
+		}
+		return $post;
+	}
+
+	/** Pola produktu z zapytania (tylko podane) w formacie Lejek_Products::apply_fields(). */
+	private static function product_fields( WP_REST_Request $req ) {
+		$f = array();
+
+		$price = $req->get_param( 'price' );
+		if ( null !== $price ) {
+			$cents = Lejek_Products::parse_price( $price );
+			if ( null === $cents || $cents < 50 ) {
+				return self::error( 'lejek_price', 'Cena (price) musi być liczbą, co najmniej 0.50, np. 47 albo 47.00.' );
+			}
+			$f['price'] = $cents;
+		}
+
+		$currency = $req->get_param( 'currency' );
+		if ( null !== $currency ) {
+			$currency = strtolower( (string) $currency );
+			if ( ! in_array( $currency, Lejek_Products::CURRENCIES, true ) ) {
+				return self::error( 'lejek_currency', 'Waluta (currency): ' . implode( ', ', Lejek_Products::CURRENCIES ) . '.' );
+			}
+			$f['currency'] = $currency;
+		}
+
+		$limit = $req->get_param( 'limit' );
+		if ( null !== $limit ) {
+			if ( ! is_numeric( $limit ) || (int) $limit < 0 ) {
+				return self::error( 'lejek_limit', 'Limit (limit) to liczba miejsc na miesiąc, 0 = bez limitu.' );
+			}
+			$f['limit'] = (int) $limit;
+		}
+
+		$res = $req->get_param( 'reservations' );
+		if ( null !== $res ) {
+			$f['reservations'] = rest_sanitize_boolean( $res );
+		}
+
+		$thanks = $req->get_param( 'thankyou_page' );
+		if ( null !== $thanks ) {
+			$thanks = absint( $thanks );
+			if ( $thanks && 'page' !== get_post_type( $thanks ) ) {
+				return self::error( 'lejek_thankyou', 'Strona podziękowania (thankyou_page) musi być ID strony albo 0.' );
+			}
+			$f['thankyou'] = $thanks;
+		}
+
+		$slug = $req->get_param( 'slug' );
+		if ( null !== $slug ) {
+			$f['slug'] = (string) $slug;
+		}
+		return $f;
+	}
+
+	private static function product_status( WP_REST_Request $req, $default ) {
+		$status = $req->get_param( 'status' );
+		if ( null === $status ) {
+			return $default;
+		}
+		return in_array( $status, array( 'draft', 'publish' ), true ) ? $status : self::error( 'lejek_status', 'Status produktu: draft (ukryty) albo publish (link do kasy działa).' );
+	}
+
+	public static function products_list() {
+		$out = array();
+		foreach ( get_posts(
+			array(
+				'post_type'   => Lejek_Products::CPT,
+				'post_status' => array( 'publish', 'draft' ),
+				'numberposts' => 100,
+			)
+		) as $p ) {
+			$out[] = self::product_out( $p->ID );
+		}
+		self::log( 'Podgląd produktów', count( $out ) . ' produktów' );
+		return self::respond( array( 'products' => $out ) );
+	}
+
+	public static function product_create( WP_REST_Request $req ) {
+		$title = sanitize_text_field( (string) $req->get_param( 'title' ) );
+		if ( '' === $title ) {
+			return self::error( 'lejek_title', 'Podaj nazwę produktu (title).' );
+		}
+		$f = self::product_fields( $req );
+		if ( is_wp_error( $f ) ) {
+			return $f;
+		}
+		if ( ! isset( $f['price'] ) ) {
+			return self::error( 'lejek_price', 'Podaj cenę (price), np. 47 albo 47.00.' );
+		}
+		$status = self::product_status( $req, 'draft' );
+		if ( is_wp_error( $status ) ) {
+			return $status;
+		}
+
+		$id = wp_insert_post(
+			wp_slash(
+				array(
+					'post_type'   => Lejek_Products::CPT,
+					'post_title'  => $title,
+					'post_status' => $status,
+					'post_author' => self::$owner,
+				)
+			),
+			true
+		);
+		if ( is_wp_error( $id ) ) {
+			return self::error( 'lejek_save', 'Nie udało się zapisać produktu: ' . $id->get_error_message(), 500 );
+		}
+		Lejek_Products::apply_fields( $id, $f );
+		Lejek_Products::sync_stripe( $id );
+
+		$out = self::product_out( $id );
+		self::log( 'Utworzono produkt', sprintf( '„%s” (#%d): %s, %s', $title, $id, $out['price_label'], 'publish' === $status ? 'link do kasy aktywny' : 'ukryty' ) );
+		return self::respond( $out, 201 );
+	}
+
+	public static function product_update( WP_REST_Request $req ) {
+		$post = self::product_or_error( $req['id'] );
+		if ( is_wp_error( $post ) ) {
+			return $post;
+		}
+		$f = self::product_fields( $req );
+		if ( is_wp_error( $f ) ) {
+			return $f;
+		}
+		$status = self::product_status( $req, $post->post_status );
+		if ( is_wp_error( $status ) ) {
+			return $status;
+		}
+
+		$changes = array();
+		$title   = $req->get_param( 'title' );
+		$update  = array( 'ID' => $post->ID );
+		if ( null !== $title && '' !== sanitize_text_field( (string) $title ) ) {
+			$update['post_title'] = sanitize_text_field( (string) $title );
+			$changes[]            = 'nazwa';
+		}
+		if ( $status !== $post->post_status ) {
+			$update['post_status'] = $status;
+			$changes[]             = 'status';
+		}
+		if ( count( $update ) > 1 ) {
+			$r = wp_update_post( wp_slash( $update ), true );
+			if ( is_wp_error( $r ) ) {
+				return self::error( 'lejek_save', 'Nie udało się zapisać produktu: ' . $r->get_error_message(), 500 );
+			}
+		}
+
+		$before = Lejek_Products::money( Lejek_Products::price( $post->ID ), Lejek_Products::currency( $post->ID ) );
+		Lejek_Products::apply_fields( $post->ID, $f );
+		Lejek_Products::sync_stripe( $post->ID );
+
+		$out = self::product_out( $post->ID );
+		if ( isset( $f['price'] ) || isset( $f['currency'] ) ) {
+			$changes[] = 'cena ' . $before . ' → ' . $out['price_label'];
+		}
+		foreach ( array( 'limit' => 'limit', 'reservations' => 'rezerwacje', 'thankyou' => 'strona podziękowania', 'slug' => 'adres' ) as $k => $label ) {
+			if ( isset( $f[ $k ] ) ) {
+				$changes[] = $label;
+			}
+		}
+		self::log( 'Zmieniono produkt', sprintf( '„%s” (#%d): %s', $out['title'], $post->ID, $changes ? implode( ', ', $changes ) : 'bez zmian' ) );
+		return self::respond( $out );
+	}
+
+	/* ---------- Statystyki i zamówienia ---------- */
+
+	public static function stats( WP_REST_Request $req ) {
+		$days = absint( $req->get_param( 'days' ) );
+		$days = $days ? min( 365, $days ) : 30;
+		self::log( 'Podgląd statystyk', $days . ' dni' );
+		return self::respond( Lejek_Admin::stats_data( $days ) );
+	}
+
+	public static function orders( WP_REST_Request $req ) {
+		global $wpdb;
+		$t      = Lejek_DB::orders();
+		$limit  = absint( $req->get_param( 'limit' ) );
+		$limit  = $limit ? min( 100, $limit ) : 20;
+		$status = (string) $req->get_param( 'status' );
+		$mode   = Lejek_Settings::mode();
+
+		$known  = Lejek_Orders::statuses();
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( isset( $known[ $status ] ) ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE mode = %s AND status = %s ORDER BY id DESC LIMIT %d", $mode, $status, $limit ) );
+		} else {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE mode = %s ORDER BY id DESC LIMIT %d", $mode, $limit ) );
+		}
+		// phpcs:enable
+
+		$out = array();
+		foreach ( $rows as $o ) {
+			$out[] = array(
+				'id'         => (int) $o->id,
+				'created'    => get_date_from_gmt( $o->created_at, 'Y-m-d H:i' ),
+				'status'     => $o->status,
+				'product'    => $o->product_name,
+				'amount'     => Lejek_Products::money( (int) $o->amount, $o->currency ),
+				'slot_month' => $o->slot_month,
+				'name'       => $o->name,
+				'email'      => $o->email,
+				'phone'      => $o->phone,
+				'country'    => $o->country,
+				'source'     => $o->utm_source,
+				'note'       => $o->note,
+			);
+		}
+		self::log( 'Podgląd zamówień', count( $out ) . ' zamówień' );
+		return self::respond(
+			array(
+				'mode'   => $mode,
+				'orders' => $out,
+			)
+		);
+	}
+
+	public static function log_list() {
+		return self::respond( array( 'log' => self::log_entries( 50 ) ) );
+	}
+
+	/* ---------- Panel: klucz, uprawnienia, dziennik ---------- */
+
+	private static function guard( $action ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Brak uprawnień.', '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( $action );
+	}
+
+	private static function back() {
+		wp_safe_redirect( admin_url( 'admin.php?page=lejek-settings#lejek-claude' ) );
+		exit;
+	}
+
+	public static function handle_token() {
+		self::guard( 'lejek_agent_token' );
+		$had   = '' !== self::settings()['hash'];
+		$token = self::create_token( get_current_user_id() );
+		set_transient( 'lejek_agent_new_' . get_current_user_id(), $token, 10 * MINUTE_IN_SECONDS );
+		self::log( $had ? 'Nowy klucz (stary przestał działać)' : 'Utworzono klucz', '', wp_get_current_user()->user_login );
+		self::back();
+	}
+
+	public static function handle_revoke() {
+		self::guard( 'lejek_agent_revoke' );
+		self::revoke();
+		self::log( 'Odłączono Claude', 'klucz przestał działać', wp_get_current_user()->user_login );
+		Lejek_Admin::flash( 'Odłączono Claude. Klucz przestał działać.', 'success' );
+		self::back();
+	}
+
+	public static function handle_perms() {
+		self::guard( 'lejek_agent_perms' );
+		$in = isset( $_POST['perms'] ) && is_array( $_POST['perms'] ) ? wp_unslash( $_POST['perms'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$a  = self::settings();
+		$on = array();
+		foreach ( self::perms_labels() as $key => $label ) {
+			$a['perms'][ $key ] = ! empty( $in[ $key ] );
+			if ( $a['perms'][ $key ] ) {
+				$on[] = $key;
+			}
+		}
+		update_option( self::OPTION, $a, false );
+		self::log( 'Zmieniono uprawnienia', $on ? implode( ', ', $on ) : 'wszystko wyłączone', wp_get_current_user()->user_login );
+		Lejek_Admin::flash( 'Zapisano uprawnienia Claude.', 'success' );
+		self::back();
+	}
+
+	private static function when( $ts ) {
+		return $ts ? wp_date( 'j M Y, H:i', (int) $ts ) : '—';
+	}
+
+	public static function render_card() {
+		$a     = self::settings();
+		$key   = 'lejek_agent_new_' . get_current_user_id();
+		$fresh = get_transient( $key );
+		if ( $fresh ) {
+			delete_transient( $key );
+		}
+		$owner = $a['user'] ? get_userdata( (int) $a['user'] ) : null;
+		$post  = esc_url( admin_url( 'admin-post.php' ) );
+		?>
+		<div class="lejek-card" id="lejek-claude">
+			<h2>Połączenie z Claude</h2>
+			<p>Claude może z czatu tworzyć strony, ustawiać stronę główną, dodawać produkty z cenami i pokazywać statystyki. Działa na osobnym kluczu, bez Twojego hasła. Odłączysz go w każdej chwili.</p>
+
+			<?php if ( $fresh ) : ?>
+				<div class="lejek-token">
+					<p><strong>Nowy klucz dla Claude.</strong> Skopiuj go teraz, pokazujemy go tylko raz:</p>
+					<p><input type="text" class="large-text code" readonly value="<?php echo esc_attr( $fresh ); ?>" onclick="this.select()"></p>
+					<p>Wklej go w bezpiecznym formularzu, który Claude pokaże Ci w czacie. Nie wysyłaj go w wiadomości.</p>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( $a['hash'] ) : ?>
+				<p><span class="lejek-ok">✓ Klucz aktywny</span>, kończy się na „<?php echo esc_html( $a['hint'] ); ?>”.
+					<span class="lejek-muted">Utworzony <?php echo esc_html( self::when( $a['created'] ) ); ?><?php echo $owner ? ' przez ' . esc_html( $owner->user_login ) : ''; ?> · ostatnio użyty: <?php echo esc_html( $a['used'] ? self::when( $a['used'] ) : 'jeszcze nie' ); ?></span></p>
+			<?php else : ?>
+				<p class="lejek-muted">Claude nie jest połączony.</p>
+			<?php endif; ?>
+
+			<div class="lejek-actions">
+				<form method="post" action="<?php echo $post; // phpcs:ignore WordPress.Security.EscapeOutput ?>">
+					<input type="hidden" name="action" value="lejek_agent_token">
+					<?php wp_nonce_field( 'lejek_agent_token' ); ?>
+					<?php if ( $a['hash'] ) : ?>
+						<button type="submit" class="button" onclick="return confirm('Utworzyć nowy klucz? Obecny przestanie działać.');">Utwórz nowy klucz</button>
+					<?php else : ?>
+						<button type="submit" class="button button-primary">Utwórz klucz dla Claude</button>
+					<?php endif; ?>
+				</form>
+				<?php if ( $a['hash'] ) : ?>
+					<form method="post" action="<?php echo $post; // phpcs:ignore WordPress.Security.EscapeOutput ?>">
+						<input type="hidden" name="action" value="lejek_agent_revoke">
+						<?php wp_nonce_field( 'lejek_agent_revoke' ); ?>
+						<button type="submit" class="button button-link-delete" onclick="return confirm('Odłączyć Claude? Klucz od razu przestanie działać.');">Odłącz Claude</button>
+					</form>
+				<?php endif; ?>
+			</div>
+
+			<form method="post" action="<?php echo $post; // phpcs:ignore WordPress.Security.EscapeOutput ?>">
+				<input type="hidden" name="action" value="lejek_agent_perms">
+				<?php wp_nonce_field( 'lejek_agent_perms' ); ?>
+				<h3>Na co pozwalasz</h3>
+				<fieldset>
+					<?php foreach ( self::perms_labels() as $k => $label ) : ?>
+						<label class="lejek-perm"><input type="checkbox" name="perms[<?php echo esc_attr( $k ); ?>]" value="1" <?php checked( ! empty( $a['perms'][ $k ] ) ); ?>> <?php echo esc_html( $label[0] ); ?></label>
+					<?php endforeach; ?>
+				</fieldset>
+				<p class="description">Claude nigdy nie może: usuwać stron ani produktów, zmieniać kluczy Stripe i ustawień wtyczki, robić zwrotów, instalować wtyczek ani zarządzać użytkownikami. Przed każdą zmianą na żywo pyta Cię w czacie.</p>
+				<?php submit_button( 'Zapisz uprawnienia', 'secondary', 'submit', false ); ?>
+			</form>
+
+			<h3>Dziennik</h3>
+			<?php $log = self::log_entries( 30 ); ?>
+			<?php if ( ! $log ) : ?>
+				<p class="lejek-muted">Brak wpisów.</p>
+			<?php else : ?>
+				<table class="widefat striped lejek-log">
+					<thead><tr><th>Kiedy</th><th>Kto</th><th>Co</th><th>Szczegóły</th></tr></thead>
+					<tbody>
+					<?php foreach ( $log as $e ) : ?>
+						<tr>
+							<td><?php echo esc_html( self::when( $e['t'] ) ); ?></td>
+							<td><?php echo esc_html( $e['w'] ); ?></td>
+							<td><?php echo esc_html( $e['a'] ); ?></td>
+							<td><?php echo esc_html( $e['d'] ); ?></td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+}

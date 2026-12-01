@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.1.0)
+# Lejek – wtyczka WordPress (wersja 0.2.0)
 
 Zastępuje OptimizePress w tym, czego potrzebujemy: produkty z płatnością Stripe, zamówienia na żywo,
 licznik miejsc liczony z prawdziwych zamówień, statystyki lejka, piksel Meta i Microsoft Clarity.
@@ -36,13 +36,17 @@ Wszystko inne: None. Zwrotów (Refunds) wtyczka nie potrzebuje.
 - **Statystyki** (Lejek → Statystyki): przychód, zamówienia, odwiedzający, konwersja, lejek (wejścia → kasa →
   płatność), źródła ruchu z `utm_source`, miejsca w miesiącu.
 - **Pusta strona**: pole „Lejek: Pusta strona” przy edycji strony usuwa nagłówek, stopkę i style motywu.
-  Do stron sprzedażowych wklejonych jako „Własny HTML”.
+  Do stron sprzedażowych wklejonych jako „Własny HTML”. Obok: „Ukryj przed Google” (noindex) dla stron podglądowych.
+- **Połączenie z Claude** (od 0.2.0): Claude z czatu tworzy i zmienia strony, ustawia stronę główną, dodaje produkty
+  z cenami i pokazuje statystyki. Opis niżej.
 - **Kilka domen, jedno konto Stripe**: każda domena ma swój webhook, a wtyczka ignoruje płatności z innych domen.
 
 ## Instalacja
 
-1. Pobierz `lejek-0.1.0.zip`.
+1. Pobierz `lejek-0.2.0.zip`.
 2. WordPress → **Wtyczki → Dodaj nową → Wyślij wtyczkę na serwer** → wybierz plik → **Zainstaluj** → **Włącz**.
+   Aktualizacja ze starszej wersji: wgraj nowy plik tak samo i kliknij **Zastąp obecną wersją wgraną**.
+   Ustawienia, klucze i zamówienia zostają.
 3. **Ustawienia → Ogólne → Strefa czasowa**: ustaw *Nowy Jork*. Licznik miejsc liczy miesiące według tej strefy,
    tak jak strona sprzedażowa.
 
@@ -114,10 +118,56 @@ potem w Ustawieniach przełącz na **Na żywo**.
 Przed startem uzupełnij w stopce linki `[LINK-TERMS]`, `[LINK-PRIVACY]`, `[LINK-REFUND]`. Stripe przy weryfikacji
 konta sprawdza, czy strona ma regulamin i politykę zwrotów.
 
+## Połączenie z Claude
+
+Claude działa na osobnym kluczu, bez hasła administratora.
+
+1. **Lejek → Ustawienia → Połączenie z Claude → Utwórz klucz dla Claude.** Klucz pokazuje się tylko raz.
+2. Claude pokaże w czacie bezpieczny formularz. Wklej klucz tam, nie w wiadomości.
+3. W sekcji **Na co pozwalasz** zaznacz, co Claude może robić:
+
+| Uprawnienie | Domyślnie |
+|---|---|
+| Podgląd: strony, produkty, statystyki | tak |
+| Tworzenie i edycja stron (jako szkic) | tak |
+| Publikowanie stron i zmiany na opublikowanych stronach | tak |
+| Ustawianie strony głównej | tak |
+| Produkty i ceny (zakładają się też w Stripe) | tak |
+| Zamówienia z danymi klientów (imię, e-mail, telefon) | nie |
+
+Claude nigdy nie może: usuwać stron ani produktów, zmieniać kluczy Stripe i ustawień wtyczki, robić zwrotów,
+instalować wtyczek ani zarządzać użytkownikami. Przed każdą zmianą na żywo pyta w czacie.
+
+Bezpieczeństwo:
+
+- W bazie zapisuje się tylko skrót klucza (SHA-256), nie sam klucz.
+- Klucz działa wyłącznie w adresach `/lejek/v1/agent/…`. Nie otwiera panelu WordPressa ani reszty jego API.
+- Każde użycie trafia do **Dziennika** pod uprawnieniami: kto, kiedy, co zmienił.
+- **Odłącz Claude** albo **Utwórz nowy klucz** od razu unieważnia stary klucz.
+- Po 20 błędnych próbach z jednego adresu IP wtyczka blokuje go na 15 minut. Limit: 120 zapytań na minutę.
+- Klucz traktuj jak hasło: strona z kodem JavaScript działa w przeglądarce każdego, kto ją otworzy,
+  także administratora.
+- Zmiany treści stron WordPress zapisuje w **Wersjach** strony, więc da się je cofnąć.
+
+Adresy (dla Claude), nagłówek `X-Lejek-Token: lejek_…`:
+
+| Metoda | Adres | Co robi |
+|---|---|---|
+| GET | `/?rest_route=/lejek/v1/agent/site` | informacje o stronie, strona główna, tryb Stripe, uprawnienia |
+| GET / POST | `/?rest_route=/lejek/v1/agent/pages` | lista stron / nowa strona (`title`, `html` albo `html_base64`, `slug`, `status` draft/publish, `password`, `blank`, `noindex`) |
+| GET / POST | `/?rest_route=/lejek/v1/agent/pages/{id}` | treść strony / zmiana (te same pola) |
+| POST | `/?rest_route=/lejek/v1/agent/front-page` | strona główna (`page_id`, 0 = najnowsze wpisy) |
+| GET / POST | `/?rest_route=/lejek/v1/agent/products` | lista / nowy produkt (`title`, `price`, `currency`, `slug`, `limit`, `reservations`, `thankyou_page`, `status`) |
+| POST | `/?rest_route=/lejek/v1/agent/products/{id}` | zmiana produktu |
+| GET | `/?rest_route=/lejek/v1/agent/stats&days=30` | statystyki |
+| GET | `/?rest_route=/lejek/v1/agent/orders` | zamówienia (wymaga zgody „Zamówienia z danymi klientów”) |
+| GET | `/?rest_route=/lejek/v1/agent/log` | dziennik |
+
+Nowa strona domyślnie jest szkicem i „pustą stroną”. Nowy produkt domyślnie jest ukryty (`draft`).
+
 ## Następne kroki
 
 - upsell jednym kliknięciem (np. wideo od zespołu) po płatności,
-- połączenie z Claude (zarządzanie produktami, stronami i statystykami z czatu, bez hasła admina),
 - wskaźniki z Microsoft Clarity przez API w Statystykach,
 - kreator lejków i strony (lead magnet, order bump, downsell),
 - aktualizacje wtyczki prosto z GitHuba.

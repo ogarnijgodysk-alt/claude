@@ -105,16 +105,14 @@ class Lejek_Admin {
 
 	/* ---------- Statystyki ---------- */
 
-	public static function render_stats() {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			return;
-		}
+	/**
+	 * Liczby do ekranu statystyk i dla Claude: przychód, zamówienia, odwiedzający, lejek, dni, źródła, miejsca.
+	 */
+	public static function stats_data( $days ) {
 		global $wpdb;
 		$ev    = Lejek_DB::events();
 		$ot    = Lejek_DB::orders();
 		$mode  = Lejek_Settings::mode();
-		$days  = isset( $_GET['range'] ) ? absint( $_GET['range'] ) : 30; // phpcs:ignore WordPress.Security.NonceVerification
-		$days  = in_array( $days, array( 7, 30, 90 ), true ) ? $days : 30;
 		$since = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
 		$tz    = wp_timezone();
 		$off   = (int) $tz->getOffset( new DateTime( 'now', $tz ) );
@@ -127,11 +125,11 @@ class Lejek_Admin {
 		$src_v    = $wpdb->get_results( $wpdb->prepare( "SELECT utm_source s, COUNT(DISTINCT visitor) c FROM {$ev} WHERE type = 'view' AND created_at >= %s GROUP BY utm_source ORDER BY c DESC LIMIT 20", $since ) );
 		// phpcs:enable
 
-		$paid     = 0;
-		$refunds  = 0;
-		$revenue  = array();
-		$daily_r  = array();
-		$src_o    = array();
+		$paid    = 0;
+		$refunds = 0;
+		$revenue = array();
+		$daily_r = array();
+		$src_o   = array();
 		foreach ( $orders as $o ) {
 			if ( 'refunded' === $o->status ) {
 				++$refunds;
@@ -152,20 +150,101 @@ class Lejek_Admin {
 			$src_o[ $s ]['r'] += (int) $o->amount;
 		}
 		arsort( $revenue );
-		$cur      = $revenue ? array_key_first( $revenue ) : 'usd';
-		$rev_main = $revenue ? reset( $revenue ) : 0;
+		$cur = $revenue ? array_key_first( $revenue ) : 'usd';
 
 		$series = array();
 		$now    = new DateTimeImmutable( 'now', $tz );
 		for ( $i = $days - 1; $i >= 0; $i-- ) {
 			$d        = $now->modify( '-' . $i . ' days' )->format( 'Y-m-d' );
 			$series[] = array(
-				'd' => $d,
-				'v' => isset( $daily_v[ $d ] ) ? (int) $daily_v[ $d ]->c : 0,
-				'r' => isset( $daily_r[ $d ] ) ? $daily_r[ $d ] : 0,
+				'date'     => $d,
+				'visitors' => isset( $daily_v[ $d ] ) ? (int) $daily_v[ $d ]->c : 0,
+				'revenue'  => isset( $daily_r[ $d ] ) ? $daily_r[ $d ] : 0,
 			);
 		}
-		$max_r = max( 1, max( array_column( $series, 'r' ) ) );
+
+		$sources = array();
+		foreach ( $src_v as $r ) {
+			$sources[ (string) $r->s ] = array(
+				'source'   => (string) $r->s,
+				'visitors' => (int) $r->c,
+				'orders'   => 0,
+				'revenue'  => 0,
+			);
+		}
+		foreach ( $src_o as $s => $v ) {
+			if ( ! isset( $sources[ $s ] ) ) {
+				$sources[ $s ] = array(
+					'source'   => (string) $s,
+					'visitors' => 0,
+					'orders'   => 0,
+					'revenue'  => 0,
+				);
+			}
+			$sources[ $s ]['orders']  = $v['n'];
+			$sources[ $s ]['revenue'] = $v['r'];
+		}
+
+		$spots    = array();
+		$products = get_posts(
+			array(
+				'post_type'   => Lejek_Products::CPT,
+				'post_status' => 'publish',
+				'numberposts' => 50,
+			)
+		);
+		foreach ( $products as $p ) {
+			$av = Lejek_Products::availability( $p->ID );
+			if ( ! $av['capacity'] ) {
+				continue;
+			}
+			$spots[] = array(
+				'product_id'    => (int) $p->ID,
+				'title'         => get_the_title( $p ),
+				'month'         => $av['month'],
+				'sold'          => $av['sold'],
+				'capacity'      => $av['capacity'],
+				'left'          => (int) $av['left'],
+				'next_month'    => $av['next_month'],
+				'reserved_next' => Lejek_Orders::count_slot( $p->ID, $av['next_month'], $mode ),
+			);
+		}
+
+		return array(
+			'days'          => $days,
+			'mode'          => $mode,
+			'currency'      => $cur,
+			'revenue'       => $revenue ? reset( $revenue ) : 0,
+			'revenue_label' => Lejek_Products::money( $revenue ? reset( $revenue ) : 0, $cur ),
+			'by_currency'   => $revenue,
+			'orders'        => $paid,
+			'refunds'       => $refunds,
+			'visitors'      => $visitors,
+			'checkouts'     => $starts,
+			'conversion'    => $visitors > 0 ? round( $paid / $visitors * 100, 2 ) : null,
+			'daily'         => $series,
+			'sources'       => array_values( $sources ),
+			'spots'         => $spots,
+		);
+	}
+
+	public static function render_stats() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$days = isset( $_GET['range'] ) ? absint( $_GET['range'] ) : 30; // phpcs:ignore WordPress.Security.NonceVerification
+		$days = in_array( $days, array( 7, 30, 90 ), true ) ? $days : 30;
+		$st   = self::stats_data( $days );
+
+		$mode     = $st['mode'];
+		$cur      = $st['currency'];
+		$rev_main = $st['revenue'];
+		$paid     = $st['orders'];
+		$refunds  = $st['refunds'];
+		$visitors = $st['visitors'];
+		$starts   = $st['checkouts'];
+		$series   = $st['daily'];
+		$max_r    = max( 1, max( array_column( $series, 'revenue' ) ) );
 
 		$pct = function ( $a, $b ) {
 			return $b > 0 ? number_format_i18n( $a / $b * 100, 1 ) . '%' : '—';
@@ -196,7 +275,7 @@ class Lejek_Admin {
 				<h2>Przychód dziennie</h2>
 				<div class="lejek-bars" role="img" aria-label="Przychód dziennie z ostatnich <?php echo (int) $days; ?> dni">
 					<?php foreach ( $series as $p ) : ?>
-						<span class="lejek-bar" title="<?php echo esc_attr( wp_date( 'j M', strtotime( $p['d'] . ' 12:00:00' ) ) . ': ' . Lejek_Products::money( $p['r'], $cur ) . ' · ' . $p['v'] . ' odw.' ); ?>"><i style="height:<?php echo esc_attr( round( $p['r'] / $max_r * 100, 1 ) ); ?>%"></i></span>
+						<span class="lejek-bar" title="<?php echo esc_attr( wp_date( 'j M', strtotime( $p['date'] . ' 12:00:00' ) ) . ': ' . Lejek_Products::money( $p['revenue'], $cur ) . ' · ' . $p['visitors'] . ' odw.' ); ?>"><i style="height:<?php echo esc_attr( round( $p['revenue'] / $max_r * 100, 1 ) ); ?>%"></i></span>
 					<?php endforeach; ?>
 				</div>
 				<p class="lejek-muted">Najedź na słupek, żeby zobaczyć dzień.</p>
@@ -212,40 +291,24 @@ class Lejek_Admin {
 						array( 'Zapłacili', $paid ),
 					);
 					$top   = max( 1, $visitors, $starts, $paid );
-					foreach ( $steps as $i => $st ) :
+					foreach ( $steps as $i => $step ) :
 						?>
 						<?php if ( $i > 0 && $steps[ $i - 1 ][1] > 0 ) : ?>
-							<p class="lejek-drop">↓ <?php echo esc_html( $pct( max( 0, $steps[ $i - 1 ][1] - $st[1] ), $steps[ $i - 1 ][1] ) ); ?> odpada</p>
+							<p class="lejek-drop">↓ <?php echo esc_html( $pct( max( 0, $steps[ $i - 1 ][1] - $step[1] ), $steps[ $i - 1 ][1] ) ); ?> odpada</p>
 						<?php endif; ?>
-						<div class="lejek-step"><span><?php echo esc_html( $st[0] ); ?></span><strong><?php echo esc_html( number_format_i18n( $st[1] ) ); ?></strong></div>
-						<div class="lejek-meter"><i style="width:<?php echo esc_attr( max( 0.5, round( $st[1] / $top * 100, 1 ) ) ); ?>%"></i></div>
+						<div class="lejek-step"><span><?php echo esc_html( $step[0] ); ?></span><strong><?php echo esc_html( number_format_i18n( $step[1] ) ); ?></strong></div>
+						<div class="lejek-meter"><i style="width:<?php echo esc_attr( max( 0.5, round( $step[1] / $top * 100, 1 ) ) ); ?>%"></i></div>
 					<?php endforeach; ?>
 				</div>
 
 				<div class="lejek-card">
 					<h2>Miejsca w miesiącu</h2>
-					<?php
-					$products = get_posts(
-						array(
-							'post_type'   => Lejek_Products::CPT,
-							'post_status' => 'publish',
-							'numberposts' => 50,
-						)
-					);
-					$shown    = 0;
-					foreach ( $products as $p ) :
-						$av = Lejek_Products::availability( $p->ID );
-						if ( ! $av['capacity'] ) {
-							continue;
-						}
-						++$shown;
-						$next = Lejek_Orders::count_slot( $p->ID, $av['next_month'], $mode );
-						?>
-						<div class="lejek-step"><span><?php echo esc_html( get_the_title( $p ) ); ?></span><strong><?php echo esc_html( $av['sold'] . ' z ' . $av['capacity'] ); ?></strong></div>
-						<div class="lejek-meter"><i style="width:<?php echo esc_attr( round( min( 1, $av['sold'] / $av['capacity'] ) * 100, 1 ) ); ?>%"></i></div>
-						<p class="lejek-muted"><?php echo esc_html( $av['month'] ); ?> · zostało <?php echo (int) $av['left']; ?><?php echo $next ? ' · rezerwacje na ' . esc_html( $av['next_month'] ) . ': ' . (int) $next : ''; ?></p>
+					<?php foreach ( $st['spots'] as $sp ) : ?>
+						<div class="lejek-step"><span><?php echo esc_html( $sp['title'] ); ?></span><strong><?php echo esc_html( $sp['sold'] . ' z ' . $sp['capacity'] ); ?></strong></div>
+						<div class="lejek-meter"><i style="width:<?php echo esc_attr( round( min( 1, $sp['sold'] / $sp['capacity'] ) * 100, 1 ) ); ?>%"></i></div>
+						<p class="lejek-muted"><?php echo esc_html( $sp['month'] ); ?> · zostało <?php echo (int) $sp['left']; ?><?php echo $sp['reserved_next'] ? ' · rezerwacje na ' . esc_html( $sp['next_month'] ) . ': ' . (int) $sp['reserved_next'] : ''; ?></p>
 					<?php endforeach; ?>
-					<?php if ( ! $shown ) : ?>
+					<?php if ( ! $st['spots'] ) : ?>
 						<p class="lejek-muted">Żaden produkt nie ma limitu miejsc.</p>
 					<?php endif; ?>
 				</div>
@@ -256,29 +319,16 @@ class Lejek_Admin {
 				<table class="widefat striped">
 					<thead><tr><th>Źródło</th><th>Odwiedzający</th><th>Zakupy</th><th>Konwersja</th><th>Przychód</th></tr></thead>
 					<tbody>
-					<?php
-					$rows = array();
-					foreach ( $src_v as $r ) {
-						$rows[ (string) $r->s ] = array( (int) $r->c, 0, 0 );
-					}
-					foreach ( $src_o as $s => $v ) {
-						if ( ! isset( $rows[ $s ] ) ) {
-							$rows[ $s ] = array( 0, 0, 0 );
-						}
-						$rows[ $s ][1] = $v['n'];
-						$rows[ $s ][2] = $v['r'];
-					}
-					if ( ! $rows ) {
-						echo '<tr><td colspan="5">Brak danych w tym okresie.</td></tr>';
-					}
-					foreach ( $rows as $s => $v ) :
-						?>
+					<?php if ( ! $st['sources'] ) : ?>
+						<tr><td colspan="5">Brak danych w tym okresie.</td></tr>
+					<?php endif; ?>
+					<?php foreach ( $st['sources'] as $v ) : ?>
 						<tr>
-							<td><?php echo esc_html( '' === $s ? 'bezpośrednie' : $s ); ?></td>
-							<td><?php echo esc_html( number_format_i18n( $v[0] ) ); ?></td>
-							<td><?php echo (int) $v[1]; ?></td>
-							<td><?php echo esc_html( $pct( $v[1], $v[0] ) ); ?></td>
-							<td><?php echo esc_html( Lejek_Products::money( $v[2], $cur ) ); ?></td>
+							<td><?php echo esc_html( '' === $v['source'] ? 'bezpośrednie' : $v['source'] ); ?></td>
+							<td><?php echo esc_html( number_format_i18n( $v['visitors'] ) ); ?></td>
+							<td><?php echo (int) $v['orders']; ?></td>
+							<td><?php echo esc_html( $pct( $v['orders'], $v['visitors'] ) ); ?></td>
+							<td><?php echo esc_html( Lejek_Products::money( $v['revenue'], $cur ) ); ?></td>
 						</tr>
 					<?php endforeach; ?>
 					</tbody>

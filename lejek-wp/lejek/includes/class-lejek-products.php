@@ -353,39 +353,94 @@ class Lejek_Products {
 		}
 
 		$in    = wp_unslash( $_POST );
-		$price = isset( $in['lejek_price'] ) ? str_replace( array( ',', ' ' ), array( '.', '' ), (string) $in['lejek_price'] ) : '';
-		update_post_meta( $post_id, '_lejek_price', is_numeric( $price ) ? (int) round( (float) $price * 100 ) : 0 );
+		$price = self::parse_price( isset( $in['lejek_price'] ) ? $in['lejek_price'] : '' );
+		self::apply_fields(
+			$post_id,
+			array(
+				'price'        => null === $price ? 0 : $price,
+				'currency'     => isset( $in['lejek_currency'] ) ? sanitize_key( $in['lejek_currency'] ) : 'usd',
+				'limit'        => isset( $in['lejek_limit'] ) ? absint( $in['lejek_limit'] ) : 0,
+				'reservations' => ! ( isset( $in['lejek_reservations'] ) && '0' === (string) $in['lejek_reservations'] ),
+				'thankyou'     => isset( $in['lejek_thankyou'] ) ? absint( $in['lejek_thankyou'] ) : 0,
+				'slug'         => isset( $in['lejek_slug'] ) ? (string) $in['lejek_slug'] : '',
+			)
+		);
+		self::sync_stripe( $post_id );
+	}
 
-		$cur = isset( $in['lejek_currency'] ) ? sanitize_key( $in['lejek_currency'] ) : 'usd';
-		update_post_meta( $post_id, '_lejek_currency', in_array( $cur, self::CURRENCIES, true ) ? $cur : 'usd' );
+	/** „47”, „47.00”, „47,5” → grosze/centy. null, gdy to nie jest liczba. */
+	public static function parse_price( $value ) {
+		$v = str_replace( array( ',', ' ' ), array( '.', '' ), trim( (string) $value ) );
+		return ( '' !== $v && is_numeric( $v ) && (float) $v >= 0 ) ? (int) round( (float) $v * 100 ) : null;
+	}
 
-		update_post_meta( $post_id, '_lejek_limit', isset( $in['lejek_limit'] ) ? absint( $in['lejek_limit'] ) : 0 );
-		update_post_meta( $post_id, '_lejek_reservations', ( isset( $in['lejek_reservations'] ) && '0' === (string) $in['lejek_reservations'] ) ? '0' : '1' );
-		update_post_meta( $post_id, '_lejek_thankyou', isset( $in['lejek_thankyou'] ) ? absint( $in['lejek_thankyou'] ) : 0 );
+	/**
+	 * Zapisuje pola produktu. Używa go ekran edycji i połączenie z Claude.
+	 * Klucze (każdy opcjonalny): price (centy), currency, limit, reservations (bool), thankyou (ID strony), slug.
+	 */
+	public static function apply_fields( $post_id, array $f ) {
+		if ( isset( $f['price'] ) ) {
+			update_post_meta( $post_id, '_lejek_price', max( 0, (int) $f['price'] ) );
+		}
+		if ( isset( $f['currency'] ) ) {
+			update_post_meta( $post_id, '_lejek_currency', in_array( $f['currency'], self::CURRENCIES, true ) ? $f['currency'] : 'usd' );
+		}
+		if ( isset( $f['limit'] ) ) {
+			update_post_meta( $post_id, '_lejek_limit', absint( $f['limit'] ) );
+		}
+		if ( isset( $f['reservations'] ) ) {
+			update_post_meta( $post_id, '_lejek_reservations', $f['reservations'] ? '1' : '0' );
+		}
+		if ( isset( $f['thankyou'] ) ) {
+			update_post_meta( $post_id, '_lejek_thankyou', absint( $f['thankyou'] ) );
+		}
+		if ( isset( $f['slug'] ) || '' === (string) get_post_meta( $post_id, '_lejek_slug', true ) ) {
+			update_post_meta( $post_id, '_lejek_slug', self::unique_slug( $post_id, isset( $f['slug'] ) ? $f['slug'] : '' ) );
+		}
+	}
 
-		$slug = sanitize_title( isset( $in['lejek_slug'] ) && '' !== trim( $in['lejek_slug'] ) ? $in['lejek_slug'] : $post->post_title );
+	private static function unique_slug( $post_id, $wanted ) {
+		$slug = sanitize_title( '' !== trim( (string) $wanted ) ? $wanted : get_post_field( 'post_title', $post_id ) );
 		if ( '' === $slug ) {
 			$slug = 'produkt-' . $post_id;
 		}
 		$base = $slug;
 		$n    = 2;
 		while ( true ) {
-			$other = self::get_by_slug( $slug );
-			if ( ! $other || (int) $other->ID === (int) $post_id ) {
-				break;
+			$taken = get_posts(
+				array(
+					'post_type'    => self::CPT,
+					'post_status'  => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+					'numberposts'  => 1,
+					'fields'       => 'ids',
+					'post__not_in' => array( (int) $post_id ),
+					'meta_key'     => '_lejek_slug', // phpcs:ignore WordPress.DB.SlowDBQuery
+					'meta_value'   => $slug, // phpcs:ignore WordPress.DB.SlowDBQuery
+				)
+			);
+			if ( ! $taken ) {
+				return $slug;
 			}
 			$slug = $base . '-' . $n++;
 		}
-		update_post_meta( $post_id, '_lejek_slug', $slug );
+	}
 
-		if ( 'publish' === $post->post_status && self::price( $post_id ) > 0 && '' !== Lejek_Settings::secret_key() ) {
-			$r = self::ensure_stripe_price( $post_id );
-			if ( is_wp_error( $r ) ) {
-				update_post_meta( $post_id, '_lejek_sync_error', $r->get_error_message() );
-			} else {
-				delete_post_meta( $post_id, '_lejek_sync_error' );
-			}
+	/**
+	 * Zakłada albo aktualizuje cenę w Stripe dla opublikowanego produktu. Błąd zapisuje przy produkcie.
+	 *
+	 * @return string|WP_Error|null ID ceny, błąd albo null, gdy nie ma czego synchronizować.
+	 */
+	public static function sync_stripe( $post_id ) {
+		if ( 'publish' !== get_post_status( $post_id ) || self::price( $post_id ) <= 0 || '' === Lejek_Settings::secret_key() ) {
+			return null;
 		}
+		$r = self::ensure_stripe_price( $post_id );
+		if ( is_wp_error( $r ) ) {
+			update_post_meta( $post_id, '_lejek_sync_error', $r->get_error_message() );
+		} else {
+			delete_post_meta( $post_id, '_lejek_sync_error' );
+		}
+		return $r;
 	}
 
 	/* ---------- Lista produktów ---------- */

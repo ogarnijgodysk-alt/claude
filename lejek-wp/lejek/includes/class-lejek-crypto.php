@@ -11,13 +11,17 @@ class Lejek_Crypto {
 		return hash( 'sha256', wp_salt( 'auth' ) . '|lejek', true );
 	}
 
+	public static function available() {
+		return function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' );
+	}
+
+	/**
+	 * @return string Zaszyfrowany tekst albo '' (pusty tekst lub serwer bez OpenSSL – wtedy nic nie zapisujemy).
+	 */
 	public static function encrypt( $plain ) {
 		$plain = (string) $plain;
-		if ( '' === $plain ) {
+		if ( '' === $plain || ! self::available() ) {
 			return '';
-		}
-		if ( ! function_exists( 'openssl_encrypt' ) ) {
-			return 'b64:' . base64_encode( $plain );
 		}
 		$iv  = random_bytes( 16 );
 		$enc = openssl_encrypt( $plain, 'aes-256-cbc', self::key(), OPENSSL_RAW_DATA, $iv );
@@ -30,10 +34,7 @@ class Lejek_Crypto {
 		if ( '' === $stored ) {
 			return '';
 		}
-		if ( 0 === strpos( $stored, 'b64:' ) ) {
-			return (string) base64_decode( substr( $stored, 4 ) );
-		}
-		if ( 0 !== strpos( $stored, 'v1:' ) || ! function_exists( 'openssl_decrypt' ) ) {
+		if ( 0 !== strpos( $stored, 'v1:' ) || ! self::available() ) {
 			return '';
 		}
 		$raw = base64_decode( substr( $stored, 3 ), true );

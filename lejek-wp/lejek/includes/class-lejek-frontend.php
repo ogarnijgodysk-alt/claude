@@ -19,6 +19,7 @@ class Lejek_Frontend {
 		add_filter( 'template_include', array( __CLASS__, 'template_include' ), 99 );
 		add_action( 'wp', array( __CLASS__, 'raw_content_on_blank' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'strip_theme_styles' ), 9999 );
+		add_filter( 'wp_robots', array( __CLASS__, 'robots' ) );
 	}
 
 	/* ---------- Odwiedzający i źródło ---------- */
@@ -202,6 +203,9 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 		<label><input type="checkbox" name="lejek_blank" value="1" <?php checked( (bool) get_post_meta( $post->ID, '_lejek_blank', true ) ); ?>>
 			Pusta strona – bez nagłówka, stopki i stylów motywu</label>
 		<p class="description">Do stron sprzedażowych wklejonych jako „Własny HTML”.</p>
+		<p><label><input type="checkbox" name="lejek_noindex" value="1" <?php checked( (bool) get_post_meta( $post->ID, '_lejek_noindex', true ) ); ?>>
+			Ukryj przed Google (noindex)</label></p>
+		<p class="description">Np. strony podglądowe dla klientów.</p>
 		<?php
 	}
 
@@ -212,11 +216,22 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || ! current_user_can( 'edit_page', $post_id ) ) {
 			return;
 		}
-		if ( empty( $_POST['lejek_blank'] ) ) {
-			delete_post_meta( $post_id, '_lejek_blank' );
-		} else {
-			update_post_meta( $post_id, '_lejek_blank', 1 );
+		foreach ( array( 'lejek_blank' => '_lejek_blank', 'lejek_noindex' => '_lejek_noindex' ) as $field => $meta ) {
+			if ( empty( $_POST[ $field ] ) ) {
+				delete_post_meta( $post_id, $meta );
+			} else {
+				update_post_meta( $post_id, $meta, 1 );
+			}
 		}
+	}
+
+	/** Strony oznaczone „Ukryj przed Google” dostają noindex, nofollow. */
+	public static function robots( $robots ) {
+		if ( is_singular() && get_post_meta( get_queried_object_id(), '_lejek_noindex', true ) ) {
+			$robots['noindex']  = true;
+			$robots['nofollow'] = true;
+		}
+		return $robots;
 	}
 
 	/**

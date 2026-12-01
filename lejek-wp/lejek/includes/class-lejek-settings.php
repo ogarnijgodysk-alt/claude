@@ -94,6 +94,10 @@ class Lejek_Settings {
 				$errors[] = sprintf( 'Pole „%s” musi zaczynać się od %s. Nie zapisano go.', self::label( $field ), implode( ' albo ', $prefixes ) );
 				continue;
 			}
+			if ( ! Lejek_Crypto::available() ) {
+				$errors[] = sprintf( 'Nie zapisano pola „%s”: serwer nie ma rozszerzenia PHP OpenSSL, więc klucza nie da się zaszyfrować. Poproś hosting o włączenie OpenSSL.', self::label( $field ) );
+				continue;
+			}
 			$s[ $field ] = Lejek_Crypto::encrypt( $value );
 		}
 
@@ -273,6 +277,8 @@ class Lejek_Settings {
 				<?php wp_nonce_field( 'lejek_test_stripe' ); ?>
 				<?php submit_button( 'Sprawdź połączenie ze Stripe', 'secondary', 'submit', false ); ?>
 			</form>
+
+			<?php Lejek_Agent::render_card(); ?>
 		</div>
 		<?php
 	}

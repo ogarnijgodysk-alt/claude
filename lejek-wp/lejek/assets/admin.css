@@ -35,3 +35,7 @@
 .lejek-setup ul { margin: 0; }
 .lejek-range .button { margin-right: 4px; }
 .lejek-pages { margin-top: 12px; }
+.lejek-token { background: #fff8e5; border: 1px solid #f3d3a8; border-radius: 6px; padding: 4px 14px; margin: 12px 0; }
+.lejek-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.lejek-perm { display: block; margin: 6px 0; }
+.lejek-log td { vertical-align: top; }

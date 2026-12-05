@@ -50,8 +50,10 @@ więc Lejek wie, z której kampanii przyszła ankieta. Starsze reklamy bez UTM l
    → typ **Business** → przypisz do swojego portfela firmowego. W ustawieniach aplikacji zostaw wyłączone
    „Wymagaj klucza tajnego aplikacji”.
 4. Wróć do użytkownika systemowego → **Wygeneruj token** → wybierz aplikację → ważność **Nigdy**
-   → uprawnienia: `ads_management`, `ads_read`, `business_management`, `pages_show_list`,
-   `pages_read_engagement`, `pages_manage_ads` → **Wygeneruj** → skopiuj.
+   → uprawnienia tylko: `ads_management`, `ads_read`, `pages_show_list`, `pages_read_engagement`,
+   `pages_manage_ads` → **Wygeneruj** → skopiuj. Token działa wyłącznie na zasobach przypisanych
+   w kroku 2 (nie na Twoim prywatnym profilu). Odbierasz go jednym kliknięciem: Użytkownicy systemowi →
+   Claude → **Unieważnij tokeny** (albo usuń użytkownika).
 5. **Nie wklejaj tokenu do czatu.** Claude pokaże bezpieczny formularz (sekret sieciowy środowiska dla
    `graph.facebook.com`) – wklej go tam.
 

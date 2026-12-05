@@ -190,7 +190,14 @@ Co robi sama wtyczka:
   (sekret testowy nie przyjmie płatności „na żywo”);
 - kasę da się otworzyć najwyżej 20 razy na godzinę z jednego adresu (boty testujące karty); błędy przy
   wpisywaniu karty klient poprawia na stronie Stripe bez limitu;
-- strona podziękowania odpytuje Stripe najwyżej 30 razy na godzinę z jednego adresu;
+- strona podziękowania odpytuje Stripe najwyżej 30 razy na godzinę z jednego adresu, nie trafia do pamięci
+  podręcznej ani do Google, numer sesji znika z paska adresu, a Clarity nie nagrywa imienia i e-maila klienta;
+- adres klienta do limitów: nagłówkowi Cloudflare ufamy tylko, gdy zapytanie przyszło z adresów Cloudflare
+  (nie da się go podrobić, żeby ominąć limity);
+- wejścia na strony: najwyżej 120 na godzinę z jednego adresu i 300 na minutę z całego internetu; dane
+  starsze niż 400 dni usuwają się same;
+- zdarzenia Stripe, które przyjdą w złej kolejności, nie przywrócą zakończonej subskrypcji; zwroty i zamówienia
+  zmienia tylko zdarzenie z tego samego trybu (test / na żywo);
 - zmiany ustawień i kluczy trafiają do Dziennika zmian (bez wartości kluczy).
 
 ## Połączenie z Claude
@@ -209,6 +216,12 @@ Claude działa na osobnym kluczu, bez hasła administratora.
 | Ustawianie strony głównej | tak |
 | Produkty i ceny (zakładają się też w Stripe) | tak |
 | Zamówienia z danymi klientów (imię, e-mail, telefon) | nie |
+| Skrypty i style w stronach (JavaScript, `<style>`, czcionki) | nie |
+
+**Skrypty i style** są potrzebne do stron z własnym kodem (strona sprzedażowa, podgląd dla klienta).
+Włączaj je tylko na czas wgrywania takiej strony. Skrypt na stronie działa też w przeglądarce administratora,
+który ją otworzy zalogowany, więc ktoś z wykradzionym kluczem i tą zgodą mógłby przez nią przejąć panel.
+Bez tej zgody Claude wgra tylko zwykły HTML (próba wgrania skryptu kończy się odmową, nie cichym obcięciem).
 
 Claude nigdy nie może: usuwać stron ani produktów, zmieniać kluczy Stripe i ustawień wtyczki, robić zwrotów,
 instalować wtyczek ani zarządzać użytkownikami. Przed każdą zmianą na żywo pyta w czacie.

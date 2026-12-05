@@ -6,7 +6,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Lejek_DB {
 
-	const VERSION = '2';
+	const VERSION = '3';
 
 	public static function orders() {
 		global $wpdb;
@@ -63,6 +63,7 @@ class Lejek_DB {
   sub_next datetime NULL,
   recurring_amount int(11) NOT NULL DEFAULT 0,
   sub_interval varchar(12) NOT NULL DEFAULT '',
+  sub_event_at bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY  (id),
   UNIQUE KEY stripe_session (stripe_session),
   KEY created_at (created_at),

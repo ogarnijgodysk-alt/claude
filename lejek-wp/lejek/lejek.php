@@ -22,6 +22,12 @@ foreach ( array( 'crypto', 'security', 'db', 'settings', 'stripe', 'products', '
 unset( $lejek_part );
 
 register_activation_hook( __FILE__, array( 'Lejek_DB', 'install' ) );
+register_deactivation_hook(
+	__FILE__,
+	function () {
+		wp_clear_scheduled_hook( 'lejek_cleanup' );
+	}
+);
 
 add_action(
 	'plugins_loaded',

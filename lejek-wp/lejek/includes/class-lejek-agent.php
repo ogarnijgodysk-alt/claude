@@ -42,6 +42,7 @@ class Lejek_Agent {
 			'home'     => array( 'Ustawianie strony głównej', true ),
 			'products' => array( 'Produkty i ceny (zakładają się też w Stripe)', true ),
 			'orders'   => array( 'Zamówienia z danymi klientów (imię, e-mail, telefon)', false ),
+			'scripts'  => array( 'Skrypty i style w stronach (JavaScript, <style>, czcionki)', false ),
 		);
 	}
 
@@ -197,6 +198,23 @@ class Lejek_Agent {
 			return new WP_Error( 'lejek_owner', 'Osoba, która utworzyła klucz, nie jest już administratorem. Utwórz nowy klucz.', array( 'status' => 401 ) );
 		}
 
+		// Bez zgody „Skrypty i style” klucz nie może zapisywać kodu JavaScript: skrypt na stronie działa w przeglądarce
+		// administratora, który ją otworzy, więc ktoś z wykradzionym kluczem mógłby przez niego przejąć panel.
+		// Filtr musi być dodany przed wp_set_current_user(), bo wtedy WordPress włącza oczyszczanie treści (kses).
+		if ( empty( $a['perms']['scripts'] ) ) {
+			$owner_id = (int) $user->ID;
+			add_filter(
+				'user_has_cap',
+				function ( $allcaps, $caps, $args, $u ) use ( $owner_id ) {
+					if ( $u && (int) $u->ID === $owner_id ) {
+						$allcaps['unfiltered_html'] = false;
+					}
+					return $allcaps;
+				},
+				999,
+				4
+			);
+		}
 		wp_set_current_user( $user->ID );
 		self::$owner = (int) $user->ID;
 
@@ -345,6 +363,14 @@ class Lejek_Agent {
 		return $out;
 	}
 
+	/** Gdy WordPress zmienił zapisany kod strony, mówimy o tym zamiast udawać, że zapisało się dokładnie. */
+	private static function with_warning( array $out, $intended, $post ) {
+		if ( null !== $intended && $post->post_content !== $intended ) {
+			$out['warning'] = 'WordPress zmienił część kodu strony przy zapisie. Sprawdź stronę w przeglądarce.';
+		}
+		return $out;
+	}
+
 	private static function page_or_error( $id ) {
 		$post = get_post( absint( $id ) );
 		if ( ! $post || 'page' !== $post->post_type || in_array( $post->post_status, array( 'trash', 'auto-draft', 'inherit' ), true ) ) {
@@ -386,7 +412,10 @@ class Lejek_Agent {
 			return $html;
 		}
 		if ( null !== $html ) {
-			if ( ! current_user_can( 'unfiltered_html' ) && preg_match( '/<(script|style|iframe)\b|\son[a-z]+\s*=/i', $html ) ) {
+			if ( ! current_user_can( 'unfiltered_html' ) && preg_match( '/<(script|style|iframe|link|meta|object|embed|svg|base)\b|\son[a-z]+\s*=|javascript:/i', $html ) ) {
+				if ( ! self::can( 'scripts' ) ) {
+					return self::perm_error( 'scripts' );
+				}
 				return self::error( 'lejek_unfiltered', 'Na tej stronie WordPress nie pozwala zapisywać skryptów ani stylów w treści (DISALLOW_UNFILTERED_HTML albo multisite). Zmieniłby kod strony, więc nic nie zapisałem.', 409 );
 			}
 			$f['post_content'] = has_blocks( $html ) ? $html : "<!-- wp:html -->\n" . $html . "\n<!-- /wp:html -->";
@@ -486,7 +515,7 @@ class Lejek_Agent {
 		self::page_meta( $id, $req, true );
 		$post = get_post( $id );
 		self::log( 'Utworzono stronę', sprintf( '„%s” (#%d, %s)', $post->post_title, $id, 'publish' === $post->post_status ? 'opublikowana' : 'szkic' ) );
-		return self::respond( self::page_out( $post ), 201 );
+		return self::respond( self::with_warning( self::page_out( $post ), $f['post_content'], $post ), 201 );
 	}
 
 	public static function page_update( WP_REST_Request $req ) {
@@ -499,7 +528,8 @@ class Lejek_Agent {
 			return $f;
 		}
 
-		$live = 'publish' === $post->post_status || ( isset( $f['post_status'] ) && 'publish' === $f['post_status'] );
+		// Strony zaplanowane i prywatne też są „na żywo” (pojawią się same albo widzi je zalogowany zespół).
+		$live = in_array( $post->post_status, array( 'publish', 'future', 'private' ), true ) || ( isset( $f['post_status'] ) && 'publish' === $f['post_status'] );
 		if ( $live && ! self::can( 'publish' ) ) {
 			return self::perm_error( 'publish' );
 		}
@@ -541,7 +571,7 @@ class Lejek_Agent {
 		}
 		$post = get_post( $post->ID );
 		self::log( 'Zmieniono stronę', sprintf( '„%s” (#%d): %s', $post->post_title, $post->ID, $labels ? implode( ', ', $labels ) : 'bez zmian' ) );
-		return self::respond( self::page_out( $post ) );
+		return self::respond( self::with_warning( self::page_out( $post ), isset( $f['post_content'] ) ? $f['post_content'] : null, $post ) );
 	}
 
 	public static function front_page( WP_REST_Request $req ) {
@@ -914,9 +944,28 @@ class Lejek_Agent {
 		self::guard( 'lejek_agent_token' );
 		$had   = '' !== self::settings()['hash'];
 		$token = self::create_token( get_current_user_id() );
-		set_transient( 'lejek_agent_new_' . get_current_user_id(), $token, 10 * MINUTE_IN_SECONDS );
+		self::stash_token( get_current_user_id(), $token );
 		self::log( $had ? 'Nowy klucz (stary przestał działać)' : 'Utworzono klucz', '', wp_get_current_user()->user_login );
 		self::back();
+	}
+
+	/**
+	 * Nowy klucz czeka na pokazanie administratorowi (po przekierowaniu) zaszyfrowany i najwyżej 10 minut,
+	 * żeby nie leżał w bazie czytelnym tekstem.
+	 */
+	public static function stash_token( $user_id, $token ) {
+		$enc = Lejek_Crypto::encrypt( $token );
+		set_transient( 'lejek_agent_new_' . (int) $user_id, '' !== $enc ? $enc : $token, 10 * MINUTE_IN_SECONDS );
+	}
+
+	public static function take_token( $user_id ) {
+		$key    = 'lejek_agent_new_' . (int) $user_id;
+		$stored = get_transient( $key );
+		if ( ! $stored ) {
+			return '';
+		}
+		delete_transient( $key );
+		return 0 === strpos( $stored, 'lejek_' ) ? $stored : Lejek_Crypto::decrypt( $stored );
 	}
 
 	public static function handle_revoke() {
@@ -952,11 +1001,7 @@ class Lejek_Agent {
 
 	public static function render_card() {
 		$a     = self::settings();
-		$key   = 'lejek_agent_new_' . get_current_user_id();
-		$fresh = get_transient( $key );
-		if ( $fresh ) {
-			delete_transient( $key );
-		}
+		$fresh = self::take_token( get_current_user_id() );
 		$owner = $a['user'] ? get_userdata( (int) $a['user'] ) : null;
 		$post  = esc_url( admin_url( 'admin-post.php' ) );
 		?>
@@ -1007,6 +1052,7 @@ class Lejek_Agent {
 						<label class="lejek-perm"><input type="checkbox" name="perms[<?php echo esc_attr( $k ); ?>]" value="1" <?php checked( ! empty( $a['perms'][ $k ] ) ); ?>> <?php echo esc_html( $label[0] ); ?></label>
 					<?php endforeach; ?>
 				</fieldset>
+				<p class="description"><strong>Skrypty i style</strong> są potrzebne do stron z własnym kodem (strona sprzedażowa, podgląd dla klienta). Włączaj je tylko na czas wgrywania takiej strony: skrypt na stronie działa też w Twojej przeglądarce, gdy otworzysz ją zalogowany, więc ktoś z wykradzionym kluczem i tą zgodą mógłby przez nią przejąć panel. Bez tej zgody Claude wgra tylko zwykły HTML.</p>
 				<p class="description">Claude nigdy nie może: usuwać stron ani produktów, zmieniać kluczy Stripe i ustawień wtyczki, robić zwrotów, anulować subskrypcji, instalować wtyczek ani zarządzać użytkownikami. Przed każdą zmianą na żywo pyta Cię w czacie.</p>
 				<p><label>Klucz wygasa po
 					<select name="ttl">

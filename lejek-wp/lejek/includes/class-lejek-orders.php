@@ -115,6 +115,12 @@ class Lejek_Orders {
 		if ( ! empty( $meta['lejek_site'] ) && $meta['lejek_site'] !== self::site_host() ) {
 			return false; // Płatność z innej Twojej domeny na tym samym koncie Stripe.
 		}
+		if ( 0 !== strpos( (string) $s['id'], 'live' === $mode ? 'cs_live_' : 'cs_test_' ) ) {
+			return false; // Numer sesji nie pasuje do trybu zdarzenia.
+		}
+		if ( Lejek_Products::CPT !== get_post_type( (int) $meta['lejek_product'] ) ) {
+			return false; // Metadane wskazują coś, co nie jest produktem Lejka.
+		}
 
 		$existing = self::get_by_session( $s['id'] );
 		if ( $existing ) {
@@ -185,7 +191,9 @@ class Lejek_Orders {
 				'utm_source' => $row['utm_source'],
 			)
 		);
-		self::notify_admin( $id );
+		if ( $row['mode'] === Lejek_Settings::mode() ) {
+			self::notify_admin( $id ); // Bez e-maili o zamówieniach testowych, gdy strona działa na żywo.
+		}
 		do_action( 'lejek_order_created', $id, $row );
 
 		return self::get( $id );
@@ -207,12 +215,13 @@ class Lejek_Orders {
 		$currency = isset( $c['currency'] ) ? (string) $c['currency'] : 'usd';
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Zawsze tylko w trybie zdarzenia: sekret testowy nie może zmienić prawdziwego zamówienia.
 		$order = null;
 		if ( $pi ) {
-			$order = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ot} WHERE stripe_payment_intent = %s", $pi ) );
+			$order = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ot} WHERE stripe_payment_intent = %s AND mode = %s", $pi, $mode ) );
 		}
 		if ( ! $order && $invoice ) {
-			$order = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ot} WHERE stripe_invoice = %s", $invoice ) );
+			$order = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ot} WHERE stripe_invoice = %s AND mode = %s", $invoice, $mode ) );
 		}
 		if ( $order ) {
 			self::refund_order( $order, $refunded, $amount, $currency );
@@ -221,16 +230,16 @@ class Lejek_Orders {
 
 		$payment = null;
 		if ( $pi ) {
-			$payment = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$pt} WHERE stripe_payment_intent = %s", $pi ) );
+			$payment = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$pt} WHERE stripe_payment_intent = %s AND mode = %s", $pi, $mode ) );
 		}
 		if ( ! $payment && $invoice ) {
-			$payment = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$pt} WHERE stripe_invoice = %s", $invoice ) );
+			$payment = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$pt} WHERE stripe_invoice = %s AND mode = %s", $invoice, $mode ) );
 		}
 
 		if ( ! $payment && ! $order && $customer && $pi ) {
 			$subs = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$ot} WHERE stripe_customer = %s AND mode = %s AND kind = 'subscription' ORDER BY id DESC LIMIT 20", $customer, $mode ) );
 			foreach ( $subs as $o ) {
-				$payment = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$pt} WHERE order_id = %d AND amount = %d AND stripe_payment_intent = '' AND refunded = 0 ORDER BY id DESC LIMIT 1", $o->id, $amount ) );
+				$payment = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$pt} WHERE order_id = %d AND mode = %s AND amount = %d AND stripe_payment_intent = '' AND refunded = 0 ORDER BY id DESC LIMIT 1", $o->id, $mode, $amount ) );
 				if ( $payment ) {
 					break;
 				}
@@ -290,6 +299,14 @@ class Lejek_Orders {
 
 	/* ---------- Subskrypcje (zdarzenia Stripe) ---------- */
 
+	/**
+	 * Stripe nie gwarantuje kolejności zdarzeń. Status zmieniamy tylko zdarzeniem nowszym niż ostatnie
+	 * zapisane, a zakończonej subskrypcji nic już nie wskrzesza.
+	 */
+	private static function stale( $o, $created ) {
+		return 'canceled' === $o->sub_status || ( $created && $created < (int) $o->sub_event_at );
+	}
+
 	/** ID subskrypcji z faktury – w starszych i nowszych wersjach API Stripe leży w innym miejscu. */
 	private static function invoice_subscription( array $inv ) {
 		if ( isset( $inv['subscription'] ) ) {
@@ -321,21 +338,24 @@ class Lejek_Orders {
 	}
 
 	/** Opłacona faktura subskrypcji: odnowienie zapisujemy jako płatność (pierwszą płatność ma już zamówienie). */
-	public static function invoice_paid( array $inv, $mode ) {
+	public static function invoice_paid( array $inv, $mode, $created = 0 ) {
 		global $wpdb;
 		$o = self::get_by_subscription( self::invoice_subscription( $inv ), $mode );
 		if ( ! $o || empty( $inv['id'] ) ) {
 			return; // Subskrypcja spoza wtyczki albo z innej domeny.
 		}
+		$stale = self::stale( $o, (int) $created );
 		$reason = isset( $inv['billing_reason'] ) ? (string) $inv['billing_reason'] : '';
 		$pi     = isset( $inv['payment_intent'] ) && is_string( $inv['payment_intent'] ) ? $inv['payment_intent'] : '';
 		$next   = self::invoice_period_end( $inv );
-		$update = array(
-			'sub_status' => 'canceling' === $o->sub_status ? 'canceling' : 'active',
-			'updated_at' => current_time( 'mysql', true ),
-		);
-		if ( $next && 'canceling' !== $o->sub_status ) {
-			$update['sub_next'] = $next;
+		$update = array( 'updated_at' => current_time( 'mysql', true ) );
+		if ( ! $stale ) {
+			// Płatność zapisujemy zawsze, ale status tylko ze zdarzenia nowszego niż ostatnie.
+			$update['sub_status']   = 'canceling' === $o->sub_status ? 'canceling' : 'active';
+			$update['sub_event_at'] = max( (int) $created, (int) $o->sub_event_at );
+			if ( $next && 'canceling' !== $o->sub_status ) {
+				$update['sub_next'] = $next;
+			}
 		}
 
 		if ( 'subscription_create' === $reason || $inv['id'] === $o->stripe_invoice ) {
@@ -368,20 +388,24 @@ class Lejek_Orders {
 		$wpdb->update( Lejek_DB::orders(), $update, array( 'id' => $o->id ) );
 	}
 
-	public static function invoice_failed( array $inv, $mode ) {
+	public static function invoice_failed( array $inv, $mode, $created = 0 ) {
 		$o = self::get_by_subscription( self::invoice_subscription( $inv ), $mode );
 		if ( ! $o ) {
 			return;
 		}
-		$due = isset( $inv['amount_due'] ) ? (int) $inv['amount_due'] : 0;
-		self::add_note( $o, 'Nieudana płatność ' . Lejek_Products::money( $due, $o->currency ) . ' – Stripe ponowi ją automatycznie', array( 'sub_status' => 'past_due' ) );
+		$due   = isset( $inv['amount_due'] ) ? (int) $inv['amount_due'] : 0;
+		$extra = self::stale( $o, (int) $created ) ? array() : array(
+			'sub_status'   => 'past_due',
+			'sub_event_at' => max( (int) $created, (int) $o->sub_event_at ),
+		);
+		self::add_note( $o, 'Nieudana płatność ' . Lejek_Products::money( $due, $o->currency ) . ' – Stripe ponowi ją automatycznie', $extra );
 	}
 
 	/** customer.subscription.updated / .deleted */
-	public static function subscription_changed( array $sub, $mode, $deleted = false ) {
+	public static function subscription_changed( array $sub, $mode, $deleted = false, $created = 0 ) {
 		global $wpdb;
 		$o = self::get_by_subscription( isset( $sub['id'] ) ? (string) $sub['id'] : '', $mode );
-		if ( ! $o ) {
+		if ( ! $o || ( ! $deleted && self::stale( $o, (int) $created ) ) ) {
 			return;
 		}
 		$status = isset( $sub['status'] ) ? sanitize_key( $sub['status'] ) : $o->sub_status;
@@ -403,8 +427,9 @@ class Lejek_Orders {
 		}
 
 		$data = array(
-			'sub_status' => substr( $status, 0, 20 ),
-			'updated_at' => current_time( 'mysql', true ),
+			'sub_status'   => substr( $status, 0, 20 ),
+			'sub_event_at' => max( (int) $created, (int) $o->sub_event_at ),
+			'updated_at'   => current_time( 'mysql', true ),
 		);
 		if ( 'canceled' === $status ) {
 			$data['sub_next'] = null;

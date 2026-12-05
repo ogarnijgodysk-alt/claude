@@ -15,19 +15,68 @@ class Lejek_Security {
 		add_action( 'admin_post_lejek_dismiss_alert', array( __CLASS__, 'dismiss' ) );
 	}
 
+	/** Adresy Cloudflare (https://www.cloudflare.com/ips/). Tylko od nich przyjmujemy nagłówek CF-Connecting-IP. */
+	const CLOUDFLARE = array(
+		'173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18',
+		'108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17',
+		'162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+		'2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32',
+		'2a06:98c0::/29', '2c0f:f248::/32',
+	);
+
+	/** Czy adres IP mieści się w zakresie CIDR (IPv4 i IPv6). */
+	public static function in_cidr( $ip, $cidr ) {
+		list( $net, $bits ) = array_pad( explode( '/', $cidr, 2 ), 2, null );
+		$a = @inet_pton( $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		$b = @inet_pton( $net ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		if ( false === $a || false === $b || strlen( $a ) !== strlen( $b ) ) {
+			return false;
+		}
+		$bits  = null === $bits ? strlen( $a ) * 8 : (int) $bits;
+		$bytes = intdiv( $bits, 8 );
+		if ( substr( $a, 0, $bytes ) !== substr( $b, 0, $bytes ) ) {
+			return false;
+		}
+		$rest = $bits % 8;
+		if ( ! $rest ) {
+			return true;
+		}
+		$mask = chr( ( 0xff << ( 8 - $rest ) ) & 0xff );
+		return ( $a[ $bytes ] & $mask ) === ( $b[ $bytes ] & $mask );
+	}
+
+	private static function header_ip( $key, $last = false ) {
+		if ( empty( $_SERVER[ $key ] ) ) {
+			return '';
+		}
+		$list = array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) ) ) );
+		$ip   = $last ? end( $list ) : reset( $list );
+		return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
+	}
+
 	/**
-	 * Identyfikator klienta do limitów. Za Cloudflare wszyscy przychodzą z kilku adresów Cloudflare,
-	 * więc dokładamy nagłówek CF-Connecting-IP – inaczej limit blokowałby prawdziwych klientów.
+	 * Adres klienta do limitów. Nagłówkom pośredników ufamy tylko wtedy, gdy zapytanie naprawdę przyszło
+	 * od pośrednika: od Cloudflare (CF-Connecting-IP) albo z sieci wewnętrznej hostingu (ostatni wpis
+	 * X-Forwarded-For, który dopisał serwer pośredniczący). Inaczej ktoś mógłby podawać w nagłówku
+	 * za każdym razem inny adres i omijać limity.
 	 */
 	public static function client_ip() {
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		if ( ! empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
-			$cf = sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) );
-			if ( filter_var( $cf, FILTER_VALIDATE_IP ) ) {
-				$ip .= '|' . $cf;
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$ip     = $remote;
+		$is_cf  = false;
+		foreach ( self::CLOUDFLARE as $range ) {
+			if ( self::in_cidr( $remote, $range ) ) {
+				$is_cf = true;
+				break;
 			}
 		}
-		return (string) apply_filters( 'lejek_client_ip', $ip );
+		if ( $is_cf && self::header_ip( 'HTTP_CF_CONNECTING_IP' ) ) {
+			$ip = self::header_ip( 'HTTP_CF_CONNECTING_IP' );
+		} elseif ( $remote && ! filter_var( $remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+			$forwarded = self::header_ip( 'HTTP_X_FORWARDED_FOR', true );
+			$ip        = $forwarded ? $forwarded : ( self::header_ip( 'HTTP_X_REAL_IP' ) ? self::header_ip( 'HTTP_X_REAL_IP' ) : $remote );
+		}
+		return (string) apply_filters( 'lejek_client_ip', $ip, $remote );
 	}
 
 	/**
@@ -41,6 +90,14 @@ class Lejek_Security {
 		$slot = (int) floor( time() / $window );
 		$key  = 'lejek_rl_' . $bucket . '_' . md5( self::client_ip() . '|' . $slot );
 		$n    = (int) get_transient( $key ) + 1;
+		set_transient( $key, $n, $window );
+		return $n > $limit;
+	}
+
+	/** Limit dla całej strony (np. zapis wejść z wszystkich adresów razem). */
+	public static function over_global( $bucket, $limit, $window = MINUTE_IN_SECONDS ) {
+		$key = 'lejek_rlg_' . $bucket . '_' . (int) floor( time() / $window );
+		$n   = (int) get_transient( $key ) + 1;
 		set_transient( $key, $n, $window );
 		return $n > $limit;
 	}

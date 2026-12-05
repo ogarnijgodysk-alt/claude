@@ -53,6 +53,9 @@ class Lejek_Checkout {
 		if ( empty( $_GET['lejek_checkout'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			return;
 		}
+		if ( ! is_string( $_GET['lejek_checkout'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			wp_die( esc_html__( 'This product is not available.', 'lejek' ), '', array( 'response' => 404 ) );
+		}
 		nocache_headers();
 
 		// Przeglądarki i komunikatory czasem „podglądają” linki z wyprzedzeniem; nie zakładamy wtedy płatności.

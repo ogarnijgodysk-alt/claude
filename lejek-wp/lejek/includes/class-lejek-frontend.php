@@ -20,6 +20,41 @@ class Lejek_Frontend {
 		add_action( 'wp', array( __CLASS__, 'raw_content_on_blank' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'strip_theme_styles' ), 9999 );
 		add_filter( 'wp_robots', array( __CLASS__, 'robots' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'thankyou_privacy' ), 0 );
+		add_action( 'wp_head', array( __CLASS__, 'thankyou_clean_url' ), 1 );
+	}
+
+	/** Numer sesji Stripe z adresu strony podziękowania ('' gdy nie ma albo ma zły format). */
+	private static function session_param() {
+		$sid = isset( $_GET['session_id'] ) && is_string( $_GET['session_id'] ) ? sanitize_text_field( wp_unslash( $_GET['session_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		return preg_match( '/^cs_(test|live)_[A-Za-z0-9]+$/', $sid ) ? $sid : '';
+	}
+
+	/**
+	 * Strona podziękowania pokazuje imię i e-mail klienta, więc nie może trafić do pamięci podręcznej
+	 * (wtyczki cache, Cloudflare), wyszukiwarek ani do innych stron przez nagłówek Referer.
+	 */
+	public static function thankyou_privacy() {
+		if ( ! self::session_param() ) {
+			return;
+		}
+		nocache_headers();
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		header( 'Referrer-Policy: no-referrer' );
+		header( 'X-Robots-Tag: noindex, nofollow' );
+	}
+
+	/**
+	 * Gdy zamówienie jest już zapisane, usuwamy numer sesji z paska adresu, zanim wczytają się piksel Meta
+	 * i Clarity. Gdy płatność jeszcze się potwierdza, zostawiamy go, żeby odświeżenie strony zadziałało.
+	 */
+	public static function thankyou_clean_url() {
+		$sid = self::session_param();
+		if ( $sid && Lejek_Orders::get_by_session( $sid ) ) {
+			echo "<script>try{var u=new URL(location.href);u.searchParams.delete('session_id');history.replaceState(null,'',u.pathname+u.search+u.hash);}catch(e){}</script>\n";
+		}
 	}
 
 	/* ---------- Odwiedzający i źródło ---------- */
@@ -53,7 +88,7 @@ class Lejek_Frontend {
 		}
 		// phpcs:enable
 		foreach ( $utm as $k => $v ) {
-			$utm[ $k ] = mb_substr( strtolower( sanitize_text_field( (string) $v ) ), 0, 100 );
+			$utm[ $k ] = is_scalar( $v ) ? mb_substr( strtolower( sanitize_text_field( (string) $v ) ), 0, 100 ) : '';
 		}
 		return $utm;
 	}
@@ -81,7 +116,7 @@ class Lejek_Frontend {
 
 	public static function footer_scripts() {
 		if ( isset( $_GET['lejek_soldout'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-			$text = 'used' === $_GET['lejek_soldout'] // phpcs:ignore WordPress.Security.NonceVerification
+			$text = 'used' === (string) wp_unslash( is_string( $_GET['lejek_soldout'] ) ? $_GET['lejek_soldout'] : '' ) // phpcs:ignore WordPress.Security.NonceVerification
 				? __( 'This payment link has already been used. Please contact us if you need a new one.', 'lejek' )
 				: __( 'Sorry, all spots for this month are taken.', 'lejek' );
 			echo '<div role="status" style="position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:520px;margin:0 auto;background:#0f172a;color:#fff;padding:14px 18px;border-radius:12px;font:15px/1.4 system-ui,sans-serif;text-align:center">' . esc_html( $text ) . '</div>';
@@ -118,11 +153,11 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 	 * {subscription} (np. „$99.00 every month”), {manage_link} (link do portalu klienta) … [/lejek_thankyou]
 	 */
 	public static function shortcode_thankyou( $atts, $content = '' ) {
-		$sid = isset( $_GET['session_id'] ) ? sanitize_text_field( wp_unslash( $_GET['session_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
-		if ( ! preg_match( '/^cs_(test|live)_[A-Za-z0-9]+$/', $sid, $m ) ) {
+		$sid = self::session_param();
+		if ( ! $sid ) {
 			return '<div class="lejek-thankyou"><p>' . esc_html__( 'Thank you! If you just paid, check your email for the receipt.', 'lejek' ) . '</p></div>';
 		}
-		$mode  = $m[1];
+		$mode  = 0 === strpos( $sid, 'cs_live_' ) ? 'live' : 'test';
 		$order = Lejek_Orders::get_by_session( $sid );
 		if ( ! $order && ! Lejek_Security::over_limit( 'thankyou', 30 ) ) {
 			// Webhook jeszcze nie dotarł: sprawdzamy płatność bezpośrednio w Stripe (z limitem, żeby nikt nie
@@ -169,7 +204,8 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 			)
 		);
 
-		return '<div class="lejek-thankyou">' . $html . '</div>' . self::purchase_script( $order );
+		// data-clarity-mask: Clarity nie nagrywa imienia i e-maila klienta.
+		return '<div class="lejek-thankyou" data-clarity-mask="true">' . $html . '</div>' . self::purchase_script( $order );
 	}
 
 	/** Opis subskrypcji dla klienta po angielsku, np. „$99.00 every 3 months”. */

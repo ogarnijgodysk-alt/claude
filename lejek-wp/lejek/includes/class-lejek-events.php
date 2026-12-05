@@ -8,8 +8,26 @@ class Lejek_Events {
 
 	const BOTS = '/bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse|pingdom|uptime/i';
 
+	/** Wejścia starsze niż tyle dni są usuwane raz dziennie (statystyki sięgają najwyżej roku wstecz). */
+	const KEEP_DAYS = 400;
+
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
+		add_action( 'lejek_cleanup', array( __CLASS__, 'cleanup' ) );
+		add_action(
+			'init',
+			function () {
+				if ( ! wp_next_scheduled( 'lejek_cleanup' ) ) {
+					wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'lejek_cleanup' );
+				}
+			}
+		);
+	}
+
+	public static function cleanup() {
+		global $wpdb;
+		$t = Lejek_DB::events();
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE created_at < %s", gmdate( 'Y-m-d H:i:s', time() - self::KEEP_DAYS * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	public static function routes() {
@@ -41,11 +59,17 @@ class Lejek_Events {
 		if ( ! is_array( $p ) ) {
 			return $none;
 		}
-		$vid = isset( $p['vid'] ) ? strtolower( (string) $p['vid'] ) : '';
+		$vid = isset( $p['vid'] ) && is_string( $p['vid'] ) ? strtolower( $p['vid'] ) : '';
 		if ( ! preg_match( '/^[a-f0-9]{32}$/', $vid ) ) {
 			return $none;
 		}
-		$page = isset( $p['page'] ) ? absint( $p['page'] ) : 0;
+		$page = isset( $p['page'] ) && is_scalar( $p['page'] ) ? absint( $p['page'] ) : 0;
+
+		// Ten adres jest publiczny: ograniczamy, ile wejść może zapisać jeden adres IP i cała strona,
+		// żeby nikt nie zaśmiecił statystyk ani bazy.
+		if ( Lejek_Security::over_limit( 'track', 120 ) || Lejek_Security::over_global( 'track', 300 ) ) {
+			return $none;
+		}
 
 		global $wpdb;
 		$t      = Lejek_DB::events();
@@ -85,6 +109,6 @@ class Lejek_Events {
 	}
 
 	private static function clean( $value ) {
-		return mb_substr( strtolower( sanitize_text_field( (string) $value ) ), 0, 100 );
+		return is_scalar( $value ) ? mb_substr( strtolower( sanitize_text_field( (string) $value ) ), 0, 100 ) : '';
 	}
 }

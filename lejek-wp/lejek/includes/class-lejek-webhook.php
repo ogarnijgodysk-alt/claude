@@ -49,7 +49,8 @@ class Lejek_Webhook {
 			Lejek_Security::raise( 'webhook', sprintf( 'Odrzucono zdarzenie Stripe w trybie „%s” podpisane sekretem webhooka z trybu „%s”. Sprawdź w Ustawieniach, czy sekrety webhooków nie są zamienione miejscami.', $mode, $verified ) );
 			return new WP_REST_Response( array( 'error' => 'mode_mismatch' ), 400 );
 		}
-		$object = isset( $event['data']['object'] ) && is_array( $event['data']['object'] ) ? $event['data']['object'] : array();
+		$object  = isset( $event['data']['object'] ) && is_array( $event['data']['object'] ) ? $event['data']['object'] : array();
+		$created = isset( $event['created'] ) ? (int) $event['created'] : 0;
 
 		switch ( $event['type'] ) {
 			case 'checkout.session.completed':
@@ -65,19 +66,19 @@ class Lejek_Webhook {
 				break;
 
 			case 'invoice.paid':
-				Lejek_Orders::invoice_paid( $object, $mode );
+				Lejek_Orders::invoice_paid( $object, $mode, $created );
 				break;
 
 			case 'invoice.payment_failed':
-				Lejek_Orders::invoice_failed( $object, $mode );
+				Lejek_Orders::invoice_failed( $object, $mode, $created );
 				break;
 
 			case 'customer.subscription.updated':
-				Lejek_Orders::subscription_changed( $object, $mode );
+				Lejek_Orders::subscription_changed( $object, $mode, false, $created );
 				break;
 
 			case 'customer.subscription.deleted':
-				Lejek_Orders::subscription_changed( $object, $mode, true );
+				Lejek_Orders::subscription_changed( $object, $mode, true, $created );
 				break;
 		}
 

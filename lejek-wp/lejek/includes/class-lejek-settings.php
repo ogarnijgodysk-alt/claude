@@ -291,6 +291,9 @@ class Lejek_Settings {
 						<?php endforeach; ?>
 					</table>
 					<p class="description">Klucze znajdziesz w Stripe: Developers → API keys. Zapisują się zaszyfrowane. Możesz je też trzymać w pliku wp-config.php (instrukcja w README wtyczki) – wtedy nie ma ich w bazie danych.</p>
+					<?php if ( ! Lejek_Crypto::salts_in_config() ) : ?>
+						<p class="lejek-err">Plik wp-config.php nie ma własnych kluczy bezpieczeństwa (AUTH_KEY, AUTH_SALT), więc WordPress trzyma je w bazie danych. Ktoś z kopią bazy mógłby wtedy odszyfrować klucze Stripe. Wpisz klucze Stripe w wp-config.php albo poproś hosting o uzupełnienie kluczy bezpieczeństwa.</p>
+					<?php endif; ?>
 				</div>
 
 				<div class="lejek-card">

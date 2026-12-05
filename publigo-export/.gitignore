@@ -1,0 +1,5 @@
+# dane osobowe kursantów i zgrane treści – nigdy do repo
+dane/
+wynik/
+*.csv
+*.xml

@@ -10,7 +10,7 @@ Dokument dla osoby, która stawia platformę na serwerze (hosting współdzielon
 | MySQL 5.7+ / MariaDB 10.3+ | baza w `utf8mb4`; użytkownik z pełnymi prawami do tej jednej bazy |
 | Cron | jedno zadanie co minutę |
 | Skrzynka/usługa SMTP | np. Amazon SES, Postmark, Mailgun, Resend (wszystkie mają SMTP). **Nie** zwykłe `mail()` |
-| Poddomena | np. `nowa.ogarnijgo.pl` na czas testów; później `kursy.ogarnijgo.pl` |
+| Domena lub poddomena | adres, pod którym ma działać platforma (np. `kursy.twojadomena.pl`) |
 | HTTPS | certyfikat (Let's Encrypt na hostingu jest zwykle jednym kliknięciem) |
 
 Dane do zebrania przed startem (punkt 13 wymagań): rodzaj serwera, wersje PHP i MySQL, dostęp do crona, dane SMTP, limit wgrywanych plików, sposób kopii zapasowych, gdzie stoi poddomena.
@@ -29,14 +29,14 @@ Utwórz pustą bazę i użytkownika w panelu hostingu (lub poleceniami `CREATE D
 ## 4. Instalacja (jedna z dwóch dróg)
 
 ### A. Przez przeglądarkę
-Wejdź na `https://poddomena/instalator.php`. Formularz sprawdzi wymagania, połączy się z bazą, utworzy tabele, konto administratora i plik `config/config.php`. Pierwsze konto administratora to **Marek** (adres `latuszekmarek@gmail.com` po imporcie dostaje rolę administratora; hasło ustawiasz w instalatorze). **Po instalacji usuń `public/instalator.php`.** Uwaga: między wgraniem plików a instalacją instalator jest dostępny dla każdego, kto zna adres, więc zainstaluj od razu po wgraniu (albo użyj instalacji z SSH). Po udanej instalacji instalator sam się blokuje (`storage/installed.lock`).
+Wejdź na `https://poddomena/instalator.php`. Formularz sprawdzi wymagania, połączy się z bazą, utworzy tabele, konto administratora i plik `config/config.php`. Konto administratora tworzy instalator (adres e-mail i hasło wpisujesz w formularzu). **Po instalacji usuń `public/instalator.php`.** Uwaga: między wgraniem plików a instalacją instalator jest dostępny dla każdego, kto zna adres, więc zainstaluj od razu po wgraniu (albo użyj instalacji z SSH). Po udanej instalacji instalator sam się blokuje (`storage/installed.lock`).
 
 ### B. Z linii poleceń (SSH)
 ```bash
 php bin/instaluj.php --db-host=localhost --db-name=kursy --db-user=UŻYTKOWNIK --db-pass='HASŁO' \
-  --app-url=https://nowa.ogarnijgo.pl --admin-email=latuszekmarek@gmail.com --admin-name="Marek" \
+  --app-url=https://kursy.twojadomena.pl --admin-email=ADMIN@twojadomena.pl --admin-name="Imię Nazwisko" \
   --smtp-host=smtp.twojdostawca.pl --smtp-port=587 --smtp-enc=tls --smtp-user=LOGIN --smtp-pass='HASŁO' \
-  --mail-from=kursy@ogarnijgo.pl
+  --mail-from=kursy@twojadomena.pl
 ```
 Bez `--admin-password` skrypt zapyta o hasło (min. 10 znaków). Instalacja jest powtarzalna bezpiecznie: nie kasuje bazy.
 
@@ -68,7 +68,7 @@ Import trwa kilka sekund i jest bezpieczny do powtórzenia (kursy już w bazie s
 
 Co zawiera raport: liczby w źródle i w bazie (kursy, moduły, lekcje, bloki wideo Vimeo/YouTube, obrazy, pliki, quizy i ich pytania, konta, przypisania, daty dostępu) z różnicami; listę elementów pominiętych lub zmienionych (14 pustych lekcji, 9× `[trenerka]`, 6 osadzeń Spotify, osadzenia innych serwisów zamienione na linki, puste bloki); 9 kont o roli innej niż „Subskrybent”; kursy bez kursantów; **losową próbę 20 lekcji** do ręcznego porównania z Publigo; inwentaryzację plików (domeny i rozszerzenia).
 
-Decyzje przyjęte przy imporcie: konto `latuszekmarek@gmail.com` dostaje rolę administratora, pozostałe 8 kont spoza „Subskrybentów” trafia jako klienci i jest wypisane w raporcie do weryfikacji. Żadne hasło nie jest przenoszone z importu: klient ustawia je z linku. 6 quizów jest w bibliotece, do podpięcia w lekcjach (źródło nie wiąże quizów z lekcjami). Stary procent postępu zostaje jako informacja przy przypisaniu. Stare adresy `/?p=ID` mają przekierowania 301 na nowe.
+Decyzje przyjęte przy imporcie: konta spoza roli „Subskrybent” (np. menedżerowie i redaktorzy Publigo) trafiają jako klienci i są wypisane w raporcie do weryfikacji; rolę administratora nadaje instalator (albo opcja `--admin-email`). Żadne hasło nie jest przenoszone z importu: klient ustawia je z linku. 6 quizów jest w bibliotece, do podpięcia w lekcjach (źródło nie wiąże quizów z lekcjami). Stary procent postępu zostaje jako informacja przy przypisaniu. Stare adresy `/?p=ID` mają przekierowania 301 na nowe.
 
 ## 8. Pliki z cdn.idealms.net (zrób PRZED wyłączeniem Publigo)
 
@@ -86,7 +86,7 @@ php bin/pobierz-pliki.php             # pełne pobieranie, wielokrotnego użytku
 
 ## 9. Vimeo i YouTube
 
-* **Vimeo:** w ustawieniach prywatności Vimeo (Settings → Privacy → „Where can this video be embedded”) dodaj domenę platformy (`nowa.ogarnijgo.pl`, potem `kursy.ogarnijgo.pl`). Inaczej filmy się nie odtworzą. Linki prywatne `vimeo.com/ID/HASH` są obsługiwane.
+* **Vimeo:** w ustawieniach prywatności Vimeo (Settings → Privacy → „Where can this video be embedded”) dodaj domenę platformy (ta, pod którą działa). Inaczej filmy się nie odtworzą. Linki prywatne `vimeo.com/ID/HASH` są obsługiwane.
 * YouTube jest osadzany przez `youtube-nocookie.com`.
 * Platforma wysyła nagłówek Content-Security-Policy dopuszczający ramki tylko z Vimeo, YouTube (nocookie) i Spotify.
 
@@ -126,7 +126,7 @@ Konta **administratorów** zawsze logują się hasłem we wszystkich trybach. Zm
 1. Instalacja i testy na poddomenie tymczasowej, Publigo działa bez zmian.
 2. Pełny import, raport zgodności, ręczna weryfikacja próby 20 lekcji, pobranie plików z CDN (punkt 8).
 3. Zaproszenie testowe dla kilku zaufanych klientów (ustawienie hasła, logowanie, lekcje, quiz). Dodaj ich w **Klienci → Dodaj klienta** lub wyślij link z karty klienta.
-4. Dopiero po weryfikacji przekieruj `kursy.ogarnijgo.pl` (rekord A/CNAME) na nowy serwer, zmień `app_url` w `config/config.php`, dodaj domenę do Vimeo i włącz komunikat na logowaniu (jest domyślnie włączony).
+4. Dopiero po weryfikacji przekieruj domenę platformy (rekord A/CNAME) na nowy serwer, zmień `app_url` w `config/config.php`, dodaj domenę do Vimeo i włącz komunikat na logowaniu (jest domyślnie włączony).
 5. Masowe zaproszenia: **Import** z listy klientów z opcją e-maila albo przycisk „Wyślij link” na karcie klienta. Publigo wyłącz dopiero po weryfikacji.
 
 ## 14. Codzienna praca

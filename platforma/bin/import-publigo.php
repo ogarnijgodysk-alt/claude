@@ -18,7 +18,7 @@ $o = getopt('', ['dir:', 'admin-email::', 'replace-content', 'report-only', 'hel
 if (isset($o['help']) || empty($o['dir'])) {
     echo "Użycie: php bin/import-publigo.php --dir=KATALOG_PACZKI [--admin-email=EMAIL] [--replace-content] [--report-only]\n"
         . "  --dir              katalog z kursy.json, quizy.json, kursanci.csv, dostepy.csv\n"
-        . "  --admin-email      konto, które dostaje rolę administratora (domyślnie latuszekmarek@gmail.com)\n"
+        . "  --admin-email      konto z paczki, które dostaje rolę administratora (opcjonalnie; konto administratora tworzy instalator)\n"
         . "  --replace-content  nadpisz treść kursów, które już są w bazie (domyślnie są pomijane)\n"
         . "  --only=courses     tylko kursy i quizy (wymaga kursy.json, quizy.json), bez danych osobowych\n"
         . "  --only=users       tylko konta i przypisania (wymaga kursanci.csv, dostepy.csv; kursy muszą już być w bazie)\n"
@@ -35,7 +35,7 @@ $log = static function (string $m): void {
 $issues = [];
 if (!isset($o['report-only'])) {
     $imp = new PubligoImporter($dir, [
-        'admin_email' => $o['admin-email'] ?? 'latuszekmarek@gmail.com',
+        'admin_email' => $o['admin-email'] ?? '',
         'replace_content' => isset($o['replace-content']),
         'only' => in_array($o['only'] ?? 'all', ['all', 'courses', 'users'], true) ? ($o['only'] ?? 'all') : 'all',
     ], $log);

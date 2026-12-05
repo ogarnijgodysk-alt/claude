@@ -26,7 +26,7 @@ final class PubligoImporter
     public function __construct(private string $dir, array $opts = [], ?callable $log = null)
     {
         $this->opts = $opts + [
-            'admin_email' => 'latuszekmarek@gmail.com',
+            'admin_email' => '', // konto, które dostaje rolę administratora (opcjonalnie)
             'replace_content' => false,
             'skip_users' => false,
             'only' => 'all', // all | courses | users

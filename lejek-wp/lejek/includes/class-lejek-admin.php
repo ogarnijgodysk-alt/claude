@@ -21,9 +21,11 @@ class Lejek_Admin {
 		$new    = Lejek_Orders::count_new();
 		$bubble = $new ? ' <span class="awaiting-mod">' . (int) $new . '</span>' : '';
 		add_submenu_page( 'lejek', 'Zamówienia', 'Zamówienia' . $bubble, 'manage_options', 'lejek-orders', array( 'Lejek_Orders', 'render_page' ) );
+		add_submenu_page( 'lejek', 'Leady', 'Leady', 'manage_options', 'lejek-leads', array( 'Lejek_Leads', 'render_page' ) );
 	}
 
 	public static function menu_settings() {
+		add_submenu_page( 'lejek', 'Kalendarz rozmów', 'Kalendarz', 'manage_options', 'lejek-calendar', array( 'Lejek_Calendar', 'render_admin' ) );
 		add_submenu_page( 'lejek', 'Ustawienia', 'Ustawienia', 'manage_options', 'lejek-settings', array( 'Lejek_Settings', 'render' ) );
 	}
 
@@ -32,7 +34,7 @@ class Lejek_Admin {
 		if ( ! $screen ) {
 			return false;
 		}
-		return false !== strpos( $screen->id, 'lejek' ) || Lejek_Products::CPT === $screen->post_type;
+		return false !== strpos( $screen->id, 'lejek' ) || in_array( $screen->post_type, array( Lejek_Products::CPT, Lejek_Forms::CPT ), true );
 	}
 
 	public static function assets() {

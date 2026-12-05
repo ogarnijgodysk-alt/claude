@@ -1,11 +1,24 @@
-# Lejek – wtyczka WordPress (wersja 0.3.0)
+# Lejek – wtyczka WordPress (wersja 0.4.0)
 
-Zastępuje OptimizePress w tym, czego potrzebujemy: produkty z płatnością Stripe, zamówienia na żywo,
-licznik miejsc liczony z prawdziwych zamówień, statystyki lejka, piksel Meta i Microsoft Clarity.
+Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
+i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
+piksel Meta i Microsoft Clarity.
 
 Makieta całości: https://claude.ai/artifact/DRj7mReKv6QaAv3gy4k1WG
 
 ## Co jest w tej wersji
+
+- **Ankiety** (od 0.4.0, Lejek → Ankiety): jak Fillout – ekran startowy i jedno pytanie na ekran (wybór, tekst,
+  e-mail, telefon). Ankieta ma własny adres `/?lejek_form=adres-ankiety` albo krótki kod `[lejek_form id="adres"]`.
+  Odpowiedzi zapisują się w trakcie (widać, na którym pytaniu ludzie rezygnują), boty są odsiewane.
+  Ankiety tworzy i zmienia Claude z czatu. Opis niżej.
+- **Wysyłka leadów do Make** (od 0.4.0): zgłoszenie idzie w tym samym formacie co z Fillout (te same numery pytań),
+  więc obecne scenariusze działają bez przerabiania. Nieudane wysyłki wtyczka ponawia (po 2, 10 i 30 minutach).
+- **Kalendarz rozmów** (od 0.4.0, Lejek → Kalendarz): wybór godziny na stronie podziękowania, limit osób na godzinę,
+  przycisk „Call me as soon as possible”, e-mail z potwierdzeniem i plikiem do kalendarza, prywatny link dla osoby,
+  która dzwoni (blokowanie godzin bez logowania). Opis niżej.
+- **Leady** (od 0.4.0, Lejek → Leady): wszystkie zgłoszenia z odpowiedziami, terminem rozmowy i stanem wysyłki do Make,
+  eksport CSV.
 
 - **Produkty** (Lejek → Produkty): cena, waluta, limit sprzedaży na miesiąc, rezerwacje na kolejny miesiąc.
   Produkt i cena zakładają się w Stripe same (osobno w trybie testowym i na żywo).
@@ -155,6 +168,49 @@ Przy produkcie zaznacz **Link jednorazowy** i zostaw puste „Adres w linku” �
 (np. `/?lejek_checkout=ken-website-build-7f3k2a`). Link działa do pierwszej opłaconej płatności, potem klient
 zobaczy „This payment link has already been used”. Taki produkt nie liczy się do „Miejsc w miesiącu”.
 
+## Ankiety (od 0.4.0)
+
+Najprościej: napisz do Claude, jaką ankietę chcesz. Claude tworzy ją jako szkic i podaje link do podglądu,
+publikuje po Twoim OK. W panelu: **Lejek → Ankiety** (podgląd pytań, wyniki z 30 dni, definicja w JSON dla zaawansowanych).
+
+- **Adres ankiety**: `https://twoja-domena/?lejek_form=adres-ankiety` – sama ankieta, bez nagłówka i stopki motywu.
+  Ten adres wstawiasz w przyciski na stronie sprzedażowej zamiast linku do Fillout.
+- **Szkic** widzi tylko zalogowany administrator; zgłoszenia ze szkicu zapisują się, ale nie idą do Make.
+- **Zdarzenia piksela Meta** (ustawiane w ankiecie, np. Purchase w USD): przy rozpoczęciu ankiety, po wysłaniu
+  z kwalifikującą odpowiedzią (np. budżet od $500) i po umówieniu rozmowy lub prośbie o telefon. Każde zdarzenie
+  leci raz na osobę. Uwaga: Meta pokazuje te kwoty jako przychód, więc ROAS w reklamach jest zawyżony.
+  Piksel musi być na stronie (Lejek → Ustawienia → ID piksela i „Wstaw kod piksela”).
+- **Clarity** nie nagrywa wpisywanych danych (imię, e-mail, telefon są maskowane).
+- **Ochrona przed botami**: ukryte pole-pułapka, minimalny czas wypełniania, limity prób z jednego adresu IP.
+  Boty widać w Lejek → Leady → Boty; nie idą do Make.
+
+### Gdzie trafiają leady (Make)
+
+W ankiecie (sekcja „Gdzie trafiają leady”) wpisujesz adresy webhooków Make – osobno „po wysłaniu ankiety”
+i „po umówieniu spotkania”. Dozwolone są tylko adresy `https://hook.…make.com/…`. Każda zmiana wysyła e-mail
+na adres z Ustawień. Claude może ustawić te adresy sam, jeśli włączysz mu zgodę „Gdzie trafiają leady”.
+
+Zgłoszenie ma format Fillout: `formId`, `formName`, `submission.questions[]` (`id`, `name`, `type`, `value`),
+`submission.urlParameters` (utm), `submission.scheduling` (termin rozmowy). Dodatkowo pole `lejek`: `event`
+(`submit` / `booking` / `asap`), `lead_id`, `qualified`, `first_name`, `last_name`, `email`, `phone` (format +1…),
+`booking` (`start_utc`, `label_et`, `label_pl`), `asap`, `source`, `campaign`, `lead_url`.
+Nagłówek `X-Lejek-Signature: sha256=…` to podpis HMAC treści (sekret widać w ankiecie w panelu).
+
+## Kalendarz rozmów (od 0.4.0)
+
+**Lejek → Kalendarz**: strefa czasowa (domyślnie America/New_York), dni, godzina pierwszej i ostatniej rozmowy,
+co ile minut, długość, ile osób na jedną godzinę, najwcześniej za ile godzin i najdalej ile godzin do przodu,
+przycisk „Call me as soon as possible”, e-mail z powiadomieniami.
+
+- Strona podziękowania: krótki kod `[lejek_booking]`. W ankiecie ustaw `booking: true` i `thankyou_page` (numer strony) –
+  po wysłaniu ankiety klient trafia na tę stronę i wybiera godzinę. Bez `thankyou_page` kalendarz pokazuje się
+  od razu w ankiecie.
+- Klient widzi godziny w swojej strefie czasowej. Po rezerwacji dostaje e-mail z potwierdzeniem i plikiem do kalendarza,
+  a osoba dzwoniąca e-mail z odpowiedziami z ankiety.
+- **Link dla osoby, która dzwoni** (Lejek → Kalendarz → Utwórz link): umówione rozmowy, prośby o telefon,
+  blokowanie godzin i całych dni, dodawanie zajętego czasu, odwoływanie rozmów. Bez logowania do WordPressa –
+  traktuj link jak hasło; „Utwórz nowy link” unieważnia stary.
+
 ## Bezpieczeństwo
 
 1. **Logowanie dwuetapowe do WordPressa** – najważniejsze. Wtyczka *Two Factor* (Wtyczki → Dodaj nową →
@@ -215,8 +271,10 @@ Claude działa na osobnym kluczu, bez hasła administratora.
 | Publikowanie stron i zmiany na opublikowanych stronach | tak |
 | Ustawianie strony głównej | tak |
 | Produkty i ceny (zakładają się też w Stripe) | tak |
-| Zamówienia z danymi klientów (imię, e-mail, telefon) | nie |
+| Ankiety: tworzenie i zmiany (nowe jako szkic) | tak |
+| Zamówienia i leady z danymi klientów (imię, e-mail, telefon) | nie |
 | Skrypty i style w stronach (JavaScript, `<style>`, czcionki) | nie |
+| Gdzie trafiają leady: adresy webhooków Make (każda zmiana wysyła e-mail) | nie |
 
 **Skrypty i style** są potrzebne do stron z własnym kodem (strona sprzedażowa, podgląd dla klienta).
 Włączaj je tylko na czas wgrywania takiej strony. Skrypt na stronie działa też w przeglądarce administratora,
@@ -251,6 +309,17 @@ Adresy (dla Claude), nagłówek `X-Lejek-Token: lejek_…`:
 | GET | `/?rest_route=/lejek/v1/agent/stats&days=30` | statystyki |
 | GET | `/?rest_route=/lejek/v1/agent/orders` | zamówienia (wymaga zgody „Zamówienia z danymi klientów”) |
 | GET | `/?rest_route=/lejek/v1/agent/log` | dziennik |
+| GET / POST | `/?rest_route=/lejek/v1/agent/forms` | lista ankiet z wynikami / nowa ankieta (`title`, `slug`, `status`, `definition`) |
+| GET / POST | `/?rest_route=/lejek/v1/agent/forms/{id}` | ankieta z definicją / zmiana (te same pola; zmiana opublikowanej wymaga zgody na publikowanie) |
+| POST | `/?rest_route=/lejek/v1/agent/forms/{id}/hooks` | adresy Make: `submit`, `booking` (wymaga zgody „Gdzie trafiają leady”) |
+| GET | `/?rest_route=/lejek/v1/agent/leads&days=30` | leady z odpowiedziami (wymaga zgody „Zamówienia i leady”) |
+| GET | `/?rest_route=/lejek/v1/agent/calendar` | ustawienia kalendarza i najbliższe rozmowy |
+
+Definicja ankiety (`definition`): `cover` (`title`, `subtitle`, `button`), `questions[]` (`id`, `type`
+choice/text/email/phone/textarea, `label`, `caption`, `placeholder`, `required`, `options` dla choice,
+`field` first_name/last_name/email/phone), `submit_label`, `consent`, `ending` (`title`, `subtitle`),
+`qualify` (`question`, `options`), `events` (`name`, `currency`, `start`, `qualified`, `booking`),
+`booking`, `thankyou_page`, `accent` (#rrggbb).
 
 Nowa strona domyślnie jest szkicem i „pustą stroną”. Nowy produkt domyślnie jest ukryty (`draft`).
 
@@ -259,7 +328,8 @@ Nowa strona domyślnie jest szkicem i „pustą stroną”. Nowy produkt domyśl
 - upsell jednym kliknięciem (np. wideo od zespołu) po płatności – wymaga uprawnień Payment Intents (Write),
   Customers (Read), Payment Methods (Read),
 - wskaźniki z Microsoft Clarity przez API w Statystykach,
-- kreator lejków i strony (lead magnet, order bump, downsell),
+- kreator lejków i strony (lead magnet, order bump, downsell), testy A/B,
+- newsletter, przypomnienia o rozmowach e-mailem i SMS-em (Quo),
 - aktualizacje wtyczki prosto z GitHuba.
 
 ## Budowanie pliku ZIP

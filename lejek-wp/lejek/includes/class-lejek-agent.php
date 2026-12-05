@@ -4,8 +4,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Połączenie z Claude: osobny klucz z uprawnieniami, które wybiera administrator.
  *
- * Claude używa go z czatu, żeby tworzyć i zmieniać strony, ustawiać stronę główną, dodawać produkty z cenami
- * i czytać statystyki. Nie zna hasła administratora. Klucz działa tylko w adresach /lejek/v1/agent/…,
+ * Claude używa go z czatu, żeby tworzyć i zmieniać strony i ankiety, ustawiać stronę główną, dodawać produkty
+ * z cenami i czytać statystyki. Nie zna hasła administratora. Klucz działa tylko w adresach /lejek/v1/agent/…,
  * nie daje wejścia do panelu ani do innych części WordPressa. Każde użycie trafia do dziennika.
  *
  * Czego Claude nie może: usuwać stron ani produktów, zmieniać ustawień i kluczy Stripe, robić zwrotów,
@@ -41,8 +41,10 @@ class Lejek_Agent {
 			'publish'  => array( 'Publikowanie stron i zmiany na opublikowanych stronach', true ),
 			'home'     => array( 'Ustawianie strony głównej', true ),
 			'products' => array( 'Produkty i ceny (zakładają się też w Stripe)', true ),
-			'orders'   => array( 'Zamówienia z danymi klientów (imię, e-mail, telefon)', false ),
+			'forms'    => array( 'Ankiety: tworzenie i zmiany (nowe jako szkic)', true ),
+			'orders'   => array( 'Zamówienia i leady z danymi klientów (imię, e-mail, telefon)', false ),
 			'scripts'  => array( 'Skrypty i style w stronach (JavaScript, <style>, czcionki)', false ),
+			'hooks'    => array( 'Gdzie trafiają leady: adresy webhooków Make (każda zmiana wysyła Ci e-mail)', false ),
 		);
 	}
 
@@ -276,6 +278,13 @@ class Lejek_Agent {
 			array( '/products', 'POST', 'product_create', 'products' ),
 			array( '/products' . $id, 'POST', 'product_update', 'products' ),
 			array( '/stats', 'GET', 'stats', 'read' ),
+			array( '/forms', 'GET', 'forms_list', 'read' ),
+			array( '/forms', 'POST', 'form_create', 'forms' ),
+			array( '/forms' . $id, 'GET', 'form_get', 'read' ),
+			array( '/forms' . $id, 'POST', 'form_update', 'forms' ),
+			array( '/forms' . $id . '/hooks', 'POST', 'form_hooks', 'hooks' ),
+			array( '/leads', 'GET', 'leads', 'orders' ),
+			array( '/calendar', 'GET', 'calendar', 'read' ),
 			array( '/orders', 'GET', 'orders', 'orders' ),
 			array( '/log', 'GET', 'log_list', 'read' ),
 		);
@@ -943,6 +952,275 @@ class Lejek_Agent {
 
 	/* ---------- Panel: klucz, uprawnienia, dziennik ---------- */
 
+	/* ---------- Ankiety ---------- */
+
+	private static function form_out( $post, $full = false ) {
+		$hooks = Lejek_Forms::hooks( $post->ID );
+		$out   = array(
+			'id'        => (int) $post->ID,
+			'title'     => $post->post_title,
+			'slug'      => $post->post_name,
+			'status'    => $post->post_status,
+			'link'      => Lejek_Forms::public_url( $post ),
+			'shortcode' => '[lejek_form id="' . ( $post->post_name ? $post->post_name : $post->ID ) . '"]',
+			'edit_link' => admin_url( 'post.php?post=' . (int) $post->ID . '&action=edit' ),
+			'hooks'     => array(
+				'submit'  => array_map( array( 'Lejek_Forms', 'mask_url' ), $hooks['submit'] ),
+				'booking' => array_map( array( 'Lejek_Forms', 'mask_url' ), $hooks['booking'] ),
+			),
+			'stats_30d' => Lejek_Leads::form_stats( $post->ID, 30 ),
+		);
+		if ( $full ) {
+			$out['definition'] = Lejek_Forms::def( $post->ID );
+		}
+		return $out;
+	}
+
+	private static function form_or_error( $id ) {
+		$post = get_post( absint( $id ) );
+		if ( ! $post || Lejek_Forms::CPT !== $post->post_type || in_array( $post->post_status, array( 'trash', 'auto-draft', 'inherit' ), true ) ) {
+			return self::error( 'lejek_not_found', 'Nie ma takiej ankiety.', 404 );
+		}
+		return $post;
+	}
+
+	/** @return array|null|WP_Error Sprawdzona definicja, null gdy jej nie podano. */
+	private static function definition_param( WP_REST_Request $req ) {
+		$d = $req->get_param( 'definition' );
+		if ( null === $d ) {
+			return null;
+		}
+		if ( is_string( $d ) ) {
+			$d = json_decode( $d, true );
+		}
+		$def = Lejek_Forms::sanitize_def( $d );
+		return is_wp_error( $def ) ? self::error( 'lejek_def', $def->get_error_message() ) : $def;
+	}
+
+	public static function forms_list() {
+		$out = array();
+		foreach ( get_posts(
+			array(
+				'post_type'   => Lejek_Forms::CPT,
+				'post_status' => array( 'publish', 'draft', 'private', 'pending' ),
+				'numberposts' => 100,
+			)
+		) as $p ) {
+			$out[] = self::form_out( $p );
+		}
+		self::log( 'Podgląd ankiet', count( $out ) . ' ankiet' );
+		return self::respond( array( 'forms' => $out ) );
+	}
+
+	public static function form_get( WP_REST_Request $req ) {
+		$post = self::form_or_error( $req['id'] );
+		if ( is_wp_error( $post ) ) {
+			return $post;
+		}
+		self::log( 'Podgląd ankiety', sprintf( '„%s” (#%d)', $post->post_title, $post->ID ) );
+		return self::respond( self::form_out( $post, true ) );
+	}
+
+	private static function form_status( WP_REST_Request $req ) {
+		$status = $req->get_param( 'status' );
+		if ( null === $status ) {
+			return null;
+		}
+		if ( ! in_array( $status, array( 'draft', 'publish' ), true ) ) {
+			return self::error( 'lejek_status', 'Status ankiety: draft (szkic) albo publish (opublikowana).' );
+		}
+		if ( 'publish' === $status && ! self::can( 'publish' ) ) {
+			return self::perm_error( 'publish' );
+		}
+		return $status;
+	}
+
+	public static function form_create( WP_REST_Request $req ) {
+		$title = sanitize_text_field( (string) $req->get_param( 'title' ) );
+		if ( '' === $title ) {
+			return self::error( 'lejek_title', 'Podaj nazwę ankiety (title).' );
+		}
+		$def = self::definition_param( $req );
+		if ( is_wp_error( $def ) ) {
+			return $def;
+		}
+		if ( null === $def ) {
+			return self::error( 'lejek_def', 'Podaj definicję ankiety (definition).' );
+		}
+		$status = self::form_status( $req );
+		if ( is_wp_error( $status ) ) {
+			return $status;
+		}
+		$slug = $req->get_param( 'slug' );
+		$id   = wp_insert_post(
+			wp_slash(
+				array(
+					'post_type'   => Lejek_Forms::CPT,
+					'post_title'  => $title,
+					'post_name'   => sanitize_title( null !== $slug ? (string) $slug : $title ),
+					'post_status' => $status ? $status : 'draft',
+					'post_author' => self::$owner,
+				)
+			),
+			true
+		);
+		if ( is_wp_error( $id ) ) {
+			return self::error( 'lejek_save', 'Nie udało się zapisać ankiety: ' . $id->get_error_message(), 500 );
+		}
+		Lejek_Forms::save_def( $id, $def );
+		$post = get_post( $id );
+		self::log( 'Utworzono ankietę', sprintf( '„%s” (#%d, %s, %d pytań)', $post->post_title, $id, 'publish' === $post->post_status ? 'opublikowana' : 'szkic', count( $def['questions'] ) ) );
+		return self::respond( self::form_out( $post, true ), 201 );
+	}
+
+	public static function form_update( WP_REST_Request $req ) {
+		$post = self::form_or_error( $req['id'] );
+		if ( is_wp_error( $post ) ) {
+			return $post;
+		}
+		$status = self::form_status( $req );
+		if ( is_wp_error( $status ) ) {
+			return $status;
+		}
+		// Zmiana opublikowanej ankiety jest zmianą na żywo.
+		if ( 'publish' === $post->post_status && ! self::can( 'publish' ) ) {
+			return self::perm_error( 'publish' );
+		}
+		$def = self::definition_param( $req );
+		if ( is_wp_error( $def ) ) {
+			return $def;
+		}
+		$f       = array( 'ID' => $post->ID );
+		$changed = array();
+		if ( null !== $req->get_param( 'title' ) ) {
+			$f['post_title'] = sanitize_text_field( (string) $req->get_param( 'title' ) );
+			$changed[]       = 'nazwa';
+		}
+		if ( null !== $req->get_param( 'slug' ) ) {
+			$f['post_name'] = sanitize_title( (string) $req->get_param( 'slug' ) );
+			$changed[]      = 'adres';
+		}
+		if ( $status ) {
+			$f['post_status'] = $status;
+			$changed[]        = 'status';
+		}
+		if ( count( $f ) > 1 ) {
+			$r = wp_update_post( wp_slash( $f ), true );
+			if ( is_wp_error( $r ) ) {
+				return self::error( 'lejek_save', 'Nie udało się zapisać ankiety: ' . $r->get_error_message(), 500 );
+			}
+		}
+		if ( $def ) {
+			Lejek_Forms::save_def( $post->ID, $def );
+			$changed[] = 'pytania i ustawienia';
+		}
+		$post = get_post( $post->ID );
+		self::log( 'Zmieniono ankietę', sprintf( '„%s” (#%d): %s', $post->post_title, $post->ID, $changed ? implode( ', ', $changed ) : 'bez zmian' ) );
+		return self::respond( self::form_out( $post, true ) );
+	}
+
+	public static function form_hooks( WP_REST_Request $req ) {
+		$post = self::form_or_error( $req['id'] );
+		if ( is_wp_error( $post ) ) {
+			return $post;
+		}
+		$hooks = array();
+		foreach ( array( 'submit', 'booking' ) as $k ) {
+			if ( null !== $req->get_param( $k ) ) {
+				$hooks[ $k ] = $req->get_param( $k );
+			}
+		}
+		if ( ! $hooks ) {
+			return self::error( 'lejek_hooks', 'Podaj adresy: submit (po wysłaniu ankiety) i/lub booking (po umówieniu spotkania).' );
+		}
+		$r = Lejek_Forms::set_hooks( $post->ID, $hooks, 'Claude' );
+		if ( is_wp_error( $r ) ) {
+			return self::error( 'lejek_hooks', $r->get_error_message() );
+		}
+		return self::respond( self::form_out( $post ) );
+	}
+
+	/* ---------- Leady i kalendarz ---------- */
+
+	public static function leads( WP_REST_Request $req ) {
+		global $wpdb;
+		$days   = max( 1, min( 365, absint( $req->get_param( 'days' ) ? $req->get_param( 'days' ) : 30 ) ) );
+		$form   = absint( $req->get_param( 'form' ) );
+		$status = $req->get_param( 'status' );
+		$where  = $wpdb->prepare( 'spam = 0 AND created_at >= %s', gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ) );
+		if ( $form ) {
+			$where .= $wpdb->prepare( ' AND form_id = %d', $form );
+		}
+		if ( in_array( $status, array( 'complete', 'partial', 'started' ), true ) ) {
+			$where .= $wpdb->prepare( ' AND status = %s', $status );
+		} else {
+			$where .= " AND status <> 'started'";
+		}
+		$rows = $wpdb->get_results( 'SELECT * FROM ' . Lejek_DB::leads() . " WHERE {$where} ORDER BY id DESC LIMIT 200" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$out  = array();
+		foreach ( $rows as $l ) {
+			$out[] = array(
+				'id'           => (int) $l->id,
+				'form'         => get_the_title( $l->form_id ),
+				'status'       => $l->status,
+				'created'      => mysql_to_rfc3339( $l->created_at ),
+				'submitted'    => $l->submitted_at ? mysql_to_rfc3339( $l->submitted_at ) : null,
+				'first_name'   => $l->first_name,
+				'last_name'    => $l->last_name,
+				'email'        => $l->email,
+				'phone'        => $l->phone,
+				'qualified'    => (bool) $l->qualified,
+				'answers'      => Lejek_Leads::answers( $l ),
+				'last_step'    => (int) $l->last_step,
+				'booking'      => Lejek_Calendar::describe( $l ),
+				'asap'         => $l->asap_at ? mysql_to_rfc3339( $l->asap_at ) : null,
+				'source'       => $l->utm_source,
+				'campaign'     => $l->utm_campaign,
+				'make'         => $l->hook_status,
+			);
+		}
+		self::log( 'Podgląd leadów', count( $out ) . ' leadów z ' . $days . ' dni' );
+		return self::respond( array( 'leads' => $out ) );
+	}
+
+	public static function calendar() {
+		$s      = Lejek_Calendar::settings();
+		$up     = Lejek_Calendar::upcoming( 14 );
+		$people = self::can( 'orders' );
+		$booked = array();
+		foreach ( $up['booked'] as $l ) {
+			$b        = Lejek_Calendar::describe( $l );
+			$booked[] = array(
+				'when_et' => $b['label_et'],
+				'when_pl' => $b['label_pl'],
+				'start'   => $b['start_utc'],
+			) + ( $people ? array(
+				'name'  => Lejek_Leads::full_name( $l ),
+				'phone' => $l->phone,
+			) : array() );
+		}
+		self::log( 'Podgląd kalendarza', count( $booked ) . ' rozmów' );
+		return self::respond(
+			array(
+				'settings'   => array(
+					'timezone' => $s['timezone'],
+					'days'     => $s['days'],
+					'first'    => $s['first'],
+					'last'     => $s['last'],
+					'step'     => (int) $s['step'],
+					'duration' => (int) $s['duration'],
+					'capacity' => (int) $s['capacity'],
+					'notice'   => $s['notice'],
+					'window'   => (int) $s['window'],
+					'asap'     => (bool) $s['asap'],
+				),
+				'open_slots' => count( Lejek_Calendar::open_slots() ),
+				'booked'     => $booked,
+				'asap_3d'    => count( $up['asap'] ),
+			)
+		);
+	}
+
 	private static function guard( $action ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'Brak uprawnień.', '', array( 'response' => 403 ) );
@@ -1022,7 +1300,7 @@ class Lejek_Agent {
 		?>
 		<div class="lejek-card" id="lejek-claude">
 			<h2>Połączenie z Claude</h2>
-			<p>Claude może z czatu tworzyć strony, ustawiać stronę główną, dodawać produkty z cenami i pokazywać statystyki. Działa na osobnym kluczu, bez Twojego hasła. Odłączysz go w każdej chwili.</p>
+			<p>Claude może z czatu tworzyć strony i ankiety, ustawiać stronę główną, dodawać produkty z cenami i pokazywać statystyki. Działa na osobnym kluczu, bez Twojego hasła. Odłączysz go w każdej chwili.</p>
 
 			<?php if ( $fresh ) : ?>
 				<div class="lejek-token">
@@ -1068,6 +1346,7 @@ class Lejek_Agent {
 					<?php endforeach; ?>
 				</fieldset>
 				<p class="description"><strong>Skrypty i style</strong> są potrzebne do stron z własnym kodem (strona sprzedażowa, podgląd dla klienta). Włączaj je tylko na czas wgrywania takiej strony: skrypt na stronie działa też w Twojej przeglądarce, gdy otworzysz ją zalogowany, więc ktoś z wykradzionym kluczem i tą zgodą mógłby przez nią przejąć panel. Bez tej zgody Claude wgra tylko zwykły HTML.</p>
+				<p class="description"><strong>Gdzie trafiają leady</strong> pozwala Claude ustawić adresy webhooków Make przy ankietach (tylko adresy hook.…make.com). Każda zmiana wysyła Ci e-mail. Po ustawieniu możesz tę zgodę wyłączyć.</p>
 				<p class="description">Claude nigdy nie może: usuwać stron ani produktów, zmieniać kluczy Stripe i ustawień wtyczki, robić zwrotów, anulować subskrypcji, instalować wtyczek ani zarządzać użytkownikami. Przed każdą zmianą na żywo pyta Cię w czacie.</p>
 				<p><label>Klucz wygasa po
 					<select name="ttl">

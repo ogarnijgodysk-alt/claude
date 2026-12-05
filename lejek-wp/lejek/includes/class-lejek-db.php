@@ -2,11 +2,11 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Tabele wtyczki: zamówienia, odnowienia subskrypcji i zdarzenia (wejścia na strony, rozpoczęte płatności).
+ * Tabele wtyczki: zamówienia, odnowienia subskrypcji, zdarzenia (wejścia, płatności), leady z ankiet i rezerwacje spotkań.
  */
 class Lejek_DB {
 
-	const VERSION = '3';
+	const VERSION = '4';
 
 	public static function orders() {
 		global $wpdb;
@@ -16,6 +16,16 @@ class Lejek_DB {
 	public static function events() {
 		global $wpdb;
 		return $wpdb->prefix . 'lejek_events';
+	}
+
+	public static function leads() {
+		global $wpdb;
+		return $wpdb->prefix . 'lejek_leads';
+	}
+
+	public static function bookings() {
+		global $wpdb;
+		return $wpdb->prefix . 'lejek_bookings';
 	}
 
 	public static function payments() {
@@ -107,6 +117,56 @@ class Lejek_DB {
   PRIMARY KEY  (id),
   KEY type_date (type,created_at),
   KEY visitor (visitor)
+) {$charset};"
+		);
+
+		$leads    = self::leads();
+		$bookings = self::bookings();
+		dbDelta(
+			"CREATE TABLE {$leads} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  form_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  token varchar(32) NOT NULL DEFAULT '',
+  status varchar(12) NOT NULL DEFAULT 'started',
+  last_step smallint(5) unsigned NOT NULL DEFAULT 0,
+  first_name varchar(100) NOT NULL DEFAULT '',
+  last_name varchar(100) NOT NULL DEFAULT '',
+  email varchar(190) NOT NULL DEFAULT '',
+  phone varchar(40) NOT NULL DEFAULT '',
+  answers longtext NULL,
+  qualified tinyint(1) NOT NULL DEFAULT 0,
+  spam tinyint(1) NOT NULL DEFAULT 0,
+  visitor varchar(32) NOT NULL DEFAULT '',
+  utm_source varchar(100) NOT NULL DEFAULT '',
+  utm_medium varchar(100) NOT NULL DEFAULT '',
+  utm_campaign varchar(100) NOT NULL DEFAULT '',
+  page_url varchar(255) NOT NULL DEFAULT '',
+  submitted_at datetime NULL,
+  booking_start datetime NULL,
+  booking_changes tinyint(3) unsigned NOT NULL DEFAULT 0,
+  asap_at datetime NULL,
+  hook_status varchar(20) NOT NULL DEFAULT '',
+  hook_log text NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY token (token),
+  KEY created_at (created_at),
+  KEY form_status (form_id,status),
+  KEY booking_start (booking_start)
+) {$charset};"
+		);
+
+		dbDelta(
+			"CREATE TABLE {$bookings} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  created_at datetime NOT NULL,
+  slot_start datetime NOT NULL,
+  seat tinyint(3) unsigned NOT NULL DEFAULT 1,
+  lead_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (id),
+  UNIQUE KEY slot_seat (slot_start,seat),
+  KEY lead_id (lead_id)
 ) {$charset};"
 		);
 

@@ -7,6 +7,9 @@ defined( 'ABSPATH' ) || exit;
  */
 class Lejek_Frontend {
 
+	/** Strona wyświetlana przez wtyczkę (np. ankieta pod własnym adresem): zawsze bez stylów motywu. */
+	public static $standalone = false;
+
 	public static function init() {
 		add_action( 'wp_head', array( __CLASS__, 'head_scripts' ), 5 );
 		add_action( 'wp_footer', array( __CLASS__, 'footer_scripts' ), 20 );
@@ -267,7 +270,7 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 	/* ---------- Pusta strona (bez motywu) ---------- */
 
 	private static function is_blank_page() {
-		return is_page() && get_post_meta( get_queried_object_id(), '_lejek_blank', true );
+		return self::$standalone || ( is_page() && get_post_meta( get_queried_object_id(), '_lejek_blank', true ) );
 	}
 
 	public static function blank_meta_box() {

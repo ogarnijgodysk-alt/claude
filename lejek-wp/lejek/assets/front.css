@@ -1,0 +1,121 @@
+/* Lejek: ankieta i wybór terminu. Kolor przewodni z ankiety: --lejek-accent. */
+.lejek-form {
+	--lejek-accent: #2563eb;
+	--lf-text: #0f172a;
+	--lf-muted: #475569;
+	--lf-soft: rgba(37, 99, 235, 0.06);
+	--lf-line: rgba(37, 99, 235, 0.35);
+	position: relative;
+	box-sizing: border-box;
+	max-width: 720px;
+	min-height: 72vh;
+	margin: 0 auto;
+	padding: 56px 20px 72px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	font-family: Outfit, Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	color: var(--lf-text);
+	text-align: left;
+	line-height: 1.5;
+}
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+	.lejek-form {
+		--lf-soft: color-mix(in srgb, var(--lejek-accent) 7%, transparent);
+		--lf-line: color-mix(in srgb, var(--lejek-accent) 40%, transparent);
+	}
+}
+.lejek-form *, .lejek-form *::before, .lejek-form *::after { box-sizing: border-box; }
+.lejek-booking-page { min-height: 0; padding-top: 24px; }
+
+.lf-progress { position: fixed; top: 0; left: 0; right: 0; height: 4px; background: rgba(15, 23, 42, 0.06); z-index: 9999; }
+.lf-progress i { display: block; height: 100%; width: 0; background: var(--lejek-accent); transition: width 0.35s ease; }
+.lf-draft { margin: 0 0 18px; padding: 8px 12px; border-radius: 8px; background: #fff7e6; color: #8a4b0c; font-size: 14px; }
+
+.lf-h1 { margin: 0 0 16px; font-size: clamp(28px, 4.6vw, 44px); line-height: 1.12; font-weight: 700; letter-spacing: -0.01em; }
+.lf-sub p { margin: 0 0 12px; font-size: 18px; line-height: 1.6; color: var(--lf-muted); }
+.lf-q { margin: 0 0 10px; font-size: clamp(22px, 3.1vw, 28px); line-height: 1.3; font-weight: 600; }
+.lf-num { margin-right: 8px; font-size: 15px; font-weight: 600; color: var(--lejek-accent); vertical-align: 0.15em; white-space: nowrap; }
+.lf-caption p, .lf-caption { margin: 0 0 8px; font-size: 16px; color: var(--lf-muted); }
+.lf-caption { margin-bottom: 22px; }
+
+.lf-options { display: flex; flex-direction: column; gap: 10px; max-width: 560px; margin-top: 18px; }
+.lf-opt {
+	display: flex; align-items: center; gap: 12px; width: 100%;
+	padding: 13px 16px; border: 1.5px solid var(--lf-line); border-radius: 10px;
+	background: var(--lf-soft); color: inherit; font: inherit; font-size: 17px; line-height: 1.35; text-align: left;
+	cursor: pointer; transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+.lf-opt:hover { border-color: var(--lejek-accent); }
+.lf-opt:active { transform: scale(0.99); }
+.lf-opt[aria-pressed="true"] { border-color: var(--lejek-accent); background: var(--lejek-accent); color: #fff; }
+.lf-opt:focus-visible, .lf-btn:focus-visible, .lf-day:focus-visible, .lf-time:focus-visible, .lf-asap:focus-visible { outline: 3px solid var(--lejek-accent); outline-offset: 2px; }
+.lf-key { flex: 0 0 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: 6px; font-size: 13px; font-weight: 600; opacity: 0.75; }
+
+.lf-input {
+	display: block; width: 100%; max-width: 560px; margin-top: 18px; padding: 10px 2px;
+	border: 0; border-bottom: 2px solid rgba(15, 23, 42, 0.22); border-radius: 0;
+	background: transparent; color: inherit; font: inherit; font-size: 22px; outline: none;
+}
+textarea.lf-input { font-size: 18px; resize: vertical; }
+.lf-input:focus { border-bottom-color: var(--lejek-accent); }
+.lf-input::placeholder { color: rgba(15, 23, 42, 0.35); }
+
+.lf-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.lf-btn {
+	display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 22px;
+	padding: 13px 26px; border: 0; border-radius: 10px; background: var(--lejek-accent); color: #fff;
+	font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
+	transition: transform 0.12s, box-shadow 0.12s;
+}
+.lf-btn:hover { transform: translateY(-1px); box-shadow: 0 12px 26px rgba(15, 23, 42, 0.18); }
+.lf-btn[disabled] { opacity: 0.6; cursor: wait; transform: none; }
+.lf-hint { margin-top: 22px; font-size: 13px; color: var(--lf-muted); }
+.lf-back, .lf-skip { margin: 0 0 18px; padding: 0; border: 0; background: none; color: var(--lf-muted); font: inherit; font-size: 14px; cursor: pointer; }
+.lf-skip { margin: 16px 0 0; text-decoration: underline; }
+.lf-err { min-height: 1em; margin: 12px 0 0; font-size: 15px; color: #b42318; }
+.lf-err:empty { display: none; }
+.lf-consent p { margin: 18px 0 0; max-width: 560px; font-size: 13px; line-height: 1.5; color: #64748b; }
+.lf-hp { position: absolute !important; left: -9999px !important; width: 1px !important; height: 1px !important; opacity: 0 !important; }
+
+.lf-wait { display: flex; align-items: center; gap: 12px; font-size: 18px; color: var(--lf-muted); }
+.lf-spin { width: 22px; height: 22px; border: 3px solid rgba(15, 23, 42, 0.12); border-top-color: var(--lejek-accent); border-radius: 50%; animation: lfSpin 0.8s linear infinite; }
+@keyframes lfSpin { to { transform: rotate(360deg); } }
+.lf-fade { animation: lfIn 0.35s ease; }
+@keyframes lfIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lf-fade, .lf-spin { animation: none; } }
+
+/* Wybór terminu */
+.lf-booking { margin-top: 28px; }
+.lf-asap {
+	display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 4px; padding: 13px 20px;
+	border: 1.5px solid var(--lejek-accent); border-radius: 10px; background: #fff; color: var(--lejek-accent);
+	font: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
+}
+.lf-asap:hover { background: var(--lf-soft); }
+.lf-asap[disabled] { opacity: 0.6; cursor: wait; }
+.lf-or { margin: 16px 0 0; font-size: 14px; color: var(--lf-muted); }
+.lf-days { display: flex; gap: 8px; margin: 12px 0 14px; padding-bottom: 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.lf-day {
+	flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 74px;
+	padding: 10px 12px; border: 1.5px solid rgba(15, 23, 42, 0.14); border-radius: 10px; background: #fff;
+	color: inherit; font: inherit; font-size: 14px; line-height: 1.25; cursor: pointer;
+}
+.lf-day strong { font-size: 15px; }
+.lf-day[aria-pressed="true"] { border-color: var(--lejek-accent); background: var(--lejek-accent); color: #fff; }
+.lf-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-width: 560px; }
+.lf-time {
+	padding: 12px 8px; border: 1.5px solid var(--lf-line); border-radius: 10px; background: #fff;
+	color: inherit; font: inherit; font-size: 16px; font-weight: 500; cursor: pointer;
+}
+.lf-time:hover { border-color: var(--lejek-accent); }
+.lf-time[aria-pressed="true"] { border-color: var(--lejek-accent); background: var(--lejek-accent); color: #fff; }
+.lf-card { max-width: 560px; padding: 22px 22px 18px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06); }
+.lf-check { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 22px; font-weight: 700; }
+.lf-note { margin: 6px 0 0; font-size: 15px; color: var(--lf-muted); }
+
+@media (max-width: 600px) {
+	.lejek-form { padding: 36px 16px 56px; min-height: 80vh; }
+	.lf-input { font-size: 20px; }
+	.lf-opt { font-size: 16px; }
+}

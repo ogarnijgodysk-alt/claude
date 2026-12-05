@@ -118,6 +118,8 @@ textarea.lf-input { font-size: 18px; resize: vertical; }
    i wtedy, gdy ktoś wszedł na stronę bez ankiety. */
 .lejek-is-booked .lejek-hide-when-booked, .lejek-no-lead .lejek-hide-when-booked { display: none !important; }
 .lejek-is-booked .lejek-booking-page, .lejek-no-lead .lejek-booking-page { padding-top: 48px; }
+/* Odwrotnie: elementy z klasą lejek-show-when-booked (np. film) widać dopiero po wyborze terminu albo „Call me ASAP”. */
+html:not(.lejek-is-booked) .lejek-show-when-booked { display: none !important; }
 a.lf-btn { align-self: flex-start; text-decoration: none; }
 a.lf-btn:hover { color: #fff; }
 .lf-already { margin-top: 18px; }

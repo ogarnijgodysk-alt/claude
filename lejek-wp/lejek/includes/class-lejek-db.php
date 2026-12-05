@@ -293,5 +293,10 @@ class Lejek_DB {
 		if ( get_option( 'lejek_db_version' ) !== self::VERSION ) {
 			self::install();
 		}
+		// Nowa wersja wtyczki: strony w pamięci podręcznej mają jeszcze stare skrypty (?ver=...). Czyścimy raz po aktualizacji.
+		if ( get_option( 'lejek_plugin_version' ) !== LEJEK_VERSION ) {
+			update_option( 'lejek_plugin_version', LEJEK_VERSION, true );
+			add_action( 'init', array( __CLASS__, 'flush_pages' ), 20, 0 );
+		}
 	}
 }

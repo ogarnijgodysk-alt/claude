@@ -173,6 +173,50 @@ class Lejek_DB {
 		update_option( 'lejek_db_version', self::VERSION, false );
 	}
 
+	/**
+	 * Wtyczki cache'ujące zapytania do bazy (np. W3 Total Cache „Database Cache”) nie odświeżają wyników po dodaniu
+	 * nowego wiersza i przez kilka minut podają stare dane. Dla zapytań Lejka (kasa, ankiety, kalendarz, Claude,
+	 * strona podziękowania, panel osoby dzwoniącej) wyłączamy ten cache na czas zapytania (stała DONOTCACHEDB).
+	 */
+	public static function bypass_query_cache() {
+		// phpcs:disable WordPress.Security.NonceVerification
+		$uri   = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$route = isset( $_GET['rest_route'] ) && is_string( $_GET['rest_route'] ) ? (string) $_GET['rest_route'] : '';
+		$ours  = false !== strpos( $uri, '/lejek/v1/' ) || 0 === strpos( ltrim( $route, '/' ), 'lejek/v1' );
+		foreach ( array( 'session_id', 'lejek_lead', 'lejek_team', 'lejek_form', 'lejek_checkout' ) as $param ) {
+			$ours = $ours || isset( $_GET[ $param ] );
+		}
+		// phpcs:enable
+		if ( $ours && ! defined( 'DONOTCACHEDB' ) ) {
+			define( 'DONOTCACHEDB', true );
+		}
+	}
+
+	/** Po zapisie: wyczyść cache zapytań i obiektów, żeby kolejne odczyty (także u odwiedzających) były świeże. */
+	public static function flush_after_write( $post_id = 0 ) {
+		if ( function_exists( 'w3tc_dbcache_flush' ) ) {
+			w3tc_dbcache_flush();
+		}
+		if ( $post_id ) {
+			wp_cache_delete( $post_id, 'post_meta' );
+			clean_post_cache( $post_id );
+		}
+	}
+
+	/** Zmiana, którą widać na stronach (np. pytania ankiety): wyczyść też cache stron, jeśli jest. */
+	public static function flush_pages( $post_id = 0 ) {
+		if ( $post_id && function_exists( 'w3tc_flush_post' ) ) {
+			w3tc_flush_post( $post_id );
+		}
+		if ( function_exists( 'w3tc_pgcache_flush' ) ) {
+			w3tc_pgcache_flush();
+		} elseif ( function_exists( 'rocket_clean_domain' ) ) {
+			rocket_clean_domain();
+		} elseif ( has_action( 'litespeed_purge_all' ) ) {
+			do_action( 'litespeed_purge_all' );
+		}
+	}
+
 	/** Ostatni błąd bazy przy zapisie ustawień wpisu (do ostrzeżeń dla Claude i w panelu). */
 	public static $meta_error = '';
 
@@ -188,6 +232,7 @@ class Lejek_DB {
 		$stored = maybe_serialize( $value );
 		for ( $i = 0; $i < 6; $i++ ) {
 			update_post_meta( $post_id, $key, is_string( $value ) ? wp_slash( $value ) : $value );
+			self::flush_after_write( $post_id );
 			$db = $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s ORDER BY meta_id DESC LIMIT 1", $post_id, $key ) );
 			if ( null !== $db && (string) $db === (string) $stored ) {
 				return true;
@@ -214,7 +259,7 @@ class Lejek_DB {
 				)
 			);
 		}
-		wp_cache_delete( $post_id, 'post_meta' );
+		self::flush_after_write( $post_id );
 		return true;
 	}
 

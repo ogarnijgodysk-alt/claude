@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.4.1)
+# Lejek – wtyczka WordPress (wersja 0.4.2)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -256,6 +256,14 @@ Co robi sama wtyczka:
 - zdarzenia Stripe, które przyjdą w złej kolejności, nie przywrócą zakończonej subskrypcji; zwroty i zamówienia
   zmienia tylko zdarzenie z tego samego trybu (test / na żywo);
 - zmiany ustawień i kluczy trafiają do Dziennika zmian (bez wartości kluczy).
+
+### Wtyczki cache (od 0.4.2)
+
+W3 Total Cache z włączonym „Database Cache” nie odświeża wyników zapytań po dodaniu nowego wiersza i przez kilka minut
+podaje stare dane (np. brak świeżo zapisanego zamówienia lub leada). Lejek omija ten cache we wszystkich swoich zapytaniach
+(kasa, strona podziękowania, ankiety, kalendarz, panel osoby dzwoniącej, połączenie z Claude) i czyści go po swoich zapisach.
+Po zmianie ankiety czyści też cache stron. Zalecenie: w W3 Total Cache wyłącz „Database Cache” – przy cache'u obiektów
+w Redisie nic nie daje, a psuje świeżość danych także w innych wtyczkach.
 
 ### Zapis ustawień w bazie (od 0.4.1)
 

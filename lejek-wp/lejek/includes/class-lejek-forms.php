@@ -330,7 +330,11 @@ class Lejek_Forms {
 
 	/** @return bool Czy definicja jest zapisana w bazie. */
 	public static function save_def( $id, array $def ) {
-		return Lejek_DB::set_meta( $id, self::META, wp_json_encode( $def, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+		$ok = Lejek_DB::set_meta( $id, self::META, wp_json_encode( $def, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+		if ( $ok ) {
+			Lejek_DB::flush_pages(); // Strony z tą ankietą mogą być w cache stron.
+		}
+		return $ok;
 	}
 
 	public static function question( array $def, $qid ) {

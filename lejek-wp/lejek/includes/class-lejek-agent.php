@@ -350,6 +350,11 @@ class Lejek_Agent {
 				'permissions'     => $a['perms'],
 				'unfiltered_html' => current_user_can( 'unfiltered_html' ),
 				'db_postmeta'     => Lejek_DB::postmeta_counter(),
+				'cache'           => array(
+					'object_cache'      => (bool) wp_using_ext_object_cache(),
+					'w3tc'              => defined( 'W3TC' ) || function_exists( 'w3tc_dbcache_flush' ),
+					'db_cache_bypassed' => defined( 'DONOTCACHEDB' ) && DONOTCACHEDB,
+				),
 			)
 		);
 	}
@@ -475,6 +480,9 @@ class Lejek_Agent {
 				continue;
 			}
 			$ok = $value ? Lejek_DB::set_meta( $id, $conf[0], 1 ) : Lejek_DB::delete_meta( $id, $conf[0] );
+			if ( $ok && 'publish' === get_post_status( $id ) ) {
+				Lejek_DB::flush_pages( $id );
+			}
 			if ( ! $ok ) {
 				self::$meta_warning = 'WordPress nie zapisał ustawienia „' . $param . '” mimo kilku prób (błąd bazy: ' . ( Lejek_DB::$meta_error ? Lejek_DB::$meta_error : 'brak opisu' ) . ').';
 			}

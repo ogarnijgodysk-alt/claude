@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Lejek
  * Description:       Produkty z płatnością Stripe (jednorazowo i subskrypcje), ankiety jak Fillout, kalendarz rozmów, zamówienia i leady na żywo, statystyki lejka i połączenie z Claude.
- * Version:           0.4.1
+ * Version:           0.4.2
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Text Domain:       lejek
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LEJEK_VERSION', '0.4.1' );
+define( 'LEJEK_VERSION', '0.4.2' );
 define( 'LEJEK_FILE', __FILE__ );
 define( 'LEJEK_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LEJEK_URL', plugin_dir_url( __FILE__ ) );
@@ -32,6 +32,7 @@ register_deactivation_hook(
 add_action(
 	'plugins_loaded',
 	function () {
+		Lejek_DB::bypass_query_cache();
 		Lejek_DB::maybe_upgrade();
 		Lejek_Security::init();
 		Lejek_Settings::init();

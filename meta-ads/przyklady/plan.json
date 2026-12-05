@@ -1,0 +1,39 @@
+{
+  "kampania": {
+    "nazwa": "AIMP | Real Estate | Ankieta | 2026-12",
+    "cel": "SPRZEDAZ",
+    "budzet_dzienny": null,
+    "kategorie_specjalne": []
+  },
+  "zestawy": [
+    {
+      "nazwa": "US | agenci nieruchomości | Advantage+",
+      "budzet_dzienny": 30,
+      "kraje": ["US"],
+      "wiek_od": 25,
+      "wiek_do": 65,
+      "plec": "wszyscy",
+      "advantage_plus": true,
+      "optymalizacja": "PURCHASE",
+      "reklamy": [
+        {
+          "nazwa": "Wideo Ken | hook: 10 listingów w tydzień",
+          "film": "https://przyklad.pl/sciezka/do/filmu.mp4",
+          "tekst_glowny": "Your AI clone records listing videos while you show houses. Book a 15-minute call and see your own clone in action.",
+          "naglowek": "Get Your AI Listing Clone",
+          "opis": "Done-for-you setup in 7 days",
+          "przycisk": "APPLY_NOW",
+          "link": "https://aimodelspartners.com/?lejek_form=real-estate-application"
+        },
+        {
+          "nazwa": "Baner | przed/po",
+          "obraz": "baner-przed-po.png",
+          "tekst_glowny": "Stop filming every listing yourself. Your AI clone does it for you.",
+          "naglowek": "See Your AI Clone",
+          "przycisk": "LEARN_MORE",
+          "link": "https://aimodelspartners.com/?lejek_form=real-estate-application"
+        }
+      ]
+    }
+  ]
+}

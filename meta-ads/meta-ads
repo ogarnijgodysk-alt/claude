@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Uruchamia narzędzie z dowolnego katalogu: meta-ads/meta-ads <polecenie>
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PYTHONPATH="$DIR${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m meta_ads "$@"

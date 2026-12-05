@@ -404,16 +404,64 @@ class Lejek_Calendar {
 		header( 'X-Robots-Tag: noindex, nofollow' );
 	}
 
-	public static function shortcode() {
+	public static function shortcode( $atts = array() ) {
+		$atts = shortcode_atts( array( 'apply' => '' ), $atts );
 		Lejek_Forms::enqueue();
 		$cfg = array(
-			'kind'   => 'booking',
-			'api'    => esc_url_raw( rest_url( 'lejek/v1/' ) ),
-			'labels' => self::client_labels(),
+			'kind'      => 'booking',
+			'api'       => esc_url_raw( rest_url( 'lejek/v1/' ) ),
+			'labels'    => self::client_labels(),
+			'apply_url' => self::apply_url( $atts['apply'] ),
 		);
 		$el  = 'lejek-booking-' . wp_rand( 1000, 9999 );
 		return '<div class="lejek-form lejek-booking-page" id="' . esc_attr( $el ) . '" data-clarity-mask="true"></div>'
 			. '<script type="application/json" data-lejek-for="' . esc_attr( $el ) . '">' . wp_json_encode( $cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE ) . '</script>';
+	}
+
+	/**
+	 * Adres ankiety dla kogoś, kto wszedł na stronę z kalendarzem bez ankiety.
+	 * [lejek_booking apply="/adres-ankiety/"] albo sam: ankieta, która prowadzi na tę stronę,
+	 * i strona, na której ta ankieta stoi (inaczej jej własny adres /?lejek_form=...).
+	 */
+	private static function apply_url( $given ) {
+		$given = trim( (string) $given );
+		if ( '' !== $given ) {
+			if ( '/' === $given[0] && ( ! isset( $given[1] ) || '/' !== $given[1] ) ) {
+				return esc_url_raw( home_url( $given ) );
+			}
+			$host = wp_parse_url( $given, PHP_URL_HOST );
+			if ( $host && strtolower( $host ) === strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) ) {
+				return esc_url_raw( $given );
+			}
+		}
+		$page_id = (int) get_queried_object_id();
+		if ( ! $page_id ) {
+			return '';
+		}
+		$forms = get_posts(
+			array(
+				'post_type'      => Lejek_Forms::CPT,
+				'post_status'    => 'publish',
+				'posts_per_page' => 50,
+				'no_found_rows'  => true,
+			)
+		);
+		foreach ( $forms as $form ) {
+			$def = Lejek_Forms::def( $form->ID );
+			if ( ! $def || (int) $def['thankyou_page'] !== $page_id ) {
+				continue;
+			}
+			global $wpdb;
+			$pages = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_content FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status = 'publish' AND ID <> %d AND post_content LIKE %s LIMIT 20", $page_id, '%' . $wpdb->esc_like( '[lejek_form' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$ids   = array_filter( array( (string) $form->ID, (string) $form->post_name ), 'strlen' );
+			foreach ( (array) $pages as $p ) {
+				if ( preg_match_all( '/\[lejek_form\s[^\]]*id\s*=\s*["\']?([^"\'\s\]]+)/i', $p->post_content, $m ) && array_intersect( $m[1], $ids ) ) {
+					return esc_url_raw( get_permalink( $p->ID ) );
+				}
+			}
+			return esc_url_raw( Lejek_Forms::public_url( $form ) );
+		}
+		return '';
 	}
 
 	public static function routes() {

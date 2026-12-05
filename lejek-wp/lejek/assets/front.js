@@ -70,6 +70,27 @@
 		try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch (e) { return null; }
 	}
 
+	/** Lead tej przeglądarki: w karcie i dodatkowo przez 14 dni, żeby po powrocie na stronę klient widział swoje potwierdzenie. */
+	var KEEP_DAYS = 14;
+	function rememberLead(token) {
+		store('lejek_lead', token);
+		try { localStorage.setItem('lejek_lead_keep', JSON.stringify({ t: token, x: Date.now() + KEEP_DAYS * 864e5 })); } catch (e) {}
+	}
+	function forgetLead() {
+		store('lejek_lead', null);
+		try { localStorage.removeItem('lejek_lead_keep'); } catch (e) {}
+	}
+	function recallLead() {
+		var t = load('lejek_lead');
+		if (/^[a-f0-9]{32}$/.test(t || '')) { return t; }
+		try {
+			var k = JSON.parse(localStorage.getItem('lejek_lead_keep') || 'null');
+			if (k && /^[a-f0-9]{32}$/.test(k.t || '') && k.x > Date.now()) { store('lejek_lead', k.t); return k.t; }
+			localStorage.removeItem('lejek_lead_keep');
+		} catch (e) {}
+		return '';
+	}
+
 	/** Zdarzenie piksela Meta i Clarity: raz na leada w tej przeglądarce. */
 	function track(key, events, token) {
 		if (!events || !token) { return; }
@@ -276,7 +297,7 @@
 				var token = st.token;
 				if (r.data.qualified) { track('qualified', def.events, token); }
 				store(key, null);
-				store('lejek_lead', token);
+				rememberLead(token);
 				if (r.data.redirect) { location.href = r.data.redirect; return; }
 				ending(token);
 			}, function (e) {
@@ -310,8 +331,8 @@
 		return svg;
 	}
 
-	function Booking(root, cfg, token, events) {
-		var L = cfg.labels, data = null, day = null, picked = null, changing = false;
+	function Booking(root, cfg, token, events, onMissing) {
+		var L = cfg.labels, data = null, day = null, picked = null, changing = false, pageTitle = document.title;
 		var localTz = '';
 		try { localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
 		root.setAttribute('data-clarity-mask', 'true');
@@ -332,14 +353,23 @@
 			nodes.forEach(function (n) { if (n) { root.appendChild(n); } });
 		}
 
-		/** Strona może ukryć elementy z klasą lejek-hide-when-booked, gdy termin jest już wybrany. */
-		function bookedState(on, detail) {
+		/**
+		 * Strona może ukryć elementy z klasą lejek-hide-when-booked, gdy termin jest już wybrany.
+		 * Tytuł karty przeglądarki też mówi wtedy „You’re booked!”, a nie „Book your call”.
+		 */
+		function bookedState(on, detail, title) {
 			document.documentElement.classList.toggle('lejek-is-booked', !!on);
+			if (on && title) {
+				var cut = pageTitle.lastIndexOf(' – ');
+				document.title = title + (cut > 0 ? pageTitle.slice(cut) : '');
+			} else if (!on) {
+				document.title = pageTitle;
+			}
 			if (on) { try { root.dispatchEvent(new CustomEvent('lejek:booked', { bubbles: true, detail: detail || {} })); } catch (e) {} }
 		}
 
 		function done(title, lines, when, detail) {
-			bookedState(true, detail);
+			bookedState(true, detail, title);
 			var card = [h('div', { 'class': 'lf-check', 'aria-hidden': 'true', text: '✓' }), h('h2', { 'class': 'lf-q', text: title })];
 			if (when) { card.push(h('p', { 'class': 'lf-when', text: when })); }
 			var nodes = [h('div', { 'class': 'lf-card lf-done' }, card.concat(lines.map(function (l) { return h('p', { 'class': 'lf-note', text: l }); })))];
@@ -430,6 +460,7 @@
 
 		show([h('div', { 'class': 'lf-wait' }, [h('span', { 'class': 'lf-spin', 'aria-hidden': 'true' }), h('span', { text: 'Loading available times…' })])]);
 		call(cfg, 'GET', 'booking/slots', null, 'token=' + encodeURIComponent(token)).then(function (r) {
+			if (r.status === 404 && onMissing) { root.textContent = ''; onMissing(); return; }
 			if (r.status !== 200 || !r.data.ok) {
 				show([h('p', { 'class': 'lf-note', text: r.data.message || 'Something went wrong. Please refresh the page.' })]);
 				return;
@@ -444,16 +475,25 @@
 	function BookingPage(root, cfg) {
 		var q = new URLSearchParams(location.search), token = (q.get('lejek_lead') || '').toLowerCase();
 		if (/^[a-f0-9]{32}$/.test(token)) {
-			store('lejek_lead', token);
+			rememberLead(token);
 			try { q.delete('lejek_lead'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '') + location.hash); } catch (e) {}
 		} else {
-			token = load('lejek_lead') || '';
+			token = recallLead();
 		}
-		if (!/^[a-f0-9]{32}$/.test(token)) {
-			root.appendChild(h('p', { 'class': 'lf-note', text: 'Please fill out the application first.' }));
-			return;
-		}
-		Booking(root, cfg, token, null);
+		if (!/^[a-f0-9]{32}$/.test(token)) { noLead(root, cfg); return; }
+		Booking(root, cfg, token, null, function () { forgetLead(); noLead(root, cfg); });
+	}
+
+	/** Ktoś wszedł na stronę z kalendarzem bez ankiety (sam link, inne urządzenie): bez „wybierz termin”, za to droga do ankiety. */
+	function noLead(root, cfg) {
+		document.documentElement.classList.add('lejek-no-lead');
+		var nodes = [
+			h('h2', { 'class': 'lf-q', text: 'Apply first, then pick a time' }),
+			h('p', { 'class': 'lf-caption', text: 'This page is where applicants book their call. It only takes a minute to apply.' })
+		];
+		if (cfg.apply_url) { nodes.push(h('a', { 'class': 'lf-btn', href: cfg.apply_url, text: 'Start your application →' })); }
+		nodes.push(h('p', { 'class': 'lf-note lf-already', text: 'Already booked? Your confirmation email has a link back to your booking.' }));
+		nodes.forEach(function (n) { root.appendChild(n); });
 	}
 
 	function init() {

@@ -114,11 +114,17 @@ textarea.lf-input { font-size: 18px; resize: vertical; }
 .lf-check { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 22px; font-weight: 700; }
 .lf-note { margin: 6px 0 0; font-size: 15px; color: var(--lf-muted); }
 .lf-when { margin: 4px 0 6px; font-size: clamp(20px, 3vw, 24px); font-weight: 600; color: var(--lf-text); }
-/* Strona podziękowania: elementy do ukrycia, gdy klient już wybrał termin. */
-.lejek-is-booked .lejek-hide-when-booked { display: none !important; }
+/* Strona podziękowania: nagłówek „wybierz termin” (klasa lejek-hide-when-booked) znika po wyborze terminu
+   i wtedy, gdy ktoś wszedł na stronę bez ankiety. */
+.lejek-is-booked .lejek-hide-when-booked, .lejek-no-lead .lejek-hide-when-booked { display: none !important; }
+.lejek-is-booked .lejek-booking-page, .lejek-no-lead .lejek-booking-page { padding-top: 48px; }
+a.lf-btn { align-self: flex-start; text-decoration: none; }
+a.lf-btn:hover { color: #fff; }
+.lf-already { margin-top: 18px; }
 
 @media (max-width: 600px) {
 	.lejek-form { padding: 36px 16px 56px; min-height: 80vh; }
+	.lejek-form.lejek-booking-page { min-height: 0; }
 	.lf-input { font-size: 20px; }
 	.lf-opt { font-size: 16px; }
 }

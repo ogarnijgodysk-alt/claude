@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       Lejek
- * Description:       Produkty z płatnością Stripe, zamówienia na żywo, licznik miejsc, statystyki lejka i połączenie z Claude.
- * Version:           0.2.0
+ * Description:       Produkty z płatnością Stripe (jednorazowo i subskrypcje), zamówienia na żywo, licznik miejsc, statystyki lejka i połączenie z Claude.
+ * Version:           0.3.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Text Domain:       lejek
@@ -11,12 +11,12 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LEJEK_VERSION', '0.2.0' );
+define( 'LEJEK_VERSION', '0.3.0' );
 define( 'LEJEK_FILE', __FILE__ );
 define( 'LEJEK_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LEJEK_URL', plugin_dir_url( __FILE__ ) );
 
-foreach ( array( 'crypto', 'db', 'settings', 'stripe', 'products', 'orders', 'events', 'checkout', 'webhook', 'frontend', 'admin', 'agent' ) as $lejek_part ) {
+foreach ( array( 'crypto', 'security', 'db', 'settings', 'stripe', 'products', 'orders', 'events', 'checkout', 'webhook', 'frontend', 'admin', 'agent' ) as $lejek_part ) {
 	require_once LEJEK_DIR . 'includes/class-lejek-' . $lejek_part . '.php';
 }
 unset( $lejek_part );
@@ -27,6 +27,7 @@ add_action(
 	'plugins_loaded',
 	function () {
 		Lejek_DB::maybe_upgrade();
+		Lejek_Security::init();
 		Lejek_Settings::init();
 		Lejek_Products::init();
 		Lejek_Orders::init();

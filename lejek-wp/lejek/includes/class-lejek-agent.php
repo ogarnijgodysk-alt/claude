@@ -52,6 +52,7 @@ class Lejek_Agent {
 			'user'    => 0,
 			'created' => 0,
 			'used'    => 0,
+			'ttl'     => 90,
 			'perms'   => array(),
 		);
 		$a        = get_option( self::OPTION, array() );
@@ -61,6 +62,23 @@ class Lejek_Agent {
 			$a['perms'][ $key ] = isset( $a['perms'][ $key ] ) ? (bool) $a['perms'][ $key ] : $label[1];
 		}
 		return $a;
+	}
+
+	/** Po ilu dniach klucz wygasa (0 = nigdy). */
+	public static function ttl_options() {
+		return array(
+			30  => '30 dniach',
+			90  => '90 dniach',
+			180 => '180 dniach',
+			365 => 'roku',
+			0   => 'nigdy nie wygasa',
+		);
+	}
+
+	/** Kiedy wygasa obecny klucz (znacznik czasu) albo 0, gdy nie wygasa / nie ma klucza. */
+	public static function expires( $a = null ) {
+		$a = $a ? $a : self::settings();
+		return ( $a['hash'] && (int) $a['ttl'] > 0 ) ? (int) $a['created'] + (int) $a['ttl'] * DAY_IN_SECONDS : 0;
 	}
 
 	public static function can( $perm ) {
@@ -119,7 +137,7 @@ class Lejek_Agent {
 	/* ---------- Weryfikacja klucza ---------- */
 
 	private static function ip() {
-		return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		return Lejek_Security::client_ip();
 	}
 
 	/** Czy bieżące zapytanie REST idzie do adresów Claude (/lejek/v1/agent/…). */
@@ -167,6 +185,11 @@ class Lejek_Agent {
 		if ( '' === $a['hash'] || ! hash_equals( $a['hash'], hash( 'sha256', $token ) ) ) {
 			set_transient( $key, $fail + 1, 15 * MINUTE_IN_SECONDS );
 			return new WP_Error( 'lejek_bad_token', 'Nieprawidłowy albo odłączony klucz Claude.', array( 'status' => 401 ) );
+		}
+
+		$expires = self::expires( $a );
+		if ( $expires && time() > $expires ) {
+			return new WP_Error( 'lejek_expired', 'Klucz Claude wygasł ' . wp_date( 'Y-m-d', $expires ) . '. Utwórz nowy w Lejek → Ustawienia → Połączenie z Claude.', array( 'status' => 401 ) );
 		}
 
 		$user = get_userdata( (int) $a['user'] );
@@ -570,8 +593,14 @@ class Lejek_Agent {
 			'title'         => get_the_title( $id ),
 			'status'        => get_post_status( $id ),
 			'price'         => number_format( Lejek_Products::price( $id ) / 100, 2, '.', '' ),
-			'price_label'   => Lejek_Products::money( Lejek_Products::price( $id ), $cur ),
+			'price_label'   => Lejek_Products::price_label( $id ),
 			'currency'      => $cur,
+			'type'          => Lejek_Products::type( $id ),
+			'interval'      => Lejek_Products::is_subscription( $id ) ? Lejek_Products::interval( $id ) : null,
+			'interval_count' => Lejek_Products::is_subscription( $id ) ? Lejek_Products::interval_count( $id ) : null,
+			'setup_fee'     => number_format( Lejek_Products::setup_fee( $id ) / 100, 2, '.', '' ),
+			'trial_days'    => Lejek_Products::trial_days( $id ),
+			'single_use'    => Lejek_Products::single_use( $id ),
 			'slug'          => Lejek_Products::slug( $id ),
 			'limit'         => Lejek_Products::limit( $id ),
 			'reservations'  => Lejek_Products::reservations( $id ),
@@ -594,9 +623,63 @@ class Lejek_Agent {
 		return $post;
 	}
 
-	/** Pola produktu z zapytania (tylko podane) w formacie Lejek_Products::apply_fields(). */
-	private static function product_fields( WP_REST_Request $req ) {
+	/**
+	 * Pola produktu z zapytania (tylko podane) w formacie Lejek_Products::apply_fields().
+	 *
+	 * @param int $current ID zmienianego produktu (0 przy nowym) – do sprawdzenia, czy to subskrypcja.
+	 */
+	private static function product_fields( WP_REST_Request $req, $current = 0 ) {
 		$f = array();
+
+		$type = $req->get_param( 'type' );
+		if ( null !== $type ) {
+			if ( ! in_array( $type, array( 'one_time', 'subscription' ), true ) ) {
+				return self::error( 'lejek_type', 'Rodzaj płatności (type): one_time (jednorazowa) albo subscription (subskrypcja).' );
+			}
+			$f['type'] = $type;
+		}
+		$is_sub = null !== $type ? 'subscription' === $type : ( $current && Lejek_Products::is_subscription( $current ) );
+
+		$interval = $req->get_param( 'interval' );
+		if ( null !== $interval ) {
+			if ( ! isset( Lejek_Products::INTERVALS[ $interval ] ) ) {
+				return self::error( 'lejek_interval', 'Okres (interval): week, month albo year.' );
+			}
+			$f['interval'] = $interval;
+		}
+		$count = $req->get_param( 'interval_count' );
+		if ( null !== $count ) {
+			$unit = isset( $f['interval'] ) ? $f['interval'] : ( $current ? Lejek_Products::interval( $current ) : 'month' );
+			$max  = Lejek_Products::INTERVALS[ $unit ];
+			if ( ! is_numeric( $count ) || (int) $count < 1 || (int) $count > $max ) {
+				return self::error( 'lejek_interval', sprintf( 'Liczba okresów (interval_count) dla %s: od 1 do %d (Stripe pozwala maks. na 3 lata).', $unit, $max ) );
+			}
+			$f['interval_count'] = (int) $count;
+		}
+
+		$setup = $req->get_param( 'setup_fee' );
+		if ( null !== $setup ) {
+			$cents = Lejek_Products::parse_price( $setup );
+			if ( null === $cents || ( $cents > 0 && $cents < 50 ) ) {
+				return self::error( 'lejek_setup', 'Opłata startowa (setup_fee): 0 albo co najmniej 0.50.' );
+			}
+			$f['setup_fee'] = $cents;
+		}
+		$trial = $req->get_param( 'trial_days' );
+		if ( null !== $trial ) {
+			if ( ! is_numeric( $trial ) || (int) $trial < 0 || (int) $trial > 730 ) {
+				return self::error( 'lejek_trial', 'Start płatności cyklicznej (trial_days): od 0 do 730 dni.' );
+			}
+			$f['trial_days'] = (int) $trial;
+		}
+		if ( ! $is_sub && ( ! empty( $f['setup_fee'] ) || ! empty( $f['trial_days'] ) || isset( $f['interval'] ) || isset( $f['interval_count'] ) ) ) {
+			return self::error( 'lejek_type', 'Okres, opłata startowa i opóźniony start są tylko dla subskrypcji (type: subscription).' );
+		}
+
+		$single = $req->get_param( 'single_use' );
+		if ( null !== $single ) {
+			$f['single_use'] = rest_sanitize_boolean( $single );
+		}
 
 		$price = $req->get_param( 'price' );
 		if ( null !== $price ) {
@@ -712,7 +795,7 @@ class Lejek_Agent {
 		if ( is_wp_error( $post ) ) {
 			return $post;
 		}
-		$f = self::product_fields( $req );
+		$f = self::product_fields( $req, $post->ID );
 		if ( is_wp_error( $f ) ) {
 			return $f;
 		}
@@ -739,15 +822,15 @@ class Lejek_Agent {
 			}
 		}
 
-		$before = Lejek_Products::money( Lejek_Products::price( $post->ID ), Lejek_Products::currency( $post->ID ) );
+		$before = Lejek_Products::price_label( $post->ID );
 		Lejek_Products::apply_fields( $post->ID, $f );
 		Lejek_Products::sync_stripe( $post->ID );
 
 		$out = self::product_out( $post->ID );
-		if ( isset( $f['price'] ) || isset( $f['currency'] ) ) {
+		if ( $before !== $out['price_label'] ) {
 			$changes[] = 'cena ' . $before . ' → ' . $out['price_label'];
 		}
-		foreach ( array( 'limit' => 'limit', 'reservations' => 'rezerwacje', 'thankyou' => 'strona podziękowania', 'slug' => 'adres' ) as $k => $label ) {
+		foreach ( array( 'limit' => 'limit', 'reservations' => 'rezerwacje', 'thankyou' => 'strona podziękowania', 'slug' => 'adres', 'single_use' => 'link jednorazowy' ) as $k => $label ) {
 			if ( isset( $f[ $k ] ) ) {
 				$changes[] = $label;
 			}
@@ -855,8 +938,10 @@ class Lejek_Agent {
 				$on[] = $key;
 			}
 		}
+		$ttl      = isset( $_POST['ttl'] ) ? absint( $_POST['ttl'] ) : 90;
+		$a['ttl'] = array_key_exists( $ttl, self::ttl_options() ) ? $ttl : 90;
 		update_option( self::OPTION, $a, false );
-		self::log( 'Zmieniono uprawnienia', $on ? implode( ', ', $on ) : 'wszystko wyłączone', wp_get_current_user()->user_login );
+		self::log( 'Zmieniono uprawnienia', ( $on ? implode( ', ', $on ) : 'wszystko wyłączone' ) . '; klucz wygasa po: ' . self::ttl_options()[ $a['ttl'] ], wp_get_current_user()->user_login );
 		Lejek_Admin::flash( 'Zapisano uprawnienia Claude.', 'success' );
 		self::back();
 	}
@@ -889,7 +974,7 @@ class Lejek_Agent {
 
 			<?php if ( $a['hash'] ) : ?>
 				<p><span class="lejek-ok">✓ Klucz aktywny</span>, kończy się na „<?php echo esc_html( $a['hint'] ); ?>”.
-					<span class="lejek-muted">Utworzony <?php echo esc_html( self::when( $a['created'] ) ); ?><?php echo $owner ? ' przez ' . esc_html( $owner->user_login ) : ''; ?> · ostatnio użyty: <?php echo esc_html( $a['used'] ? self::when( $a['used'] ) : 'jeszcze nie' ); ?></span></p>
+					<span class="lejek-muted">Utworzony <?php echo esc_html( self::when( $a['created'] ) ); ?><?php echo $owner ? ' przez ' . esc_html( $owner->user_login ) : ''; ?> · ostatnio użyty: <?php echo esc_html( $a['used'] ? self::when( $a['used'] ) : 'jeszcze nie' ); ?> · <?php echo self::expires( $a ) ? ( time() > self::expires( $a ) ? '<span class="lejek-err">wygasł ' . esc_html( self::when( self::expires( $a ) ) ) . '</span>' : 'wygasa ' . esc_html( self::when( self::expires( $a ) ) ) ) : 'nie wygasa'; ?></span></p>
 			<?php else : ?>
 				<p class="lejek-muted">Claude nie jest połączony.</p>
 			<?php endif; ?>
@@ -922,11 +1007,19 @@ class Lejek_Agent {
 						<label class="lejek-perm"><input type="checkbox" name="perms[<?php echo esc_attr( $k ); ?>]" value="1" <?php checked( ! empty( $a['perms'][ $k ] ) ); ?>> <?php echo esc_html( $label[0] ); ?></label>
 					<?php endforeach; ?>
 				</fieldset>
-				<p class="description">Claude nigdy nie może: usuwać stron ani produktów, zmieniać kluczy Stripe i ustawień wtyczki, robić zwrotów, instalować wtyczek ani zarządzać użytkownikami. Przed każdą zmianą na żywo pyta Cię w czacie.</p>
+				<p class="description">Claude nigdy nie może: usuwać stron ani produktów, zmieniać kluczy Stripe i ustawień wtyczki, robić zwrotów, anulować subskrypcji, instalować wtyczek ani zarządzać użytkownikami. Przed każdą zmianą na żywo pyta Cię w czacie.</p>
+				<p><label>Klucz wygasa po
+					<select name="ttl">
+						<?php foreach ( self::ttl_options() as $days => $label ) : ?>
+							<option value="<?php echo (int) $days; ?>" <?php selected( (int) $a['ttl'], $days ); ?>><?php echo esc_html( $label ); ?></option>
+						<?php endforeach; ?>
+					</select></label>
+					<span class="description">liczone od utworzenia klucza. Po wygaśnięciu utworzysz nowy jednym przyciskiem.</span></p>
 				<?php submit_button( 'Zapisz uprawnienia', 'secondary', 'submit', false ); ?>
 			</form>
 
-			<h3>Dziennik</h3>
+			<h3>Dziennik zmian</h3>
+			<p class="description">Działania Claude, zmiany ustawień wtyczki i kluczy.</p>
 			<?php $log = self::log_entries( 30 ); ?>
 			<?php if ( ! $log ) : ?>
 				<p class="lejek-muted">Brak wpisów.</p>

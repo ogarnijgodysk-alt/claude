@@ -2,7 +2,8 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Webhook Stripe: zapisuje opłacone zamówienia i zwroty. Każde zdarzenie jest weryfikowane podpisem.
+ * Webhook Stripe: zapisuje opłacone zamówienia, odnowienia i zmiany subskrypcji oraz zwroty.
+ * Każde zdarzenie jest weryfikowane podpisem, a sekret musi pasować do trybu zdarzenia (test / na żywo).
  */
 class Lejek_Webhook {
 
@@ -25,11 +26,11 @@ class Lejek_Webhook {
 	public static function handle( WP_REST_Request $request ) {
 		$payload  = $request->get_body();
 		$header   = $request->get_header( 'stripe-signature' );
-		$verified = false;
-		foreach ( array( 'live', 'test' ) as $mode ) {
-			$secret = Lejek_Settings::webhook_secret( $mode );
+		$verified = '';
+		foreach ( array( 'live', 'test' ) as $secret_mode ) {
+			$secret = Lejek_Settings::webhook_secret( $secret_mode );
 			if ( $secret && Lejek_Stripe::verify_signature( $payload, $header, $secret ) ) {
-				$verified = true;
+				$verified = $secret_mode;
 				break;
 			}
 		}
@@ -41,7 +42,13 @@ class Lejek_Webhook {
 		if ( ! is_array( $event ) || empty( $event['type'] ) ) {
 			return new WP_REST_Response( array( 'error' => 'invalid_payload' ), 400 );
 		}
-		$mode   = empty( $event['livemode'] ) ? 'test' : 'live';
+		$mode = empty( $event['livemode'] ) ? 'test' : 'live';
+		if ( $mode !== $verified ) {
+			// Np. ktoś zna sekret testowy i podszywa się pod prawdziwą płatność albo sekrety są zamienione miejscami.
+			// Odrzucamy; Stripe ponawia webhooki przez 3 dni, więc po poprawce nic nie przepadnie.
+			Lejek_Security::raise( 'webhook', sprintf( 'Odrzucono zdarzenie Stripe w trybie „%s” podpisane sekretem webhooka z trybu „%s”. Sprawdź w Ustawieniach, czy sekrety webhooków nie są zamienione miejscami.', $mode, $verified ) );
+			return new WP_REST_Response( array( 'error' => 'mode_mismatch' ), 400 );
+		}
 		$object = isset( $event['data']['object'] ) && is_array( $event['data']['object'] ) ? $event['data']['object'] : array();
 
 		switch ( $event['type'] ) {
@@ -54,12 +61,23 @@ class Lejek_Webhook {
 				break;
 
 			case 'charge.refunded':
-				Lejek_Orders::mark_refunded(
-					isset( $object['payment_intent'] ) && is_string( $object['payment_intent'] ) ? $object['payment_intent'] : '',
-					isset( $object['amount_refunded'] ) ? (int) $object['amount_refunded'] : 0,
-					isset( $object['amount'] ) ? (int) $object['amount'] : 0,
-					isset( $object['currency'] ) ? $object['currency'] : 'usd'
-				);
+				Lejek_Orders::refund_from_charge( $object, $mode );
+				break;
+
+			case 'invoice.paid':
+				Lejek_Orders::invoice_paid( $object, $mode );
+				break;
+
+			case 'invoice.payment_failed':
+				Lejek_Orders::invoice_failed( $object, $mode );
+				break;
+
+			case 'customer.subscription.updated':
+				Lejek_Orders::subscription_changed( $object, $mode );
+				break;
+
+			case 'customer.subscription.deleted':
+				Lejek_Orders::subscription_changed( $object, $mode, true );
 				break;
 		}
 

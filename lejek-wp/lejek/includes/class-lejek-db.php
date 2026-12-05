@@ -2,11 +2,11 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Tabele wtyczki: zamówienia i zdarzenia (wejścia na strony, rozpoczęte płatności).
+ * Tabele wtyczki: zamówienia, odnowienia subskrypcji i zdarzenia (wejścia na strony, rozpoczęte płatności).
  */
 class Lejek_DB {
 
-	const VERSION = '1';
+	const VERSION = '2';
 
 	public static function orders() {
 		global $wpdb;
@@ -18,13 +18,19 @@ class Lejek_DB {
 		return $wpdb->prefix . 'lejek_events';
 	}
 
+	public static function payments() {
+		global $wpdb;
+		return $wpdb->prefix . 'lejek_payments';
+	}
+
 	public static function install() {
 		global $wpdb;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
 		$charset = $wpdb->get_charset_collate();
-		$orders  = self::orders();
-		$events  = self::events();
+		$orders   = self::orders();
+		$events   = self::events();
+		$payments = self::payments();
 
 		dbDelta(
 			"CREATE TABLE {$orders} (
@@ -50,10 +56,38 @@ class Lejek_DB {
   stripe_payment_intent varchar(100) NOT NULL DEFAULT '',
   stripe_customer varchar(100) NOT NULL DEFAULT '',
   note text NULL,
+  kind varchar(12) NOT NULL DEFAULT 'one_time',
+  stripe_subscription varchar(100) NOT NULL DEFAULT '',
+  stripe_invoice varchar(100) NOT NULL DEFAULT '',
+  sub_status varchar(20) NOT NULL DEFAULT '',
+  sub_next datetime NULL,
+  recurring_amount int(11) NOT NULL DEFAULT 0,
+  sub_interval varchar(12) NOT NULL DEFAULT '',
   PRIMARY KEY  (id),
   UNIQUE KEY stripe_session (stripe_session),
   KEY created_at (created_at),
   KEY product_slot (product_id,slot_month),
+  KEY payment_intent (stripe_payment_intent),
+  KEY subscription (stripe_subscription)
+) {$charset};"
+		);
+
+		dbDelta(
+			"CREATE TABLE {$payments} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  created_at datetime NOT NULL,
+  mode varchar(4) NOT NULL DEFAULT 'test',
+  order_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  amount int(11) NOT NULL DEFAULT 0,
+  refunded int(11) NOT NULL DEFAULT 0,
+  currency varchar(3) NOT NULL DEFAULT 'usd',
+  period_end datetime NULL,
+  stripe_invoice varchar(100) NOT NULL DEFAULT '',
+  stripe_payment_intent varchar(100) NOT NULL DEFAULT '',
+  PRIMARY KEY  (id),
+  UNIQUE KEY stripe_invoice (stripe_invoice),
+  KEY order_id (order_id),
+  KEY created_at (created_at),
   KEY payment_intent (stripe_payment_intent)
 ) {$charset};"
 		);

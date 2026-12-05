@@ -81,7 +81,10 @@ class Lejek_Frontend {
 
 	public static function footer_scripts() {
 		if ( isset( $_GET['lejek_soldout'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-			echo '<div role="status" style="position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:520px;margin:0 auto;background:#0f172a;color:#fff;padding:14px 18px;border-radius:12px;font:15px/1.4 system-ui,sans-serif;text-align:center">' . esc_html__( 'Sorry, all spots for this month are taken.', 'lejek' ) . '</div>';
+			$text = 'used' === $_GET['lejek_soldout'] // phpcs:ignore WordPress.Security.NonceVerification
+				? __( 'This payment link has already been used. Please contact us if you need a new one.', 'lejek' )
+				: __( 'Sorry, all spots for this month are taken.', 'lejek' );
+			echo '<div role="status" style="position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:520px;margin:0 auto;background:#0f172a;color:#fff;padding:14px 18px;border-radius:12px;font:15px/1.4 system-ui,sans-serif;text-align:center">' . esc_html( $text ) . '</div>';
 		}
 		if ( ! self::should_track() ) {
 			return;
@@ -111,7 +114,8 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 	/* ---------- Krótkie kody ---------- */
 
 	/**
-	 * [lejek_thankyou] … własna treść z {first_name}, {name}, {email}, {order}, {product}, {amount}, {company_phone} … [/lejek_thankyou]
+	 * [lejek_thankyou] … własna treść z {first_name}, {name}, {email}, {order}, {product}, {amount}, {company_phone},
+	 * {subscription} (np. „$99.00 every month”), {manage_link} (link do portalu klienta) … [/lejek_thankyou]
 	 */
 	public static function shortcode_thankyou( $atts, $content = '' ) {
 		$sid = isset( $_GET['session_id'] ) ? sanitize_text_field( wp_unslash( $_GET['session_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
@@ -120,8 +124,9 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 		}
 		$mode  = $m[1];
 		$order = Lejek_Orders::get_by_session( $sid );
-		if ( ! $order ) {
-			// Webhook jeszcze nie dotarł: sprawdzamy płatność bezpośrednio w Stripe.
+		if ( ! $order && ! Lejek_Security::over_limit( 'thankyou', 30 ) ) {
+			// Webhook jeszcze nie dotarł: sprawdzamy płatność bezpośrednio w Stripe (z limitem, żeby nikt nie
+			// odpytywał Stripe w kółko losowymi numerami sesji).
 			$s = Lejek_Stripe::request( 'GET', 'checkout/sessions/' . rawurlencode( $sid ), array(), $mode );
 			if ( ! is_wp_error( $s ) && isset( $s['payment_status'] ) && in_array( $s['payment_status'], array( 'paid', 'no_payment_required' ), true ) ) {
 				$order = Lejek_Orders::create_from_session( $s, $mode );
@@ -131,9 +136,12 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 			return '<div class="lejek-thankyou"><p>' . esc_html__( 'We are confirming your payment. Please refresh this page in a moment.', 'lejek' ) . '</p></div>';
 		}
 
-		$parts = preg_split( '/\s+/', trim( (string) $order->name ) );
-		$first = $parts && '' !== $parts[0] ? $parts[0] : __( 'there', 'lejek' );
-		$phone = (string) Lejek_Settings::get( 'company_phone' );
+		$parts  = preg_split( '/\s+/', trim( (string) $order->name ) );
+		$first  = $parts && '' !== $parts[0] ? $parts[0] : __( 'there', 'lejek' );
+		$phone  = (string) Lejek_Settings::get( 'company_phone' );
+		$is_sub = 'subscription' === $order->kind;
+		$portal = (string) Lejek_Settings::get( 'portal_url' );
+		$manage = $portal ? '<a href="' . esc_url( $portal ) . '" target="_blank" rel="noopener">' . esc_html__( 'Manage or cancel your subscription', 'lejek' ) . '</a>' : '';
 
 		if ( '' === trim( (string) $content ) ) {
 			$content  = '<h2>' . esc_html__( 'Thank you, {first_name}!', 'lejek' ) . '</h2>';
@@ -141,6 +149,9 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 			$content .= '<p>' . ( $phone
 				? esc_html__( 'What happens next: we will call you shortly to get started. Save our number: {company_phone}.', 'lejek' )
 				: esc_html__( 'What happens next: we will call you shortly to get started.', 'lejek' ) ) . '</p>';
+			if ( $is_sub ) {
+				$content .= '<p>' . esc_html__( 'Your subscription: {subscription}.', 'lejek' ) . ( $manage ? ' {manage_link}' : '' ) . '</p>';
+			}
 		}
 
 		$html = strtr(
@@ -153,10 +164,21 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 				'{product}'       => esc_html( $order->product_name ),
 				'{amount}'        => esc_html( Lejek_Products::money( $order->amount, $order->currency ) ),
 				'{company_phone}' => $phone ? '<a href="tel:' . esc_attr( preg_replace( '/[^0-9+]/', '', $phone ) ) . '">' . esc_html( $phone ) . '</a>' : '',
+				'{subscription}'  => $is_sub ? esc_html( self::recurring_en( $order ) ) : '',
+				'{manage_link}'   => $is_sub ? $manage : '',
 			)
 		);
 
 		return '<div class="lejek-thankyou">' . $html . '</div>' . self::purchase_script( $order );
+	}
+
+	/** Opis subskrypcji dla klienta po angielsku, np. „$99.00 every 3 months”. */
+	private static function recurring_en( $order ) {
+		$parts = explode( ':', (string) $order->sub_interval );
+		$unit  = in_array( $parts[0], array( 'week', 'month', 'year' ), true ) ? $parts[0] : 'month';
+		$count = isset( $parts[1] ) ? max( 1, (int) $parts[1] ) : 1;
+		$every = 1 === $count ? 'every ' . $unit : 'every ' . $count . ' ' . $unit . 's';
+		return Lejek_Products::money( (int) $order->recurring_amount, $order->currency ) . ' ' . $every;
 	}
 
 	/** Zdarzenie Purchase dla piksela Meta i Clarity – raz na zamówienie w danej przeglądarce. */

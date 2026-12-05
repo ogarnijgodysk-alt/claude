@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.2.0)
+# Lejek – wtyczka WordPress (wersja 0.3.0)
 
 Zastępuje OptimizePress w tym, czego potrzebujemy: produkty z płatnością Stripe, zamówienia na żywo,
 licznik miejsc liczony z prawdziwych zamówień, statystyki lejka, piksel Meta i Microsoft Clarity.
@@ -9,6 +9,11 @@ Makieta całości: https://claude.ai/artifact/DRj7mReKv6QaAv3gy4k1WG
 
 - **Produkty** (Lejek → Produkty): cena, waluta, limit sprzedaży na miesiąc, rezerwacje na kolejny miesiąc.
   Produkt i cena zakładają się w Stripe same (osobno w trybie testowym i na żywo).
+- **Subskrypcje** (od 0.3.0): płatność co tydzień / miesiąc / rok, opcjonalna opłata startowa i opóźniony start
+  płatności cyklicznej (np. po 30 dniach). Odnowienia, nieudane płatności i rezygnacje widać w Zamówieniach,
+  a w Statystykach aktywne subskrypcje i przychód miesięczny (MRR). Opis niżej.
+- **Link jednorazowy** (od 0.3.0): indywidualna oferta dla jednego klienta – link z losową końcówką działa
+  tylko do pierwszej opłaconej płatności.
 - **Kasa Stripe**: link `/?lejek_checkout=adres-produktu` otwiera płatność Stripe (karta, Apple Pay, Google Pay,
   Link). Zbieramy telefon klienta, bo do niego dzwonicie. Karta zapisuje się w Stripe pod upsell jednym kliknięciem.
 - **Zamówienia na żywo** (Lejek → Zamówienia): lista odświeża się sama, powiadomienie w przeglądarce i e-mail
@@ -18,7 +23,7 @@ Makieta całości: https://claude.ai/artifact/DRj7mReKv6QaAv3gy4k1WG
 ## Klucz Stripe (Restricted key)
 
 Utwórz w Stripe klucz z ograniczonymi uprawnieniami, osobny dla każdej domeny, i ogranicz go do adresu IP
-serwera (adres znajdziesz w Stripe → Developers → Logs przy zapytaniu wysłanym przez wtyczkę).
+serwera (instrukcja w sekcji „Bezpieczeństwo”).
 
 | Uprawnienie | Ustawienie |
 |---|---|
@@ -30,7 +35,8 @@ serwera (adres znajdziesz w Stripe → Developers → Logs przy zapytaniu wysła
 | Customers | Read – dopiero z upsellem |
 | Payment Methods | Read – dopiero z upsellem |
 
-Wszystko inne: None. Zwrotów (Refunds) wtyczka nie potrzebuje.
+Wszystko inne: None. Zwrotów (Refunds) wtyczka nie potrzebuje. Subskrypcje działają na tych samych
+uprawnieniach – odnowienia i rezygnacje przychodzą przez webhook.
 - **Strona podziękowania**: krótki kod `[lejek_thankyou]`. Pokazuje zamówienie, wysyła zdarzenie Purchase
   do piksela Meta i oznacza zakup w Clarity.
 - **Statystyki** (Lejek → Statystyki): przychód, zamówienia, odwiedzający, konwersja, lejek (wejścia → kasa →
@@ -43,7 +49,7 @@ Wszystko inne: None. Zwrotów (Refunds) wtyczka nie potrzebuje.
 
 ## Instalacja
 
-1. Pobierz `lejek-0.2.0.zip`.
+1. Pobierz `lejek-0.3.0.zip`.
 2. WordPress → **Wtyczki → Dodaj nową → Wyślij wtyczkę na serwer** → wybierz plik → **Zainstaluj** → **Włącz**.
    Aktualizacja ze starszej wersji: wgraj nowy plik tak samo i kliknij **Zastąp obecną wersją wgraną**.
    Ustawienia, klucze i zamówienia zostają.
@@ -58,7 +64,9 @@ Wymagania: WordPress 6.0+, PHP 7.4+. Wersję sprawdzisz w **Narzędzia → Zdrow
 1. Stripe → **Developers → API keys** (przełącznik „Test mode” włączony) → skopiuj *Secret key* `sk_test_…`
    → wklej w **Lejek → Ustawienia → Klucz tajny – test**.
 2. Stripe → **Developers → Webhooks → Add endpoint**. Adres skopiuj z Lejek → Ustawienia (sekcja Webhook).
-   Zdarzenia: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`.
+   Zdarzenia: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`,
+   `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`
+   (cztery ostatnie są dla subskrypcji – przy aktualizacji z 0.2 dodaj je w istniejącym webhooku).
    Skopiuj *Signing secret* `whsec_…` → **Sekret webhooka – test**.
 3. **Zapisz ustawienia**, potem **Sprawdź połączenie ze Stripe**. Zobaczysz nazwę konta, kraj i walutę wypłat.
 4. Stripe → **Settings → Customer emails** → włącz e-maile o udanych płatnościach (klient dostaje potwierdzenie).
@@ -118,6 +126,73 @@ potem w Ustawieniach przełącz na **Na żywo**.
 Przed startem uzupełnij w stopce linki `[LINK-TERMS]`, `[LINK-PRIVACY]`, `[LINK-REFUND]`. Stripe przy weryfikacji
 konta sprawdza, czy strona ma regulamin i politykę zwrotów.
 
+## Subskrypcje
+
+Lejek → Produkty → produkt → **Rodzaj płatności: Subskrypcja**:
+
+- **Pobieraj co** – np. 1 mies., 3 mies., 1 rok (Stripe pozwala maks. na 3 lata).
+- **Opłata startowa** – pobierana od razu przy zakupie, np. budowa strony. Puste = bez opłaty.
+- **Pierwsza płatność cykliczna po … dniach** – np. 30: dziś tylko opłata startowa, abonament od 31. dnia.
+  0 = abonament pobierany od razu.
+
+Ważne:
+
+- Zmiana ceny dotyczy tylko nowych subskrybentów. Obecni płacą dalej po starej cenie.
+- Anulujesz subskrypcję w panelu Stripe (przycisk „Otwórz subskrypcję w Stripe” w zamówieniu).
+  Zwrot nie anuluje subskrypcji – wtyczka o tym przypomina w notatce.
+- **Portal klienta**: Stripe → Settings → Billing → Customer portal → włącz *Login link* i wklej go
+  w Lejek → Ustawienia. Klient sam zrezygnuje albo zmieni kartę; link pokazujemy na stronie podziękowania.
+  W USA (np. Kalifornia) prawo wymaga łatwej rezygnacji online i jasnych warunków odnowienia przed zakupem –
+  kasa Stripe pokazuje warunki, a portal daje rezygnację.
+- Stripe → Settings → Billing: włącz e-maile o nieudanych płatnościach i automatyczne ponawianie.
+- Stripe pobiera za subskrypcje dodatkową prowizję (Stripe Billing) – sprawdź aktualną stawkę w cenniku Stripe.
+- Przed startem zrób testową subskrypcję kartą `4242 4242 4242 4242` – szczególnie wariant
+  „opłata startowa + start po X dniach”.
+
+## Link jednorazowy (oferta dla jednego klienta)
+
+Przy produkcie zaznacz **Link jednorazowy** i zostaw puste „Adres w linku” – wtyczka doda losową końcówkę
+(np. `/?lejek_checkout=ken-website-build-7f3k2a`). Link działa do pierwszej opłaconej płatności, potem klient
+zobaczy „This payment link has already been used”. Taki produkt nie liczy się do „Miejsc w miesiącu”.
+
+## Bezpieczeństwo
+
+1. **Logowanie dwuetapowe do WordPressa** – najważniejsze. Wtyczka *Two Factor* (Wtyczki → Dodaj nową →
+   „Two Factor”), potem Użytkownicy → Profil: *Authenticator App (TOTP)* + *Backup Verification Codes*.
+   Sprawdź logowanie w oknie prywatnym, zanim się wylogujesz. Każde konto administratora, każda domena.
+2. **Logowanie dwuetapowe do Stripe.**
+3. **Klucz Stripe ograniczony do IP serwera**:
+   1. Lejek → Ustawienia → **Sprawdź połączenie ze Stripe**.
+   2. Stripe → Developers → Logs → najnowsze zapytanie (`/v1/account` albo `/v1/balance`) → adres IP.
+      Nie bierz IP z panelu domeny ani z `ping` (za Cloudflare to adres Cloudflare). Adres z dwukropkami
+      (IPv6) też wpisz.
+   3. Stripe → Developers → API keys → przy kluczu `rk_live_…` **⋯** → ograniczenie IP → wpisz adres → zapisz.
+   4. Jeszcze raz **Sprawdź połączenie ze Stripe**.
+
+   Gdy hosting zmieni IP, kasa przestanie działać. Wtedy wtyczka pokaże czerwony komunikat w panelu
+   i wyśle **jeden e-mail** (najwyżej co 6 godzin) „Kasa Stripe może nie działać”. Komunikat znika sam,
+   gdy Stripe znów przyjmuje zapytania.
+4. **Klucze w wp-config.php** (opcjonalnie) – wtedy nie ma ich w bazie danych. Dopisz nad linijką
+   `/* That's all, stop editing! */`:
+
+   ```php
+   define( 'LEJEK_LIVE_SECRET_KEY', 'rk_live_…' );
+   define( 'LEJEK_LIVE_WEBHOOK_SECRET', 'whsec_…' );
+   // test: LEJEK_TEST_SECRET_KEY, LEJEK_TEST_WEBHOOK_SECRET
+   ```
+
+   Pola w Ustawieniach staną się nieaktywne z opisem „ustawiony w wp-config.php”.
+
+Co robi sama wtyczka:
+
+- klucze w bazie są szyfrowane (AES-256 + HMAC); bez rozszerzenia OpenSSL wtyczka odmawia ich zapisania;
+- webhook przyjmuje tylko zdarzenia z poprawnym podpisem Stripe, a sekret musi pasować do trybu zdarzenia
+  (sekret testowy nie przyjmie płatności „na żywo”);
+- kasę da się otworzyć najwyżej 20 razy na godzinę z jednego adresu (boty testujące karty); błędy przy
+  wpisywaniu karty klient poprawia na stronie Stripe bez limitu;
+- strona podziękowania odpytuje Stripe najwyżej 30 razy na godzinę z jednego adresu;
+- zmiany ustawień i kluczy trafiają do Dziennika zmian (bez wartości kluczy).
+
 ## Połączenie z Claude
 
 Claude działa na osobnym kluczu, bez hasła administratora.
@@ -145,6 +220,7 @@ Bezpieczeństwo:
 - Każde użycie trafia do **Dziennika** pod uprawnieniami: kto, kiedy, co zmienił.
 - **Odłącz Claude** albo **Utwórz nowy klucz** od razu unieważnia stary klucz.
 - Po 20 błędnych próbach z jednego adresu IP wtyczka blokuje go na 15 minut. Limit: 120 zapytań na minutę.
+- Klucz wygasa sam (domyślnie po 90 dniach; do wyboru 30 / 90 / 180 dni, rok albo nigdy).
 - Klucz traktuj jak hasło: strona z kodem JavaScript działa w przeglądarce każdego, kto ją otworzy,
   także administratora.
 - Zmiany treści stron WordPress zapisuje w **Wersjach** strony, więc da się je cofnąć.
@@ -157,7 +233,7 @@ Adresy (dla Claude), nagłówek `X-Lejek-Token: lejek_…`:
 | GET / POST | `/?rest_route=/lejek/v1/agent/pages` | lista stron / nowa strona (`title`, `html` albo `html_base64`, `slug`, `status` draft/publish, `password`, `blank`, `noindex`) |
 | GET / POST | `/?rest_route=/lejek/v1/agent/pages/{id}` | treść strony / zmiana (te same pola) |
 | POST | `/?rest_route=/lejek/v1/agent/front-page` | strona główna (`page_id`, 0 = najnowsze wpisy) |
-| GET / POST | `/?rest_route=/lejek/v1/agent/products` | lista / nowy produkt (`title`, `price`, `currency`, `slug`, `limit`, `reservations`, `thankyou_page`, `status`) |
+| GET / POST | `/?rest_route=/lejek/v1/agent/products` | lista / nowy produkt (`title`, `price`, `currency`, `slug`, `limit`, `reservations`, `thankyou_page`, `status`, `type` one_time/subscription, `interval` week/month/year, `interval_count`, `setup_fee`, `trial_days`, `single_use`) |
 | POST | `/?rest_route=/lejek/v1/agent/products/{id}` | zmiana produktu |
 | GET | `/?rest_route=/lejek/v1/agent/stats&days=30` | statystyki |
 | GET | `/?rest_route=/lejek/v1/agent/orders` | zamówienia (wymaga zgody „Zamówienia z danymi klientów”) |
@@ -167,7 +243,8 @@ Nowa strona domyślnie jest szkicem i „pustą stroną”. Nowy produkt domyśl
 
 ## Następne kroki
 
-- upsell jednym kliknięciem (np. wideo od zespołu) po płatności,
+- upsell jednym kliknięciem (np. wideo od zespołu) po płatności – wymaga uprawnień Payment Intents (Write),
+  Customers (Read), Payment Methods (Read),
 - wskaźniki z Microsoft Clarity przez API w Statystykach,
 - kreator lejków i strony (lead magnet, order bump, downsell),
 - aktualizacje wtyczki prosto z GitHuba.

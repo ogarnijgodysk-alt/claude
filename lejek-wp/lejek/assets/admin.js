@@ -38,3 +38,12 @@
 
 	setInterval(poll, 20000);
 })();
+
+/* Lejek: pola subskrypcji w edycji produktu pokazują się tylko przy „Subskrypcja”. */
+(function () {
+	var box = document.querySelector('.lejek-sub-fields');
+	if (!box) { return; }
+	document.querySelectorAll('input[name="lejek_type"]').forEach(function (r) {
+		r.addEventListener('change', function () { box.hidden = !(r.checked && r.value === 'subscription'); });
+	});
+})();

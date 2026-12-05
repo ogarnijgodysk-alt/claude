@@ -123,6 +123,8 @@ class Lejek_Admin {
 		$orders   = $wpdb->get_results( $wpdb->prepare( "SELECT amount, currency, status, utm_source, created_at FROM {$ot} WHERE mode = %s AND created_at >= %s", $mode, $since ) );
 		$daily_v  = $wpdb->get_results( $wpdb->prepare( "SELECT DATE(DATE_ADD(created_at, INTERVAL %d SECOND)) d, COUNT(DISTINCT visitor) c FROM {$ev} WHERE type = 'view' AND created_at >= %s GROUP BY d", $off, $since ), OBJECT_K );
 		$src_v    = $wpdb->get_results( $wpdb->prepare( "SELECT utm_source s, COUNT(DISTINCT visitor) c FROM {$ev} WHERE type = 'view' AND created_at >= %s GROUP BY utm_source ORDER BY c DESC LIMIT 20", $since ) );
+		$renewals = $wpdb->get_results( $wpdb->prepare( 'SELECT amount, refunded, currency, created_at FROM ' . Lejek_DB::payments() . ' WHERE mode = %s AND created_at >= %s', $mode, $since ) );
+		$subs     = $wpdb->get_results( $wpdb->prepare( "SELECT recurring_amount, currency, sub_interval, sub_status FROM {$ot} WHERE mode = %s AND kind = 'subscription' AND status <> 'refunded'", $mode ) );
 		// phpcs:enable
 
 		$paid    = 0;
@@ -149,8 +151,51 @@ class Lejek_Admin {
 			++$src_o[ $s ]['n'];
 			$src_o[ $s ]['r'] += (int) $o->amount;
 		}
+		// Odnowienia subskrypcji (pierwsza płatność jest już w zamówieniu).
+		$ren_n = 0;
+		$ren_r = 0;
+		foreach ( $renewals as $p ) {
+			$net = max( 0, (int) $p->amount - (int) $p->refunded );
+			if ( ! $net ) {
+				continue;
+			}
+			++$ren_n;
+			$ren_r                  += $net;
+			$revenue[ $p->currency ] = ( isset( $revenue[ $p->currency ] ) ? $revenue[ $p->currency ] : 0 ) + $net;
+			$d                       = get_date_from_gmt( $p->created_at, 'Y-m-d' );
+			$daily_r[ $d ]           = ( isset( $daily_r[ $d ] ) ? $daily_r[ $d ] : 0 ) + $net;
+		}
+
 		arsort( $revenue );
 		$cur = $revenue ? array_key_first( $revenue ) : 'usd';
+
+		// Subskrypcje: aktywne i miesięczny przychód cykliczny (MRR) w głównej walucie.
+		$sub_active = 0;
+		$sub_trial  = 0;
+		$mrr        = 0;
+		foreach ( $subs as $sb ) {
+			if ( 'trialing' === $sb->sub_status ) {
+				++$sub_trial;
+				continue;
+			}
+			if ( ! in_array( $sb->sub_status, array( 'active', 'past_due', 'canceling' ), true ) ) {
+				continue;
+			}
+			++$sub_active;
+			$parts = explode( ':', (string) $sb->sub_interval );
+			$count = isset( $parts[1] ) ? max( 1, (int) $parts[1] ) : 1;
+			$per   = array(
+				'week'  => 52 / 12,
+				'month' => 1,
+				'year'  => 1 / 12,
+			);
+			if ( $sb->currency === $cur ) {
+				$mrr += (int) $sb->recurring_amount * ( isset( $per[ $parts[0] ] ) ? $per[ $parts[0] ] : 1 ) / $count;
+			}
+		}
+		if ( ! $revenue && $subs ) {
+			$cur = $subs[0]->currency;
+		}
 
 		$series = array();
 		$now    = new DateTimeImmutable( 'now', $tz );
@@ -195,7 +240,7 @@ class Lejek_Admin {
 		);
 		foreach ( $products as $p ) {
 			$av = Lejek_Products::availability( $p->ID );
-			if ( ! $av['capacity'] ) {
+			if ( ! $av['capacity'] || ! empty( $av['single_use'] ) ) {
 				continue;
 			}
 			$spots[] = array(
@@ -225,6 +270,15 @@ class Lejek_Admin {
 			'daily'         => $series,
 			'sources'       => array_values( $sources ),
 			'spots'         => $spots,
+			'subscriptions' => array(
+				'total'            => count( $subs ),
+				'active'           => $sub_active,
+				'trialing'         => $sub_trial,
+				'mrr'              => (int) round( $mrr ),
+				'mrr_label'        => Lejek_Products::money( (int) round( $mrr ), $cur ),
+				'renewals'         => $ren_n,
+				'renewals_revenue' => $ren_r,
+			),
 		);
 	}
 
@@ -270,6 +324,15 @@ class Lejek_Admin {
 				<div class="lejek-kpi"><span>Odwiedzający</span><strong><?php echo esc_html( number_format_i18n( $visitors ) ); ?></strong></div>
 				<div class="lejek-kpi"><span>Konwersja (odwiedzający → zakup)</span><strong><?php echo esc_html( $pct( $paid, $visitors ) ); ?></strong></div>
 			</div>
+
+			<?php $sb = $st['subscriptions']; ?>
+			<?php if ( $sb['total'] ) : ?>
+				<div class="lejek-kpis">
+					<div class="lejek-kpi"><span>Aktywne subskrypcje</span><strong><?php echo (int) $sb['active']; ?></strong><?php echo $sb['trialing'] ? '<em>przed pierwszą płatnością: ' . (int) $sb['trialing'] . '</em>' : ''; ?></div>
+					<div class="lejek-kpi"><span>Przychód miesięczny z subskrypcji (MRR)</span><strong><?php echo esc_html( $sb['mrr_label'] ); ?></strong></div>
+					<div class="lejek-kpi"><span>Odnowienia w okresie</span><strong><?php echo (int) $sb['renewals']; ?></strong><em><?php echo esc_html( Lejek_Products::money( $sb['renewals_revenue'], $cur ) ); ?> (wliczone w przychód)</em></div>
+				</div>
+			<?php endif; ?>
 
 			<div class="lejek-card">
 				<h2>Przychód dziennie</h2>

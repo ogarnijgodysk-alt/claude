@@ -14,10 +14,12 @@ class Lejek_Stripe {
 	 * @param array       $params Parametry (zagnieżdżone tablice dozwolone).
 	 * @param string|null $mode   'test' albo 'live'; domyślnie tryb z ustawień.
 	 * @param string|null $idempotency_key Klucz chroniący przed podwójnym wykonaniem.
+	 * @param bool        $alarm  Czy odrzucenie klucza (HTTP 401/403) ma podnieść alarm w panelu i e-mailem.
 	 * @return array|WP_Error
 	 */
-	public static function request( $method, $path, $params = array(), $mode = null, $idempotency_key = null ) {
-		$key = Lejek_Settings::secret_key( $mode );
+	public static function request( $method, $path, $params = array(), $mode = null, $idempotency_key = null, $alarm = true ) {
+		$mode = $mode ? $mode : Lejek_Settings::mode();
+		$key  = Lejek_Settings::secret_key( $mode );
 		if ( '' === $key ) {
 			return new WP_Error( 'lejek_no_key', 'Brak klucza Stripe w ustawieniach wtyczki Lejek.' );
 		}
@@ -48,7 +50,13 @@ class Lejek_Stripe {
 		$data = json_decode( wp_remote_retrieve_body( $res ), true );
 		if ( $code >= 400 || ! is_array( $data ) ) {
 			$msg = isset( $data['error']['message'] ) ? $data['error']['message'] : 'Błąd Stripe (HTTP ' . $code . ')';
-			return new WP_Error( 'lejek_stripe', $msg, $data );
+			if ( $alarm && in_array( $code, array( 401, 403 ), true ) ) {
+				Lejek_Security::stripe_rejected( $code, $msg, $mode );
+			}
+			return new WP_Error( 'lejek_stripe', $msg, array( 'status' => $code, 'body' => $data ) );
+		}
+		if ( $alarm && isset( Lejek_Security::alerts()['stripe'] ) ) {
+			Lejek_Security::clear( 'stripe' ); // Klucz znów działa.
 		}
 		return $data;
 	}
@@ -111,5 +119,10 @@ class Lejek_Stripe {
 	/** Link do płatności w panelu Stripe. */
 	public static function dashboard_payment_url( $payment_intent, $mode ) {
 		return 'https://dashboard.stripe.com/' . ( 'test' === $mode ? 'test/' : '' ) . 'payments/' . rawurlencode( $payment_intent );
+	}
+
+	/** Link do subskrypcji w panelu Stripe. */
+	public static function dashboard_subscription_url( $subscription, $mode ) {
+		return 'https://dashboard.stripe.com/' . ( 'test' === $mode ? 'test/' : '' ) . 'subscriptions/' . rawurlencode( $subscription );
 	}
 }

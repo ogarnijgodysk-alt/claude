@@ -7,6 +7,9 @@ defined( 'ABSPATH' ) || exit;
  */
 class Lejek_Checkout {
 
+	/** Ile razy na godzinę jeden klient może otworzyć kasę (zwykły klient: 1–3 razy). */
+	const LIMIT_PER_HOUR = 20;
+
 	public static function init() {
 		add_action( 'template_redirect', array( __CLASS__, 'maybe_start' ), 1 );
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
@@ -72,8 +75,14 @@ class Lejek_Checkout {
 
 		$av = Lejek_Products::availability( $product->ID );
 		if ( null === $av['slot'] ) {
-			wp_safe_redirect( add_query_arg( 'lejek_soldout', '1', $back ) );
+			wp_safe_redirect( add_query_arg( 'lejek_soldout', empty( $av['single_use'] ) ? '1' : 'used', $back ) );
 			exit;
+		}
+
+		// Boty testujące skradzione karty otwierają setki kas. Klient poprawia błędy w karcie na stronie Stripe,
+		// więc ten limit go nie dotyczy.
+		if ( Lejek_Security::over_limit( 'checkout', (int) apply_filters( 'lejek_checkout_limit', self::LIMIT_PER_HOUR ) ) ) {
+			wp_die( esc_html__( 'Too many attempts. Please try again in a few minutes.', 'lejek' ), '', array( 'response' => 429, 'back_link' => true ) );
 		}
 
 		$session = self::create_session( $product->ID, $av['slot'], $back );
@@ -106,33 +115,40 @@ class Lejek_Checkout {
 			return $price;
 		}
 
+		$setup = Lejek_Products::ensure_setup_price( $product_id );
+		if ( is_wp_error( $setup ) ) {
+			return $setup;
+		}
+
 		$thanks = Lejek_Products::thankyou_url( $product_id );
 		$utm    = Lejek_Frontend::utm();
 		$site   = Lejek_Orders::site_host();
+		$tags   = array(
+			'lejek_product' => $product_id,
+			'lejek_site'    => $site,
+		);
+
+		$items = array(
+			array(
+				'price'    => $price,
+				'quantity' => 1,
+			),
+		);
+		if ( $setup ) {
+			$items[] = array(
+				'price'    => $setup,
+				'quantity' => 1,
+			);
+		}
 
 		$params = array(
-			'mode'                       => 'payment',
-			'line_items'                 => array(
-				array(
-					'price'    => $price,
-					'quantity' => 1,
-				),
-			),
+			'line_items'                 => $items,
 			'success_url'                => $thanks . ( false === strpos( $thanks, '?' ) ? '?' : '&' ) . 'session_id={CHECKOUT_SESSION_ID}',
 			'cancel_url'                 => $back,
-			'customer_creation'          => 'always',
 			'phone_number_collection'    => array( 'enabled' => true ),
 			'billing_address_collection' => 'auto',
 			'locale'                     => 'auto',
 			'client_reference_id'        => 'lejek-' . $product_id,
-			// Zapisana karta pozwoli na upsell jednym kliknięciem zaraz po zakupie.
-			'payment_intent_data'        => array(
-				'setup_future_usage' => 'off_session',
-				'metadata'           => array(
-					'lejek_product' => $product_id,
-					'lejek_site'    => $site,
-				),
-			),
 			'metadata'                   => array(
 				'lejek_product' => $product_id,
 				'lejek_slot'    => $slot,
@@ -143,11 +159,28 @@ class Lejek_Checkout {
 				'utm_campaign'  => $utm['campaign'],
 			),
 		);
+		if ( Lejek_Products::is_subscription( $product_id ) ) {
+			// Subskrypcja: Stripe sam zakłada klienta, zapisuje kartę i pobiera kolejne płatności.
+			$params['mode']              = 'subscription';
+			$params['subscription_data'] = array( 'metadata' => $tags );
+			$trial                       = Lejek_Products::trial_days( $product_id );
+			if ( $trial ) {
+				$params['subscription_data']['trial_period_days'] = $trial;
+			}
+		} else {
+			$params['mode']              = 'payment';
+			$params['customer_creation'] = 'always';
+			// Zapisana karta pozwoli na upsell jednym kliknięciem zaraz po zakupie.
+			$params['payment_intent_data'] = array(
+				'setup_future_usage' => 'off_session',
+				'metadata'           => $tags,
+			);
+		}
 		$params = apply_filters( 'lejek_checkout_params', $params, $product_id );
 
 		$session = Lejek_Stripe::request( 'POST', 'checkout/sessions', $params );
 		if ( is_wp_error( $session ) && $retry && false !== stripos( $session->get_error_message(), 'No such price' ) ) {
-			// Np. po zmianie konta Stripe: zakładamy cenę od nowa.
+			// Np. po zmianie konta Stripe albo usunięciu ceny w Stripe: zakładamy ceny od nowa.
 			Lejek_Products::reset_stripe( $product_id );
 			return self::create_session( $product_id, $slot, $back, false );
 		}

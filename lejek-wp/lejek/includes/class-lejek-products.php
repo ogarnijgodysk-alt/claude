@@ -8,6 +8,12 @@ class Lejek_Products {
 
 	const CPT        = 'lejek_product';
 	const CURRENCIES = array( 'usd', 'eur', 'pln', 'gbp' );
+	/** Okres subskrypcji => największa liczba okresów (Stripe pozwala na maks. 3 lata). */
+	const INTERVALS = array(
+		'week'  => 156,
+		'month' => 36,
+		'year'  => 3,
+	);
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register' ) );
@@ -80,6 +86,72 @@ class Lejek_Products {
 		return $slug ? $slug : sanitize_title( get_the_title( $id ) );
 	}
 
+	public static function type( $id ) {
+		return 'subscription' === get_post_meta( $id, '_lejek_type', true ) ? 'subscription' : 'one_time';
+	}
+
+	public static function is_subscription( $id ) {
+		return 'subscription' === self::type( $id );
+	}
+
+	public static function interval( $id ) {
+		$i = get_post_meta( $id, '_lejek_interval', true );
+		return isset( self::INTERVALS[ $i ] ) ? $i : 'month';
+	}
+
+	public static function interval_count( $id ) {
+		$n = (int) get_post_meta( $id, '_lejek_interval_count', true );
+		return max( 1, min( self::INTERVALS[ self::interval( $id ) ], $n ? $n : 1 ) );
+	}
+
+	/** Opłata startowa w centach (tylko subskrypcje). */
+	public static function setup_fee( $id ) {
+		return self::is_subscription( $id ) ? max( 0, (int) get_post_meta( $id, '_lejek_setup_fee', true ) ) : 0;
+	}
+
+	/** Po ilu dniach od zakupu rusza płatność cykliczna (0 = od razu). */
+	public static function trial_days( $id ) {
+		return self::is_subscription( $id ) ? max( 0, min( 730, (int) get_post_meta( $id, '_lejek_trial_days', true ) ) ) : 0;
+	}
+
+	/** Link jednorazowy: działa do pierwszej opłaconej płatności. */
+	public static function single_use( $id ) {
+		return (bool) get_post_meta( $id, '_lejek_single_use', true );
+	}
+
+	/** „co miesiąc”, „co 3 miesiące”, „co 5 tygodni”. */
+	public static function interval_label( $interval, $count ) {
+		$count = max( 1, (int) $count );
+		$forms = array(
+			'week'  => array( 'tydzień', 'tygodnie', 'tygodni' ),
+			'month' => array( 'miesiąc', 'miesiące', 'miesięcy' ),
+			'year'  => array( 'rok', 'lata', 'lat' ),
+		);
+		$f = isset( $forms[ $interval ] ) ? $forms[ $interval ] : $forms['month'];
+		if ( 1 === $count ) {
+			return 'co ' . $f[0];
+		}
+		$few = $count % 10 >= 2 && $count % 10 <= 4 && ( $count % 100 < 12 || $count % 100 > 14 );
+		return 'co ' . $count . ' ' . ( $few ? $f[1] : $f[2] );
+	}
+
+	/** Pełny opis ceny, np. „$99.00 co miesiąc + opłata startowa $500.00, pierwsza płatność cykliczna po 30 dniach”. */
+	public static function price_label( $id ) {
+		$cur   = self::currency( $id );
+		$label = self::money( self::price( $id ), $cur );
+		if ( ! self::is_subscription( $id ) ) {
+			return $label;
+		}
+		$label .= ' ' . self::interval_label( self::interval( $id ), self::interval_count( $id ) );
+		if ( self::setup_fee( $id ) ) {
+			$label .= ' + opłata startowa ' . self::money( self::setup_fee( $id ), $cur );
+		}
+		if ( self::trial_days( $id ) ) {
+			$label .= ', pierwsza płatność cykliczna po ' . self::trial_days( $id ) . ' dniach';
+		}
+		return $label;
+	}
+
 	public static function get_by_slug( $slug ) {
 		$posts = get_posts(
 			array(
@@ -132,7 +204,21 @@ class Lejek_Products {
 		list( $month, $next ) = self::month_keys();
 		$limit = self::limit( $id );
 		$mode  = Lejek_Settings::mode();
-		$sold  = Lejek_Orders::count_slot( $id, $month, $mode );
+
+		if ( self::single_use( $id ) ) {
+			$used = Lejek_Orders::count_product( $id, $mode );
+			return array(
+				'capacity'   => 1,
+				'sold'       => $used,
+				'left'       => $used ? 0 : 1,
+				'slot'       => $used ? null : $month,
+				'month'      => $month,
+				'next_month' => $next,
+				'single_use' => true,
+			);
+		}
+
+		$sold = Lejek_Orders::count_slot( $id, $month, $mode );
 
 		if ( 0 === $limit ) {
 			return array(
@@ -224,17 +310,21 @@ class Lejek_Products {
 			$m['name'] = $name;
 		}
 
-		if ( empty( $m['price'] ) || (int) $m['amount'] !== $amount || $m['currency'] !== $cur ) {
-			$pr = Lejek_Stripe::request(
-				'POST',
-				'prices',
-				array(
-					'product'     => $m['product'],
-					'unit_amount' => $amount,
-					'currency'    => $cur,
-				),
-				$mode
+		$recurring = self::is_subscription( $id ) ? self::interval( $id ) . ':' . self::interval_count( $id ) : '';
+		if ( empty( $m['price'] ) || (int) $m['amount'] !== $amount || $m['currency'] !== $cur || ( isset( $m['recurring'] ) ? $m['recurring'] : '' ) !== $recurring ) {
+			$params = array(
+				'product'     => $m['product'],
+				'unit_amount' => $amount,
+				'currency'    => $cur,
 			);
+			if ( $recurring ) {
+				// Nowa cena dotyczy tylko nowych subskrybentów – obecni płacą dalej po starej.
+				$params['recurring'] = array(
+					'interval'       => self::interval( $id ),
+					'interval_count' => self::interval_count( $id ),
+				);
+			}
+			$pr = Lejek_Stripe::request( 'POST', 'prices', $params, $mode );
 			if ( is_wp_error( $pr ) ) {
 				if ( $retry && false !== stripos( $pr->get_error_message(), 'No such product' ) ) {
 					self::reset_stripe( $id, $mode );
@@ -245,14 +335,105 @@ class Lejek_Products {
 			if ( ! empty( $m['price'] ) ) {
 				Lejek_Stripe::request( 'POST', 'prices/' . rawurlencode( $m['price'] ), array( 'active' => false ), $mode );
 			}
-			$m['price']    = $pr['id'];
-			$m['amount']   = $amount;
-			$m['currency'] = $cur;
+			$m['price']     = $pr['id'];
+			$m['amount']    = $amount;
+			$m['currency']  = $cur;
+			$m['recurring'] = $recurring;
 		}
 
 		$map[ $mode ] = $m;
 		update_post_meta( $id, '_lejek_stripe', $map );
 		return $m['price'];
+	}
+
+	/**
+	 * Cena opłaty startowej w Stripe (osobny produkt „… – Setup fee”, żeby klient widział w kasie dwie pozycje).
+	 *
+	 * @return string|WP_Error|null ID ceny albo null, gdy produkt nie ma opłaty startowej.
+	 */
+	public static function ensure_setup_price( $id, $mode = null, $retry = true ) {
+		$mode = $mode ? $mode : Lejek_Settings::mode();
+		$fee  = self::setup_fee( $id );
+		if ( ! $fee ) {
+			return null;
+		}
+		$cur  = self::currency( $id );
+		$name = get_the_title( $id ) . ' – Setup fee';
+		$map  = get_post_meta( $id, '_lejek_stripe', true );
+		$map  = is_array( $map ) ? $map : array();
+		$m    = isset( $map[ $mode ] ) ? $map[ $mode ] : array();
+
+		if ( empty( $m['setup_product'] ) ) {
+			$p = Lejek_Stripe::request(
+				'POST',
+				'products',
+				array(
+					'name'     => $name,
+					'metadata' => array(
+						'lejek_id'    => $id,
+						'lejek_site'  => Lejek_Orders::site_host(),
+						'lejek_setup' => 1,
+					),
+				),
+				$mode
+			);
+			if ( is_wp_error( $p ) ) {
+				return $p;
+			}
+			$m['setup_product'] = $p['id'];
+			$m['setup_name']    = $name;
+			unset( $m['setup_price'] );
+		} elseif ( ! isset( $m['setup_name'] ) || $m['setup_name'] !== $name ) {
+			$r = Lejek_Stripe::request( 'POST', 'products/' . rawurlencode( $m['setup_product'] ), array( 'name' => $name ), $mode );
+			if ( is_wp_error( $r ) ) {
+				if ( $retry && false !== stripos( $r->get_error_message(), 'No such product' ) ) {
+					return self::reset_setup( $id, $mode );
+				}
+				return $r;
+			}
+			$m['setup_name'] = $name;
+		}
+
+		if ( empty( $m['setup_price'] ) || (int) $m['setup_amount'] !== $fee || $m['setup_currency'] !== $cur ) {
+			$pr = Lejek_Stripe::request(
+				'POST',
+				'prices',
+				array(
+					'product'     => $m['setup_product'],
+					'unit_amount' => $fee,
+					'currency'    => $cur,
+				),
+				$mode
+			);
+			if ( is_wp_error( $pr ) ) {
+				if ( $retry && false !== stripos( $pr->get_error_message(), 'No such product' ) ) {
+					return self::reset_setup( $id, $mode );
+				}
+				return $pr;
+			}
+			if ( ! empty( $m['setup_price'] ) ) {
+				Lejek_Stripe::request( 'POST', 'prices/' . rawurlencode( $m['setup_price'] ), array( 'active' => false ), $mode );
+			}
+			$m['setup_price']    = $pr['id'];
+			$m['setup_amount']   = $fee;
+			$m['setup_currency'] = $cur;
+		}
+
+		$map[ $mode ] = $m;
+		update_post_meta( $id, '_lejek_stripe', $map );
+		return $m['setup_price'];
+	}
+
+	/** Zapomina opłatę startową w Stripe (np. po usunięciu produktu w Stripe) i zakłada ją od nowa. */
+	private static function reset_setup( $id, $mode ) {
+		$map = get_post_meta( $id, '_lejek_stripe', true );
+		if ( is_array( $map ) && isset( $map[ $mode ] ) ) {
+			foreach ( array( 'setup_product', 'setup_name', 'setup_price', 'setup_amount', 'setup_currency' ) as $k ) {
+				unset( $map[ $mode ][ $k ] );
+			}
+			update_post_meta( $id, '_lejek_stripe', $map );
+		}
+		return self::ensure_setup_price( $id, $mode, false );
 	}
 
 	/* ---------- Ekran edycji ---------- */
@@ -269,6 +450,8 @@ class Lejek_Products {
 		$res    = self::reservations( $post->ID );
 		$slug   = get_post_meta( $post->ID, '_lejek_slug', true );
 		$thanks = (int) get_post_meta( $post->ID, '_lejek_thankyou', true );
+		$type   = self::type( $post->ID );
+		$setup  = (int) get_post_meta( $post->ID, '_lejek_setup_fee', true );
 		$error  = get_post_meta( $post->ID, '_lejek_sync_error', true );
 		$map    = get_post_meta( $post->ID, '_lejek_stripe', true );
 		$mode   = Lejek_Settings::mode();
@@ -283,7 +466,37 @@ class Lejek_Products {
 							<option value="<?php echo esc_attr( $c ); ?>" <?php selected( $cur, $c ); ?>><?php echo esc_html( strtoupper( $c ) ); ?></option>
 						<?php endforeach; ?>
 					</select>
-					<p class="description">Płatność jednorazowa.</p>
+					<p class="description">Kwota jednorazowa albo kwota każdej płatności cyklicznej.</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row">Rodzaj płatności</th>
+				<td>
+					<label><input type="radio" name="lejek_type" value="one_time" <?php checked( 'one_time', $type ); ?>> Jednorazowa</label><br>
+					<label><input type="radio" name="lejek_type" value="subscription" <?php checked( 'subscription', $type ); ?>> Subskrypcja (płatność cykliczna)</label>
+					<div class="lejek-sub-fields lejek-box" <?php echo 'subscription' === $type ? '' : 'hidden'; ?>>
+						<p><label>Pobieraj co
+							<input type="number" min="1" max="156" name="lejek_interval_count" class="small-text" value="<?php echo esc_attr( self::interval_count( $post->ID ) ); ?>"></label>
+							<select name="lejek_interval" aria-label="Okres">
+								<?php foreach ( array( 'week' => 'tydz.', 'month' => 'mies.', 'year' => 'rok / lata' ) as $k => $label ) : ?>
+									<option value="<?php echo esc_attr( $k ); ?>" <?php selected( self::interval( $post->ID ), $k ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select></p>
+						<p><label>Opłata startowa
+							<input type="text" inputmode="decimal" name="lejek_setup_fee" class="small-text" value="<?php echo esc_attr( $setup ? number_format( $setup / 100, 2, '.', '' ) : '' ); ?>" placeholder="0.00"></label>
+							<span class="description">pobierana od razu przy zakupie; puste = bez opłaty startowej</span></p>
+						<p><label>Pierwsza płatność cykliczna po
+							<input type="number" min="0" max="730" name="lejek_trial_days" class="small-text" value="<?php echo esc_attr( (int) get_post_meta( $post->ID, '_lejek_trial_days', true ) ); ?>"> dniach</label>
+							<span class="description">0 = od razu przy zakupie</span></p>
+						<p class="description">Zmiana ceny dotyczy tylko nowych subskrybentów – obecni płacą dalej po starej. Rezygnację klient zrobi sam w portalu klienta Stripe (link w Ustawieniach), a Ty w panelu Stripe.</p>
+					</div>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row">Link jednorazowy</th>
+				<td>
+					<label><input type="checkbox" name="lejek_single_use" value="1" <?php checked( self::single_use( $post->ID ) ); ?>> Link działa tylko do pierwszej opłaconej płatności</label>
+					<p class="description">Np. indywidualna oferta dla jednego klienta. Pusty „Adres w linku” dostanie losową końcówkę, żeby nikt go nie zgadł.</p>
 				</td>
 			</tr>
 			<tr>
@@ -354,9 +567,16 @@ class Lejek_Products {
 
 		$in    = wp_unslash( $_POST );
 		$price = self::parse_price( isset( $in['lejek_price'] ) ? $in['lejek_price'] : '' );
+		$setup = self::parse_price( isset( $in['lejek_setup_fee'] ) ? $in['lejek_setup_fee'] : '' );
 		self::apply_fields(
 			$post_id,
 			array(
+				'type'           => isset( $in['lejek_type'] ) ? sanitize_key( $in['lejek_type'] ) : 'one_time',
+				'interval'       => isset( $in['lejek_interval'] ) ? sanitize_key( $in['lejek_interval'] ) : 'month',
+				'interval_count' => isset( $in['lejek_interval_count'] ) ? absint( $in['lejek_interval_count'] ) : 1,
+				'setup_fee'      => null === $setup ? 0 : $setup,
+				'trial_days'     => isset( $in['lejek_trial_days'] ) ? absint( $in['lejek_trial_days'] ) : 0,
+				'single_use'     => ! empty( $in['lejek_single_use'] ),
 				'price'        => null === $price ? 0 : $price,
 				'currency'     => isset( $in['lejek_currency'] ) ? sanitize_key( $in['lejek_currency'] ) : 'usd',
 				'limit'        => isset( $in['lejek_limit'] ) ? absint( $in['lejek_limit'] ) : 0,
@@ -394,15 +614,50 @@ class Lejek_Products {
 		if ( isset( $f['thankyou'] ) ) {
 			update_post_meta( $post_id, '_lejek_thankyou', absint( $f['thankyou'] ) );
 		}
-		if ( isset( $f['slug'] ) || '' === (string) get_post_meta( $post_id, '_lejek_slug', true ) ) {
-			update_post_meta( $post_id, '_lejek_slug', self::unique_slug( $post_id, isset( $f['slug'] ) ? $f['slug'] : '' ) );
+		if ( isset( $f['type'] ) ) {
+			update_post_meta( $post_id, '_lejek_type', 'subscription' === $f['type'] ? 'subscription' : 'one_time' );
 		}
+		if ( isset( $f['interval'] ) ) {
+			update_post_meta( $post_id, '_lejek_interval', isset( self::INTERVALS[ $f['interval'] ] ) ? $f['interval'] : 'month' );
+		}
+		if ( isset( $f['interval_count'] ) ) {
+			update_post_meta( $post_id, '_lejek_interval_count', max( 1, min( self::INTERVALS[ self::interval( $post_id ) ], (int) $f['interval_count'] ) ) );
+		}
+		if ( isset( $f['setup_fee'] ) ) {
+			update_post_meta( $post_id, '_lejek_setup_fee', max( 0, (int) $f['setup_fee'] ) );
+		}
+		if ( isset( $f['trial_days'] ) ) {
+			update_post_meta( $post_id, '_lejek_trial_days', max( 0, min( 730, (int) $f['trial_days'] ) ) );
+		}
+		if ( isset( $f['single_use'] ) ) {
+			if ( $f['single_use'] ) {
+				update_post_meta( $post_id, '_lejek_single_use', 1 );
+			} else {
+				delete_post_meta( $post_id, '_lejek_single_use' );
+			}
+		}
+
+		// Adres w linku: podany → podany; brak albo wyczyszczone pole → z nazwy produktu.
+		// Link jednorazowy dostaje losową końcówkę i zachowuje ją, gdy pole zostanie puste.
+		$wanted  = isset( $f['slug'] ) ? trim( (string) $f['slug'] ) : null;
+		$current = (string) get_post_meta( $post_id, '_lejek_slug', true );
+		if ( '' !== (string) $wanted ) {
+			$slug = self::unique_slug( $post_id, $wanted );
+		} elseif ( '' === $current || ( null !== $wanted && ! self::single_use( $post_id ) ) ) {
+			$slug = self::unique_slug( $post_id, '' );
+		} else {
+			return;
+		}
+		update_post_meta( $post_id, '_lejek_slug', $slug );
 	}
 
 	private static function unique_slug( $post_id, $wanted ) {
 		$slug = sanitize_title( '' !== trim( (string) $wanted ) ? $wanted : get_post_field( 'post_title', $post_id ) );
 		if ( '' === $slug ) {
 			$slug = 'produkt-' . $post_id;
+		}
+		if ( '' === trim( (string) $wanted ) && self::single_use( $post_id ) ) {
+			$slug .= '-' . strtolower( wp_generate_password( 6, false ) ); // Nie do zgadnięcia.
 		}
 		$base = $slug;
 		$n    = 2;
@@ -435,6 +690,12 @@ class Lejek_Products {
 			return null;
 		}
 		$r = self::ensure_stripe_price( $post_id );
+		if ( ! is_wp_error( $r ) ) {
+			$setup = self::ensure_setup_price( $post_id );
+			if ( is_wp_error( $setup ) ) {
+				$r = $setup;
+			}
+		}
 		if ( is_wp_error( $r ) ) {
 			update_post_meta( $post_id, '_lejek_sync_error', $r->get_error_message() );
 		} else {
@@ -461,11 +722,14 @@ class Lejek_Products {
 
 	public static function column( $col, $post_id ) {
 		if ( 'lejek_price' === $col ) {
-			$p = self::price( $post_id );
-			echo $p ? esc_html( self::money( $p, self::currency( $post_id ) ) ) : '—';
+			echo self::price( $post_id ) ? esc_html( self::price_label( $post_id ) ) : '—';
 		} elseif ( 'lejek_spots' === $col ) {
 			$av = self::availability( $post_id );
-			echo $av['capacity'] ? esc_html( $av['sold'] . ' / ' . $av['capacity'] ) : 'bez limitu';
+			if ( ! empty( $av['single_use'] ) ) {
+				echo $av['sold'] ? 'link jednorazowy – opłacony' : 'link jednorazowy – czeka na płatność';
+			} else {
+				echo $av['capacity'] ? esc_html( $av['sold'] . ' / ' . $av['capacity'] ) : 'bez limitu';
+			}
 		} elseif ( 'lejek_link' === $col ) {
 			echo '<code>' . esc_html( self::buy_url( $post_id ) ) . '</code>';
 		}

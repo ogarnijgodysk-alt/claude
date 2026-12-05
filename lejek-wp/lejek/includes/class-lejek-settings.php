@@ -14,6 +14,25 @@ class Lejek_Settings {
 		'live_webhook' => array( 'whsec_' ),
 	);
 
+	/** Sekrety można zamiast w bazie trzymać w wp-config.php pod tymi nazwami. */
+	const CONSTANTS = array(
+		'test_secret'  => 'LEJEK_TEST_SECRET_KEY',
+		'live_secret'  => 'LEJEK_LIVE_SECRET_KEY',
+		'test_webhook' => 'LEJEK_TEST_WEBHOOK_SECRET',
+		'live_webhook' => 'LEJEK_LIVE_WEBHOOK_SECRET',
+	);
+
+	/** Webhook musi wysyłać te zdarzenia. */
+	const EVENTS = array(
+		'checkout.session.completed',
+		'checkout.session.async_payment_succeeded',
+		'charge.refunded',
+		'invoice.paid',
+		'invoice.payment_failed',
+		'customer.subscription.updated',
+		'customer.subscription.deleted',
+	);
+
 	public static function init() {
 		add_action( 'admin_post_lejek_save_settings', array( __CLASS__, 'save' ) );
 		add_action( 'admin_post_lejek_test_stripe', array( __CLASS__, 'test_connection' ) );
@@ -33,6 +52,7 @@ class Lejek_Settings {
 			'pixel_id'      => '',
 			'pixel_inject'  => 0,
 			'clarity_id'    => '',
+			'portal_url'    => '',
 		);
 	}
 
@@ -50,13 +70,26 @@ class Lejek_Settings {
 		return 'live' === self::get( 'mode' ) ? 'live' : 'test';
 	}
 
+	/** Czy sekret jest ustawiony w wp-config.php. */
+	public static function from_config( $field ) {
+		$const = isset( self::CONSTANTS[ $field ] ) ? self::CONSTANTS[ $field ] : '';
+		return $const && defined( $const ) && is_string( constant( $const ) ) && '' !== constant( $const );
+	}
+
+	private static function secret_value( $field ) {
+		if ( self::from_config( $field ) ) {
+			return trim( constant( self::CONSTANTS[ $field ] ) );
+		}
+		return Lejek_Crypto::decrypt( self::get( $field ) );
+	}
+
 	public static function secret_key( $mode = null ) {
 		$mode = $mode ? $mode : self::mode();
-		return Lejek_Crypto::decrypt( self::get( $mode . '_secret' ) );
+		return self::secret_value( $mode . '_secret' );
 	}
 
 	public static function webhook_secret( $mode ) {
-		return Lejek_Crypto::decrypt( self::get( $mode . '_webhook' ) );
+		return self::secret_value( $mode . '_webhook' );
 	}
 
 	public static function webhook_url() {
@@ -69,14 +102,22 @@ class Lejek_Settings {
 		}
 		check_admin_referer( 'lejek_settings' );
 
-		$in     = wp_unslash( $_POST );
-		$s      = self::all();
-		$errors = array();
+		$in      = wp_unslash( $_POST );
+		$s       = self::all();
+		$before  = $s;
+		$errors  = array();
+		$changed = array();
 
 		$s['mode'] = ( isset( $in['mode'] ) && 'live' === $in['mode'] ) ? 'live' : 'test';
 
 		foreach ( self::SECRETS as $field => $prefixes ) {
+			if ( self::from_config( $field ) ) {
+				continue; // Ustawiony w wp-config.php – pole w panelu jest wyłączone.
+			}
 			if ( ! empty( $in[ 'clear_' . $field ] ) ) {
+				if ( '' !== $s[ $field ] ) {
+					$changed[] = self::label( $field ) . ' (usunięty)';
+				}
 				$s[ $field ] = '';
 				continue;
 			}
@@ -99,6 +140,7 @@ class Lejek_Settings {
 				continue;
 			}
 			$s[ $field ] = Lejek_Crypto::encrypt( $value );
+			$changed[]   = self::label( $field ) . ' (nowy, …' . substr( $value, -4 ) . ')';
 		}
 
 		$s['notify_email']  = sanitize_email( isset( $in['notify_email'] ) ? $in['notify_email'] : '' );
@@ -109,7 +151,34 @@ class Lejek_Settings {
 		$s['pixel_inject']  = empty( $in['pixel_inject'] ) ? 0 : 1;
 		$s['clarity_id']    = preg_replace( '/[^a-zA-Z0-9]/', '', isset( $in['clarity_id'] ) ? (string) $in['clarity_id'] : '' );
 
+		$portal = isset( $in['portal_url'] ) ? trim( (string) $in['portal_url'] ) : '';
+		if ( '' === $portal || 0 === strpos( $portal, 'https://billing.stripe.com/' ) ) {
+			$s['portal_url'] = esc_url_raw( $portal );
+		} else {
+			$errors[] = 'Link do portalu klienta musi zaczynać się od https://billing.stripe.com/. Nie zapisano go.';
+		}
+
+		$names = array(
+			'mode'          => 'tryb',
+			'notify_email'  => 'e-mail na powiadomienia',
+			'company_phone' => 'numer telefonu',
+			'thankyou_page' => 'strona podziękowania',
+			'tracking'      => 'statystyki lejka',
+			'pixel_id'      => 'piksel Meta',
+			'pixel_inject'  => 'wstawianie piksela',
+			'clarity_id'    => 'Clarity',
+			'portal_url'    => 'portal klienta',
+		);
+		foreach ( $names as $key => $label ) {
+			if ( (string) $before[ $key ] !== (string) $s[ $key ] ) {
+				$changed[] = 'mode' === $key ? 'tryb: ' . $before['mode'] . ' → ' . $s['mode'] : $label;
+			}
+		}
+
 		update_option( self::OPTION, $s, false );
+		if ( $changed ) {
+			Lejek_Agent::log( 'Zmieniono ustawienia', implode( '; ', $changed ), wp_get_current_user()->user_login );
+		}
 
 		foreach ( $errors as $e ) {
 			Lejek_Admin::flash( $e, 'error' );
@@ -126,7 +195,8 @@ class Lejek_Settings {
 		check_admin_referer( 'lejek_test_stripe' );
 
 		$mode    = self::mode();
-		$account = Lejek_Stripe::request( 'GET', 'account' );
+		// Klucz ograniczony zwykle nie ma uprawnienia do konta – to nie jest powód do alarmu.
+		$account = Lejek_Stripe::request( 'GET', 'account', array(), null, null, false );
 		if ( is_wp_error( $account ) ) {
 			$balance = Lejek_Stripe::request( 'GET', 'balance' );
 			if ( is_wp_error( $balance ) ) {
@@ -167,11 +237,20 @@ class Lejek_Settings {
 	}
 
 	private static function secret_status( $field ) {
-		$plain = Lejek_Crypto::decrypt( self::get( $field ) );
+		$plain = self::secret_value( $field );
 		if ( '' === $plain ) {
 			return '<span class="lejek-muted">nie ustawiono</span>';
 		}
-		return '<span class="lejek-ok">✓ zapisany, kończy się na „' . esc_html( substr( $plain, -4 ) ) . '”</span>';
+		$where = self::from_config( $field ) ? 'ustawiony w wp-config.php' : 'zapisany';
+		$out   = '<span class="lejek-ok">✓ ' . $where . ', kończy się na „' . esc_html( substr( $plain, -4 ) ) . '”</span>';
+		$ok    = false;
+		foreach ( self::SECRETS[ $field ] as $prefix ) {
+			$ok = $ok || 0 === strpos( $plain, $prefix );
+		}
+		if ( ! $ok ) {
+			$out .= ' <span class="lejek-err">– powinien zaczynać się od ' . esc_html( implode( ' albo ', self::SECRETS[ $field ] ) ) . '</span>';
+		}
+		return $out;
 	}
 
 	public static function render() {
@@ -199,21 +278,27 @@ class Lejek_Settings {
 							<tr>
 								<th scope="row"><label for="<?php echo esc_attr( $field ); ?>"><?php echo esc_html( self::label( $field ) ); ?></label></th>
 								<td>
-									<input type="password" class="regular-text" id="<?php echo esc_attr( $field ); ?>" name="<?php echo esc_attr( $field ); ?>" value="" autocomplete="off" placeholder="<?php echo esc_attr( false !== strpos( $field, 'webhook' ) ? 'whsec_…' : ( 0 === strpos( $field, 'test' ) ? 'sk_test_…' : 'sk_live_…' ) ); ?>">
-									<p class="description"><?php echo wp_kses_post( self::secret_status( $field ) ); ?> · puste pole = bez zmian ·
-										<label><input type="checkbox" name="clear_<?php echo esc_attr( $field ); ?>" value="1"> usuń</label></p>
+									<?php if ( self::from_config( $field ) ) : ?>
+										<input type="password" class="regular-text" id="<?php echo esc_attr( $field ); ?>" value="" disabled placeholder="w wp-config.php">
+										<p class="description"><?php echo wp_kses_post( self::secret_status( $field ) ); ?> · zmienisz go w pliku wp-config.php (<code><?php echo esc_html( self::CONSTANTS[ $field ] ); ?></code>)</p>
+									<?php else : ?>
+										<input type="password" class="regular-text" id="<?php echo esc_attr( $field ); ?>" name="<?php echo esc_attr( $field ); ?>" value="" autocomplete="off" placeholder="<?php echo esc_attr( false !== strpos( $field, 'webhook' ) ? 'whsec_…' : ( 0 === strpos( $field, 'test' ) ? 'rk_test_…' : 'rk_live_…' ) ); ?>">
+										<p class="description"><?php echo wp_kses_post( self::secret_status( $field ) ); ?> · puste pole = bez zmian ·
+											<label><input type="checkbox" name="clear_<?php echo esc_attr( $field ); ?>" value="1"> usuń</label></p>
+									<?php endif; ?>
 								</td>
 							</tr>
 						<?php endforeach; ?>
 					</table>
-					<p class="description">Klucze znajdziesz w Stripe: Developers → API keys. Zapisują się zaszyfrowane.</p>
+					<p class="description">Klucze znajdziesz w Stripe: Developers → API keys. Zapisują się zaszyfrowane. Możesz je też trzymać w pliku wp-config.php (instrukcja w README wtyczki) – wtedy nie ma ich w bazie danych.</p>
 				</div>
 
 				<div class="lejek-card">
 					<h2>Webhook (Stripe informuje sklep o płatnościach)</h2>
 					<p>W Stripe: Developers → Webhooks → <strong>Add endpoint</strong>. Wklej adres:</p>
 					<p><input type="text" class="large-text code" readonly value="<?php echo esc_attr( self::webhook_url() ); ?>" onclick="this.select()"></p>
-					<p>Zaznacz zdarzenia: <code>checkout.session.completed</code>, <code>checkout.session.async_payment_succeeded</code>, <code>charge.refunded</code>. Potem skopiuj „Signing secret” (whsec_…) do pola powyżej. Zrób to osobno w trybie testowym i na żywo.</p>
+					<p>Zaznacz zdarzenia: <code><?php echo implode( '</code>, <code>', array_map( 'esc_html', self::EVENTS ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?></code>. Potem skopiuj „Signing secret” (whsec_…) do pola powyżej. Zrób to osobno w trybie testowym i na żywo.</p>
+					<p class="description">Cztery ostatnie zdarzenia są potrzebne do subskrypcji (odnowienia, nieudane płatności, rezygnacje). W istniejącym webhooku dodasz je przez edycję (Update details).</p>
 				</div>
 
 				<div class="lejek-card">
@@ -228,6 +313,11 @@ class Lejek_Settings {
 							<th scope="row"><label for="company_phone">Wasz numer telefonu</label></th>
 							<td><input type="text" class="regular-text" id="company_phone" name="company_phone" value="<?php echo esc_attr( $s['company_phone'] ); ?>" placeholder="+1 (332) 241-5600">
 								<p class="description">Pokazujemy go klientowi na stronie podziękowania („zapisz nasz numer”).</p></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="portal_url">Portal klienta Stripe (subskrypcje)</label></th>
+							<td><input type="url" class="large-text" id="portal_url" name="portal_url" value="<?php echo esc_attr( $s['portal_url'] ); ?>" placeholder="https://billing.stripe.com/p/login/…">
+								<p class="description">Tu klient sam zrezygnuje z subskrypcji albo zmieni kartę. Stripe → Settings → Billing → Customer portal → włącz „Login link” i skopiuj go. Pokażemy go na stronie podziękowania przy subskrypcjach.</p></td>
 						</tr>
 						<tr>
 							<th scope="row"><label for="thankyou_page">Strona podziękowania</label></th>

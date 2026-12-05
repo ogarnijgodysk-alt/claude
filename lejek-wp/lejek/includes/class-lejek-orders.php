@@ -2,7 +2,8 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Zamówienia: zapis z płatności Stripe, lista w panelu, statusy, zwroty, eksport CSV, powiadomienia.
+ * Zamówienia: zapis z płatności Stripe, subskrypcje i ich odnowienia, lista w panelu, statusy, zwroty,
+ * eksport CSV, powiadomienia.
  */
 class Lejek_Orders {
 
@@ -19,6 +20,32 @@ class Lejek_Orders {
 			'done'      => 'Zrealizowane',
 			'refunded'  => 'Zwrot',
 		);
+	}
+
+	/** Statusy subskrypcji (z Stripe, plus „canceling” = klient zrezygnował, działa do końca okresu). */
+	public static function sub_statuses() {
+		return array(
+			'trialing'           => 'przed pierwszą płatnością cykliczną',
+			'active'             => 'aktywna',
+			'past_due'           => 'zaległa płatność – Stripe ponawia',
+			'unpaid'             => 'nieopłacona',
+			'canceling'          => 'rezygnacja – działa do końca okresu',
+			'canceled'           => 'zakończona',
+			'incomplete'         => 'niedokończona',
+			'incomplete_expired' => 'wygasła przed opłaceniem',
+			'paused'             => 'wstrzymana',
+		);
+	}
+
+	public static function sub_status_label( $status ) {
+		$l = self::sub_statuses();
+		return isset( $l[ $status ] ) ? $l[ $status ] : $status;
+	}
+
+	/** „$99.00 co miesiąc” z zapisanej kwoty i okresu zamówienia. */
+	public static function recurring_label( $o ) {
+		$parts = explode( ':', (string) $o->sub_interval );
+		return Lejek_Products::money( (int) $o->recurring_amount, $o->currency ) . ' ' . Lejek_Products::interval_label( $parts[0], isset( $parts[1] ) ? (int) $parts[1] : 1 );
 	}
 
 	public static function site_host() {
@@ -43,6 +70,28 @@ class Lejek_Orders {
 		global $wpdb;
 		$t = Lejek_DB::orders();
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t} WHERE product_id = %d AND slot_month = %s AND mode = %s AND status <> 'refunded'", $product_id, $slot, $mode ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/** Opłacone (niezwrócone) zamówienia produktu – do linków jednorazowych. */
+	public static function count_product( $product_id, $mode ) {
+		global $wpdb;
+		$t = Lejek_DB::orders();
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t} WHERE product_id = %d AND mode = %s AND status <> 'refunded'", $product_id, $mode ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	public static function get_by_subscription( $subscription, $mode ) {
+		global $wpdb;
+		if ( ! $subscription ) {
+			return null;
+		}
+		$t = Lejek_DB::orders();
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE stripe_subscription = %s AND mode = %s", $subscription, $mode ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	public static function payments_for( $order_id ) {
+		global $wpdb;
+		$t = Lejek_DB::payments();
+		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE order_id = %d ORDER BY id DESC", $order_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	public static function count_new() {
@@ -76,6 +125,27 @@ class Lejek_Orders {
 		$product_id = (int) $meta['lejek_product'];
 		$keys       = Lejek_Products::month_keys();
 		$now        = current_time( 'mysql', true );
+		$is_sub     = isset( $s['mode'] ) && 'subscription' === $s['mode'];
+		$sub        = array(
+			'kind'                => $is_sub ? 'subscription' : 'one_time',
+			'stripe_subscription' => $is_sub && isset( $s['subscription'] ) && is_string( $s['subscription'] ) ? substr( $s['subscription'], 0, 100 ) : '',
+			'stripe_invoice'      => isset( $s['invoice'] ) && is_string( $s['invoice'] ) ? substr( $s['invoice'], 0, 100 ) : '',
+			'sub_status'          => '',
+			'sub_next'            => null,
+			'recurring_amount'    => 0,
+			'sub_interval'        => '',
+		);
+		if ( $is_sub ) {
+			// Dokładne daty i status przyjdą w kolejnych zdarzeniach Stripe; do tego czasu liczymy je z produktu.
+			$interval   = Lejek_Products::interval( $product_id );
+			$count      = Lejek_Products::interval_count( $product_id );
+			$trial      = Lejek_Products::trial_days( $product_id );
+			$next       = $trial ? strtotime( '+' . $trial . ' days' ) : strtotime( '+' . $count . ' ' . $interval );
+			$sub['sub_status']       = $trial ? 'trialing' : 'active';
+			$sub['sub_next']         = gmdate( 'Y-m-d H:i:s', $next );
+			$sub['recurring_amount'] = Lejek_Products::price( $product_id );
+			$sub['sub_interval']     = $interval . ':' . $count;
+		}
 
 		$row = array(
 			'created_at'            => $now,
@@ -99,7 +169,7 @@ class Lejek_Orders {
 			'stripe_payment_intent' => isset( $s['payment_intent'] ) && is_string( $s['payment_intent'] ) ? substr( $s['payment_intent'], 0, 100 ) : '',
 			'stripe_customer'       => isset( $s['customer'] ) && is_string( $s['customer'] ) ? substr( $s['customer'], 0, 100 ) : '',
 			'note'                  => '',
-		);
+		) + $sub;
 
 		$inserted = $wpdb->insert( Lejek_DB::orders(), $row );
 		if ( ! $inserted ) {
@@ -121,26 +191,232 @@ class Lejek_Orders {
 		return self::get( $id );
 	}
 
-	public static function mark_refunded( $payment_intent, $amount_refunded, $amount, $currency ) {
+	/**
+	 * Zwrot zrobiony w panelu Stripe (zdarzenie charge.refunded). Szuka zamówienia albo odnowienia subskrypcji:
+	 * po płatności, po fakturze, a gdy nowsze API Stripe ich nie podaje – po kliencie i kwocie.
+	 */
+	public static function refund_from_charge( array $c, $mode ) {
 		global $wpdb;
-		if ( ! $payment_intent ) {
+		$ot       = Lejek_DB::orders();
+		$pt       = Lejek_DB::payments();
+		$pi       = isset( $c['payment_intent'] ) && is_string( $c['payment_intent'] ) ? $c['payment_intent'] : '';
+		$invoice  = isset( $c['invoice'] ) && is_string( $c['invoice'] ) ? $c['invoice'] : '';
+		$customer = isset( $c['customer'] ) && is_string( $c['customer'] ) ? $c['customer'] : '';
+		$refunded = isset( $c['amount_refunded'] ) ? (int) $c['amount_refunded'] : 0;
+		$amount   = isset( $c['amount'] ) ? (int) $c['amount'] : 0;
+		$currency = isset( $c['currency'] ) ? (string) $c['currency'] : 'usd';
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$order = null;
+		if ( $pi ) {
+			$order = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ot} WHERE stripe_payment_intent = %s", $pi ) );
+		}
+		if ( ! $order && $invoice ) {
+			$order = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ot} WHERE stripe_invoice = %s", $invoice ) );
+		}
+		if ( $order ) {
+			self::refund_order( $order, $refunded, $amount, $currency );
 			return;
 		}
-		$t     = Lejek_DB::orders();
-		$order = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE stripe_payment_intent = %s", $payment_intent ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		if ( ! $order ) {
-			return;
+
+		$payment = null;
+		if ( $pi ) {
+			$payment = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$pt} WHERE stripe_payment_intent = %s", $pi ) );
 		}
-		$full = $amount > 0 && $amount_refunded >= $amount;
-		$note = trim( $order->note . "\n" . wp_date( 'Y-m-d H:i' ) . ': ' . ( $full ? 'Zwrot całości' : 'Częściowy zwrot' ) . ' ' . Lejek_Products::money( $amount_refunded, $currency ) );
+		if ( ! $payment && $invoice ) {
+			$payment = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$pt} WHERE stripe_invoice = %s", $invoice ) );
+		}
+
+		if ( ! $payment && ! $order && $customer && $pi ) {
+			$subs = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$ot} WHERE stripe_customer = %s AND mode = %s AND kind = 'subscription' ORDER BY id DESC LIMIT 20", $customer, $mode ) );
+			foreach ( $subs as $o ) {
+				$payment = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$pt} WHERE order_id = %d AND amount = %d AND stripe_payment_intent = '' AND refunded = 0 ORDER BY id DESC LIMIT 1", $o->id, $amount ) );
+				if ( $payment ) {
+					break;
+				}
+				if ( (int) $o->amount === $amount && '' === $o->stripe_payment_intent && 'refunded' !== $o->status ) {
+					$wpdb->update( $ot, array( 'stripe_payment_intent' => $pi ), array( 'id' => $o->id ) ); // Kolejne zwroty tej płatności znajdą je od razu.
+					self::refund_order( $o, $refunded, $amount, $currency );
+					return;
+				}
+			}
+			if ( $payment ) {
+				$wpdb->update( $pt, array( 'stripe_payment_intent' => $pi ), array( 'id' => $payment->id ) );
+			}
+		}
+		// phpcs:enable
+
+		if ( $payment ) {
+			$wpdb->update( $pt, array( 'refunded' => min( $refunded, (int) $payment->amount ) ), array( 'id' => $payment->id ) );
+			$o = self::get( $payment->order_id );
+			if ( $o ) {
+				self::add_note( $o, ( $refunded >= $amount ? 'Zwrot odnowienia ' : 'Częściowy zwrot odnowienia ' ) . Lejek_Products::money( $refunded, $currency ) );
+			}
+		}
+	}
+
+	private static function refund_order( $order, $refunded, $amount, $currency ) {
+		global $wpdb;
+		$full = $amount > 0 && $refunded >= $amount;
+		$text = ( $full ? 'Zwrot całości' : 'Częściowy zwrot' ) . ' ' . Lejek_Products::money( $refunded, $currency );
+		if ( $full && 'subscription' === $order->kind && 'canceled' !== $order->sub_status ) {
+			$text .= ' (zwrot nie anuluje subskrypcji – anuluj ją w Stripe, jeśli trzeba)';
+		}
 		$data = array(
-			'note'       => $note,
+			'note'       => self::note_line( $order, $text ),
 			'updated_at' => current_time( 'mysql', true ),
 		);
 		if ( $full ) {
 			$data['status'] = 'refunded';
 		}
-		$wpdb->update( $t, $data, array( 'id' => $order->id ) );
+		$wpdb->update( Lejek_DB::orders(), $data, array( 'id' => $order->id ) );
+	}
+
+	private static function note_line( $order, $text ) {
+		return trim( $order->note . "\n" . wp_date( 'Y-m-d H:i' ) . ': ' . $text );
+	}
+
+	private static function add_note( $order, $text, $extra = array() ) {
+		global $wpdb;
+		$wpdb->update(
+			Lejek_DB::orders(),
+			array(
+				'note'       => self::note_line( $order, $text ),
+				'updated_at' => current_time( 'mysql', true ),
+			) + $extra,
+			array( 'id' => $order->id )
+		);
+	}
+
+	/* ---------- Subskrypcje (zdarzenia Stripe) ---------- */
+
+	/** ID subskrypcji z faktury – w starszych i nowszych wersjach API Stripe leży w innym miejscu. */
+	private static function invoice_subscription( array $inv ) {
+		if ( isset( $inv['subscription'] ) ) {
+			if ( is_string( $inv['subscription'] ) ) {
+				return $inv['subscription'];
+			}
+			if ( isset( $inv['subscription']['id'] ) ) {
+				return (string) $inv['subscription']['id'];
+			}
+		}
+		if ( isset( $inv['parent']['subscription_details']['subscription'] ) ) {
+			$s = $inv['parent']['subscription_details']['subscription'];
+			return is_string( $s ) ? $s : ( isset( $s['id'] ) ? (string) $s['id'] : '' );
+		}
+		return '';
+	}
+
+	/** Koniec okresu opłaconego fakturą = data następnej płatności. */
+	private static function invoice_period_end( array $inv ) {
+		$end = 0;
+		if ( isset( $inv['lines']['data'] ) && is_array( $inv['lines']['data'] ) ) {
+			foreach ( $inv['lines']['data'] as $line ) {
+				if ( isset( $line['period']['end'] ) ) {
+					$end = max( $end, (int) $line['period']['end'] );
+				}
+			}
+		}
+		return $end ? gmdate( 'Y-m-d H:i:s', $end ) : null;
+	}
+
+	/** Opłacona faktura subskrypcji: odnowienie zapisujemy jako płatność (pierwszą płatność ma już zamówienie). */
+	public static function invoice_paid( array $inv, $mode ) {
+		global $wpdb;
+		$o = self::get_by_subscription( self::invoice_subscription( $inv ), $mode );
+		if ( ! $o || empty( $inv['id'] ) ) {
+			return; // Subskrypcja spoza wtyczki albo z innej domeny.
+		}
+		$reason = isset( $inv['billing_reason'] ) ? (string) $inv['billing_reason'] : '';
+		$pi     = isset( $inv['payment_intent'] ) && is_string( $inv['payment_intent'] ) ? $inv['payment_intent'] : '';
+		$next   = self::invoice_period_end( $inv );
+		$update = array(
+			'sub_status' => 'canceling' === $o->sub_status ? 'canceling' : 'active',
+			'updated_at' => current_time( 'mysql', true ),
+		);
+		if ( $next && 'canceling' !== $o->sub_status ) {
+			$update['sub_next'] = $next;
+		}
+
+		if ( 'subscription_create' === $reason || $inv['id'] === $o->stripe_invoice ) {
+			if ( ! $o->stripe_invoice ) {
+				$update['stripe_invoice'] = substr( (string) $inv['id'], 0, 100 );
+			}
+			if ( $pi && ! $o->stripe_payment_intent ) {
+				$update['stripe_payment_intent'] = substr( $pi, 0, 100 );
+			}
+			$wpdb->update( Lejek_DB::orders(), $update, array( 'id' => $o->id ) );
+			return;
+		}
+
+		$paid = isset( $inv['amount_paid'] ) ? (int) $inv['amount_paid'] : 0;
+		if ( $paid > 0 ) {
+			$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare(
+					'INSERT IGNORE INTO ' . Lejek_DB::payments() . ' (created_at, mode, order_id, amount, refunded, currency, period_end, stripe_invoice, stripe_payment_intent) VALUES (%s, %s, %d, %d, 0, %s, %s, %s, %s)', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+					current_time( 'mysql', true ),
+					$mode,
+					$o->id,
+					$paid,
+					isset( $inv['currency'] ) ? substr( strtolower( (string) $inv['currency'] ), 0, 3 ) : $o->currency,
+					$next ? $next : current_time( 'mysql', true ),
+					substr( (string) $inv['id'], 0, 100 ),
+					substr( $pi, 0, 100 )
+				)
+			);
+		}
+		$wpdb->update( Lejek_DB::orders(), $update, array( 'id' => $o->id ) );
+	}
+
+	public static function invoice_failed( array $inv, $mode ) {
+		$o = self::get_by_subscription( self::invoice_subscription( $inv ), $mode );
+		if ( ! $o ) {
+			return;
+		}
+		$due = isset( $inv['amount_due'] ) ? (int) $inv['amount_due'] : 0;
+		self::add_note( $o, 'Nieudana płatność ' . Lejek_Products::money( $due, $o->currency ) . ' – Stripe ponowi ją automatycznie', array( 'sub_status' => 'past_due' ) );
+	}
+
+	/** customer.subscription.updated / .deleted */
+	public static function subscription_changed( array $sub, $mode, $deleted = false ) {
+		global $wpdb;
+		$o = self::get_by_subscription( isset( $sub['id'] ) ? (string) $sub['id'] : '', $mode );
+		if ( ! $o ) {
+			return;
+		}
+		$status = isset( $sub['status'] ) ? sanitize_key( $sub['status'] ) : $o->sub_status;
+		// Koniec okresu: starsze API – w subskrypcji, nowsze – w jej pozycjach.
+		$end = isset( $sub['current_period_end'] ) ? (int) $sub['current_period_end'] : 0;
+		if ( ! $end && isset( $sub['items']['data'][0]['current_period_end'] ) ) {
+			$end = (int) $sub['items']['data'][0]['current_period_end'];
+		}
+		if ( 'trialing' === $status && ! empty( $sub['trial_end'] ) ) {
+			$end = (int) $sub['trial_end'];
+		}
+		$cancel_at = ! empty( $sub['cancel_at'] ) ? (int) $sub['cancel_at'] : 0;
+		if ( ! $deleted && 'canceled' !== $status && ( ! empty( $sub['cancel_at_period_end'] ) || $cancel_at ) ) {
+			$status = 'canceling';
+			$end    = $cancel_at ? $cancel_at : $end;
+		}
+		if ( $deleted ) {
+			$status = 'canceled';
+		}
+
+		$data = array(
+			'sub_status' => substr( $status, 0, 20 ),
+			'updated_at' => current_time( 'mysql', true ),
+		);
+		if ( 'canceled' === $status ) {
+			$data['sub_next'] = null;
+		} elseif ( $end ) {
+			$data['sub_next'] = gmdate( 'Y-m-d H:i:s', $end );
+		}
+
+		if ( $status !== $o->sub_status && in_array( $status, array( 'canceling', 'canceled' ), true ) ) {
+			$text = 'canceled' === $status ? 'Subskrypcja zakończona' : 'Klient zrezygnował – subskrypcja działa do ' . wp_date( 'Y-m-d', $end ? $end : time() );
+			$data['note'] = self::note_line( $o, $text );
+		}
+		$wpdb->update( Lejek_DB::orders(), $data, array( 'id' => $o->id ) );
 	}
 
 	private static function notify_admin( $id ) {
@@ -155,7 +431,7 @@ class Lejek_Orders {
 			'Nowe zamówienie #' . $o->id . ( $test ? ' (tryb testowy)' : '' ),
 			'',
 			'Produkt: ' . $o->product_name,
-			'Kwota: ' . Lejek_Products::money( $o->amount, $o->currency ),
+			'Kwota: ' . Lejek_Products::money( $o->amount, $o->currency ) . ( 'subscription' === $o->kind ? ' (subskrypcja: ' . self::recurring_label( $o ) . ')' : '' ),
 			'Klient: ' . $o->name,
 			'E-mail: ' . $o->email,
 			'Telefon: ' . ( $o->phone ? $o->phone : 'brak' ),
@@ -341,7 +617,7 @@ class Lejek_Orders {
 						<td><?php echo esc_html( get_date_from_gmt( $o->created_at, 'd.m.Y H:i' ) ); ?></td>
 						<td><?php echo esc_html( $o->name ); ?><br><span class="lejek-muted"><?php echo esc_html( $o->email ); ?></span></td>
 						<td><?php echo wp_kses_post( self::phone_link( $o->phone ) ); ?></td>
-						<td><?php echo esc_html( $o->product_name ); ?><?php echo $o->slot_month !== Lejek_Products::month_keys()[0] && $o->slot_month > Lejek_Products::month_keys()[0] ? '<br><span class="lejek-muted">rezerwacja na ' . esc_html( $o->slot_month ) . '</span>' : ''; ?></td>
+						<td><?php echo esc_html( $o->product_name ); ?><?php echo $o->slot_month !== Lejek_Products::month_keys()[0] && $o->slot_month > Lejek_Products::month_keys()[0] ? '<br><span class="lejek-muted">rezerwacja na ' . esc_html( $o->slot_month ) . '</span>' : ''; ?><?php echo 'subscription' === $o->kind ? '<br><span class="lejek-muted">subskrypcja · ' . esc_html( self::sub_status_label( $o->sub_status ) ) . '</span>' : ''; ?></td>
 						<td><?php echo esc_html( Lejek_Products::money( $o->amount, $o->currency ) ); ?></td>
 						<td><?php echo esc_html( $o->utm_source ? $o->utm_source : 'bezpośrednie' ); ?></td>
 						<td><?php echo wp_kses_post( self::status_badge( $o->status ) ); ?></td>
@@ -385,6 +661,34 @@ class Lejek_Orders {
 						Źródło: <?php echo esc_html( $o->utm_source ? $o->utm_source : 'bezpośrednie' ); ?><?php echo $o->utm_campaign ? ' · kampania: ' . esc_html( $o->utm_campaign ) : ''; ?></p>
 					<?php if ( $o->stripe_payment_intent ) : ?>
 						<p><a href="<?php echo esc_url( Lejek_Stripe::dashboard_payment_url( $o->stripe_payment_intent, $o->mode ) ); ?>" target="_blank" rel="noopener">Otwórz płatność w Stripe ↗</a></p>
+					<?php endif; ?>
+					<?php if ( 'subscription' === $o->kind ) : ?>
+						<h2>Subskrypcja</h2>
+						<p><strong><?php echo esc_html( self::recurring_label( $o ) ); ?></strong> · <?php echo esc_html( self::sub_status_label( $o->sub_status ) ); ?><br>
+							<?php if ( $o->sub_next && 'canceled' !== $o->sub_status ) : ?>
+								<?php echo 'canceling' === $o->sub_status ? 'Koniec' : 'Następna płatność'; ?>: <?php echo esc_html( get_date_from_gmt( $o->sub_next, 'd.m.Y' ) ); ?><br>
+							<?php endif; ?>
+							<?php if ( $o->stripe_subscription ) : ?>
+								<a href="<?php echo esc_url( Lejek_Stripe::dashboard_subscription_url( $o->stripe_subscription, $o->mode ) ); ?>" target="_blank" rel="noopener">Otwórz subskrypcję w Stripe ↗</a> (tam ją anulujesz albo zmienisz)
+							<?php endif; ?>
+						</p>
+						<?php $renewals = self::payments_for( $o->id ); ?>
+						<?php if ( $renewals ) : ?>
+							<table class="widefat striped">
+								<thead><tr><th>Odnowienie</th><th>Kwota</th><th>Zwrot</th></tr></thead>
+								<tbody>
+								<?php foreach ( $renewals as $r ) : ?>
+									<tr>
+										<td><?php echo esc_html( get_date_from_gmt( $r->created_at, 'd.m.Y' ) ); ?></td>
+										<td><?php echo esc_html( Lejek_Products::money( (int) $r->amount, $r->currency ) ); ?></td>
+										<td><?php echo $r->refunded ? esc_html( Lejek_Products::money( (int) $r->refunded, $r->currency ) ) : '—'; ?></td>
+									</tr>
+								<?php endforeach; ?>
+								</tbody>
+							</table>
+						<?php else : ?>
+							<p class="lejek-muted">Jeszcze bez odnowień.</p>
+						<?php endif; ?>
 					<?php endif; ?>
 				</div>
 				<div class="lejek-card">

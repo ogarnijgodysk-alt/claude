@@ -453,7 +453,8 @@ class Lejek_Calendar {
 			'phone_hint' => $digits ? '•••• ' . substr( $digits, -4 ) : '',
 			'booked'     => self::describe( $lead ),
 			'asap'       => (bool) $lead->asap_at,
-			'events'     => $def ? $def['events'] : null,
+			// Szkic ankiety (podgląd): bez zdarzeń piksela, żeby testy nie trafiały do Meta.
+			'events'     => $def && 'publish' === get_post_status( $lead->form_id ) ? $def['events'] : null,
 		);
 	}
 

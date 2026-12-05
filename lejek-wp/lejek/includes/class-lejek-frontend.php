@@ -298,9 +298,9 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 		}
 		foreach ( array( 'lejek_blank' => '_lejek_blank', 'lejek_noindex' => '_lejek_noindex' ) as $field => $meta ) {
 			if ( empty( $_POST[ $field ] ) ) {
-				delete_post_meta( $post_id, $meta );
+				Lejek_DB::delete_meta( $post_id, $meta );
 			} else {
-				update_post_meta( $post_id, $meta, 1 );
+				Lejek_DB::set_meta( $post_id, $meta, 1 );
 			}
 		}
 	}

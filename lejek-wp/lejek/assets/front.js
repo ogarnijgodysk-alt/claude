@@ -102,6 +102,7 @@
 
 	function Form(root, cfg) {
 		var def = cfg.def, qs = def.questions, key = 'lejek_form_' + cfg.form;
+		if (cfg.draft) { def.events = null; } // Podgląd szkicu: bez zdarzeń piksela.
 		var saved = load(key) || {};
 		var st = {
 			step: typeof saved.step === 'number' ? saved.step : (def.cover ? -1 : 0),

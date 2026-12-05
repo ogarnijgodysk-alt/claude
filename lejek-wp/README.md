@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.4.0)
+# Lejek – wtyczka WordPress (wersja 0.4.1)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -175,7 +175,8 @@ publikuje po Twoim OK. W panelu: **Lejek → Ankiety** (podgląd pytań, wyniki 
 
 - **Adres ankiety**: `https://twoja-domena/?lejek_form=adres-ankiety` – sama ankieta, bez nagłówka i stopki motywu.
   Ten adres wstawiasz w przyciski na stronie sprzedażowej zamiast linku do Fillout.
-- **Szkic** widzi tylko zalogowany administrator; zgłoszenia ze szkicu zapisują się, ale nie idą do Make.
+- **Szkic** widzi tylko zalogowany administrator; zgłoszenia ze szkicu zapisują się, ale nie idą do Make
+  i nie wysyłają zdarzeń do piksela Meta.
 - **Zdarzenia piksela Meta** (ustawiane w ankiecie, np. Purchase w USD): przy rozpoczęciu ankiety, po wysłaniu
   z kwalifikującą odpowiedzią (np. budżet od $500) i po umówieniu rozmowy lub prośbie o telefon. Każde zdarzenie
   leci raz na osobę. Uwaga: Meta pokazuje te kwoty jako przychód, więc ROAS w reklamach jest zawyżony.
@@ -255,6 +256,12 @@ Co robi sama wtyczka:
 - zdarzenia Stripe, które przyjdą w złej kolejności, nie przywrócą zakończonej subskrypcji; zwroty i zamówienia
   zmienia tylko zdarzenie z tego samego trybu (test / na żywo);
 - zmiany ustawień i kluczy trafiają do Dziennika zmian (bez wartości kluczy).
+
+### Zapis ustawień w bazie (od 0.4.1)
+
+Na niektórych serwerach (zwykle po przeniesieniu strony) licznik tabeli `wp_postmeta` jest przestawiony i baza po cichu
+odrzuca część zapisów ustawień stron, produktów i ankiet. Lejek sprawdza każdy swój zapis w bazie i w razie potrzeby
+ponawia go, a w panelu pokazuje ostrzeżenie z przyciskiem **Napraw licznik** (nie zmienia żadnych danych).
 
 ### Ankiety i kalendarz – zabezpieczenia (od 0.4.0)
 

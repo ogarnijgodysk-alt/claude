@@ -13,6 +13,47 @@ class Lejek_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 9 );
 		add_action( 'admin_menu', array( __CLASS__, 'menu_settings' ), 11 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'db_notice' ) );
+		add_action( 'admin_post_lejek_fix_postmeta', array( __CLASS__, 'fix_postmeta' ) );
+	}
+
+	/**
+	 * Ostrzeżenie, gdy licznik tabeli wp_postmeta jest za największym numerem wiersza (baza odrzuca część zapisów
+	 * ustawień stron, produktów i ankiet – także innych wtyczek). Naprawa jednym przyciskiem.
+	 */
+	public static function db_notice() {
+		if ( ! current_user_can( 'manage_options' ) || ! self::is_lejek_screen() ) {
+			return;
+		}
+		$c = Lejek_DB::postmeta_counter();
+		if ( ! $c['behind'] ) {
+			return;
+		}
+		?>
+		<div class="notice notice-error">
+			<p><strong>Lejek:</strong> licznik w tabeli bazy <code>wp_postmeta</code> (ustawienia stron, produktów, ankiet) jest przestawiony:
+				następny numer <?php echo (int) $c['auto_increment']; ?>, a największy istniejący <?php echo (int) $c['max_id']; ?>.
+				Przez to baza po cichu odrzuca część zapisów – także w edytorze i innych wtyczkach. Zdarza się to po przeniesieniu strony między serwerami.</p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="lejek_fix_postmeta">
+				<?php wp_nonce_field( 'lejek_fix_postmeta' ); ?>
+				<p><button type="submit" class="button button-primary">Napraw licznik</button>
+					<span class="description">Ustawia licznik za największym numerem. Nie zmienia ani nie usuwa żadnych danych.</span></p>
+			</form>
+		</div>
+		<?php
+	}
+
+	public static function fix_postmeta() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Brak uprawnień.', '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'lejek_fix_postmeta' );
+		$c = Lejek_DB::repair_postmeta_counter();
+		Lejek_Agent::log( 'Naprawiono licznik wp_postmeta', 'następny numer: ' . (int) $c['auto_increment'] . ', największy: ' . (int) $c['max_id'], wp_get_current_user()->user_login );
+		self::flash( $c['behind'] ? 'Nie udało się naprawić licznika – napisz do hostingu, że tabela wp_postmeta ma AUTO_INCREMENT mniejszy niż MAX(meta_id).' : 'Licznik naprawiony. Zapisy ustawień powinny teraz działać za każdym razem.', $c['behind'] ? 'error' : 'success' );
+		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : admin_url( 'admin.php?page=lejek-settings' ) );
+		exit;
 	}
 
 	public static function menu() {

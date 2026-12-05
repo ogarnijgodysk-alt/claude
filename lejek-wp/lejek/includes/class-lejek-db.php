@@ -173,6 +173,77 @@ class Lejek_DB {
 		update_option( 'lejek_db_version', self::VERSION, false );
 	}
 
+	/** Ostatni błąd bazy przy zapisie ustawień wpisu (do ostrzeżeń dla Claude i w panelu). */
+	public static $meta_error = '';
+
+	/**
+	 * Zapis ustawienia wpisu (post meta) ze sprawdzeniem w bazie. Na niektórych serwerach baza czasem odrzuca
+	 * nowe wiersze (np. przestawiony licznik AUTO_INCREMENT w tabeli wp_postmeta) i WordPress tego nie zgłasza.
+	 * Wtedy próbujemy ponownie (każda nieudana próba przesuwa licznik), najwyżej 6 razy.
+	 *
+	 * @return bool Czy wartość jest zapisana w bazie.
+	 */
+	public static function set_meta( $post_id, $key, $value ) {
+		global $wpdb;
+		$stored = maybe_serialize( $value );
+		for ( $i = 0; $i < 6; $i++ ) {
+			update_post_meta( $post_id, $key, is_string( $value ) ? wp_slash( $value ) : $value );
+			$db = $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s ORDER BY meta_id DESC LIMIT 1", $post_id, $key ) );
+			if ( null !== $db && (string) $db === (string) $stored ) {
+				return true;
+			}
+			if ( $wpdb->last_error ) {
+				self::$meta_error = $wpdb->last_error;
+			}
+			wp_cache_delete( $post_id, 'post_meta' );
+		}
+		return false;
+	}
+
+	/** Usunięcie ustawienia wpisu ze sprawdzeniem. */
+	public static function delete_meta( $post_id, $key ) {
+		global $wpdb;
+		delete_post_meta( $post_id, $key );
+		$left = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s", $post_id, $key ) );
+		if ( $left ) {
+			$wpdb->delete(
+				$wpdb->postmeta,
+				array(
+					'post_id'  => $post_id,
+					'meta_key' => $key, // phpcs:ignore WordPress.DB.SlowDBQuery
+				)
+			);
+		}
+		wp_cache_delete( $post_id, 'post_meta' );
+		return true;
+	}
+
+	/**
+	 * Stan licznika tabeli wp_postmeta. Gdy licznik jest mniejszy niż największy numer wiersza, baza odrzuca
+	 * część nowych zapisów (typowe po przeniesieniu strony między serwerami).
+	 */
+	public static function postmeta_counter() {
+		global $wpdb;
+		$max    = (int) $wpdb->get_var( "SELECT MAX(meta_id) FROM {$wpdb->postmeta}" );
+		$status = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->postmeta ) );
+		$auto   = $status && isset( $status->Auto_increment ) ? (int) $status->Auto_increment : 0; // phpcs:ignore WordPress.NamingConventions.ValidVariableName
+		$col    = $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM {$wpdb->postmeta} LIKE %s", 'meta_id' ) );
+		return array(
+			'max_id'         => $max,
+			'auto_increment' => $auto,
+			'has_auto'       => $col && isset( $col->Extra ) && false !== stripos( $col->Extra, 'auto_increment' ), // phpcs:ignore WordPress.NamingConventions.ValidVariableName
+			'behind'         => $auto > 0 && $auto <= $max,
+		);
+	}
+
+	/** Ustawia licznik wp_postmeta za największym numerem wiersza. */
+	public static function repair_postmeta_counter() {
+		global $wpdb;
+		$max = (int) $wpdb->get_var( "SELECT MAX(meta_id) FROM {$wpdb->postmeta}" );
+		$wpdb->query( "ALTER TABLE {$wpdb->postmeta} AUTO_INCREMENT = " . ( $max + 1 ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange
+		return self::postmeta_counter();
+	}
+
 	public static function maybe_upgrade() {
 		if ( get_option( 'lejek_db_version' ) !== self::VERSION ) {
 			self::install();

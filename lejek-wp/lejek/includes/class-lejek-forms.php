@@ -328,8 +328,9 @@ class Lejek_Forms {
 		return is_wp_error( $clean ) ? null : $clean;
 	}
 
+	/** @return bool Czy definicja jest zapisana w bazie. */
 	public static function save_def( $id, array $def ) {
-		update_post_meta( $id, self::META, wp_slash( wp_json_encode( $def, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) ) );
+		return Lejek_DB::set_meta( $id, self::META, wp_json_encode( $def, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
 	}
 
 	public static function question( array $def, $qid ) {
@@ -435,7 +436,9 @@ class Lejek_Forms {
 		if ( $new === $before ) {
 			return true;
 		}
-		update_post_meta( $id, self::HOOKS, $new );
+		if ( ! Lejek_DB::set_meta( $id, self::HOOKS, $new ) ) {
+			return new WP_Error( 'lejek_hooks', 'Baza nie zapisała adresów webhooków: ' . ( Lejek_DB::$meta_error ? Lejek_DB::$meta_error : 'brak opisu błędu' ) . '. Spróbuj ponownie.' );
+		}
 
 		$lines = array();
 		foreach ( array(
@@ -859,8 +862,8 @@ class Lejek_Forms {
 			$def = self::sanitize_def( $raw );
 			if ( is_wp_error( $def ) ) {
 				$errors[] = 'Definicja ankiety nie została zapisana: ' . ( null === $raw ? 'to nie jest poprawny JSON.' : $def->get_error_message() );
-			} else {
-				self::save_def( $post_id, $def );
+			} elseif ( ! self::save_def( $post_id, $def ) ) {
+				$errors[] = 'Baza nie zapisała definicji ankiety: ' . ( Lejek_DB::$meta_error ? Lejek_DB::$meta_error : 'brak opisu błędu' ) . '. Zapisz ponownie.';
 			}
 		}
 		if ( isset( $_POST['lejek_hooks_submit'], $_POST['lejek_hooks_booking'] ) ) {

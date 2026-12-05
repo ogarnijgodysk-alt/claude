@@ -20,6 +20,9 @@ class Lejek_Agent {
 	const MAX_FAILS = 20;  // błędnych prób z jednego IP na 15 minut
 	const RATE      = 120; // zapytań na minutę
 
+	/** Ostrzeżenie, gdy baza nie zapisała ustawienia strony. */
+	private static $meta_warning = '';
+
 	/** ID administratora, w którego imieniu działa klucz, gdy bieżące zapytanie przeszło weryfikację. */
 	private static $owner = 0;
 
@@ -346,6 +349,7 @@ class Lejek_Agent {
 				),
 				'permissions'     => $a['perms'],
 				'unfiltered_html' => current_user_can( 'unfiltered_html' ),
+				'db_postmeta'     => Lejek_DB::postmeta_counter(),
 			)
 		);
 	}
@@ -381,6 +385,9 @@ class Lejek_Agent {
 	private static function with_warning( array $out, $intended, $post ) {
 		if ( null !== $intended && $post->post_content !== $intended ) {
 			$out['warning'] = 'WordPress zmienił część kodu strony przy zapisie. Sprawdź stronę w przeglądarce.';
+		}
+		if ( self::$meta_warning ) {
+			$out['warning'] = trim( ( isset( $out['warning'] ) ? $out['warning'] . ' ' : '' ) . self::$meta_warning );
 		}
 		return $out;
 	}
@@ -467,10 +474,9 @@ class Lejek_Agent {
 			if ( null === $value ) {
 				continue;
 			}
-			if ( $value ) {
-				update_post_meta( $id, $conf[0], 1 );
-			} else {
-				delete_post_meta( $id, $conf[0] );
+			$ok = $value ? Lejek_DB::set_meta( $id, $conf[0], 1 ) : Lejek_DB::delete_meta( $id, $conf[0] );
+			if ( ! $ok ) {
+				self::$meta_warning = 'WordPress nie zapisał ustawienia „' . $param . '” mimo kilku prób (błąd bazy: ' . ( Lejek_DB::$meta_error ? Lejek_DB::$meta_error : 'brak opisu' ) . ').';
 			}
 		}
 	}
@@ -1067,7 +1073,9 @@ class Lejek_Agent {
 		if ( is_wp_error( $id ) ) {
 			return self::error( 'lejek_save', 'Nie udało się zapisać ankiety: ' . $id->get_error_message(), 500 );
 		}
-		Lejek_Forms::save_def( $id, $def );
+		if ( ! Lejek_Forms::save_def( $id, $def ) ) {
+			return self::error( 'lejek_save', 'Ankieta jest założona (#' . (int) $id . '), ale baza nie zapisała jej pytań: ' . ( Lejek_DB::$meta_error ? Lejek_DB::$meta_error : 'brak opisu błędu' ) . '. Spróbuj zapisać definicję ponownie.', 500 );
+		}
 		$post = get_post( $id );
 		self::log( 'Utworzono ankietę', sprintf( '„%s” (#%d, %s, %d pytań)', $post->post_title, $id, 'publish' === $post->post_status ? 'opublikowana' : 'szkic', count( $def['questions'] ) ) );
 		return self::respond( self::form_out( $post, true ), 201 );
@@ -1111,7 +1119,9 @@ class Lejek_Agent {
 			}
 		}
 		if ( $def ) {
-			Lejek_Forms::save_def( $post->ID, $def );
+			if ( ! Lejek_Forms::save_def( $post->ID, $def ) ) {
+				return self::error( 'lejek_save', 'Baza nie zapisała pytań ankiety: ' . ( Lejek_DB::$meta_error ? Lejek_DB::$meta_error : 'brak opisu błędu' ) . '. Spróbuj ponownie.', 500 );
+			}
 			$changed[] = 'pytania i ustawienia';
 		}
 		$post = get_post( $post->ID );

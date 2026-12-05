@@ -332,8 +332,17 @@
 			nodes.forEach(function (n) { if (n) { root.appendChild(n); } });
 		}
 
-		function done(title, lines) {
-			var nodes = [h('div', { 'class': 'lf-card lf-done' }, [h('div', { 'class': 'lf-check', 'aria-hidden': 'true', text: '✓' }), h('h2', { 'class': 'lf-q', text: title })].concat(lines.map(function (l) { return h('p', { 'class': 'lf-note', text: l }); })))];
+		/** Strona może ukryć elementy z klasą lejek-hide-when-booked, gdy termin jest już wybrany. */
+		function bookedState(on, detail) {
+			document.documentElement.classList.toggle('lejek-is-booked', !!on);
+			if (on) { try { root.dispatchEvent(new CustomEvent('lejek:booked', { bubbles: true, detail: detail || {} })); } catch (e) {} }
+		}
+
+		function done(title, lines, when, detail) {
+			bookedState(true, detail);
+			var card = [h('div', { 'class': 'lf-check', 'aria-hidden': 'true', text: '✓' }), h('h2', { 'class': 'lf-q', text: title })];
+			if (when) { card.push(h('p', { 'class': 'lf-when', text: when })); }
+			var nodes = [h('div', { 'class': 'lf-card lf-done' }, card.concat(lines.map(function (l) { return h('p', { 'class': 'lf-note', text: l }); })))];
 			if (data && data.lead && data.lead.booked && !changing) {
 				nodes.push(h('button', { type: 'button', 'class': 'lf-skip', text: 'Change time', on: { click: function () { changing = true; render(); } } }));
 			}
@@ -342,15 +351,19 @@
 
 		function booked() {
 			var b = data.lead.booked, ts = Math.floor(Date.parse(b.start_utc) / 1000);
-			var lines = [longLabel(ts) + (localTz ? ' (' + localTz.replace(/_/g, ' ') + ')' : ''), etLabel(ts) + ' for ' + L.host + '.'];
-			if (data.lead.phone_hint) { lines.push(L.host + ' will call you at ' + data.lead.phone_hint + '. Please keep your phone nearby.'); }
+			var when = fmt(ts, { weekday: 'long', month: 'long', day: 'numeric' }) + ' · ' + timeLabel(ts);
+			var zone = 'Your time' + (localTz ? ' (' + localTz.replace(/_/g, ' ') + ')' : '');
+			if (fmt(ts, { hour: 'numeric', minute: '2-digit' }) !== fmt(ts, { hour: 'numeric', minute: '2-digit' }, L.timezone)) { zone += ' · ' + etLabel(ts); }
+			var lines = [zone + '.'];
+			lines.push(L.host + ' will call you' + (data.lead.phone_hint ? ' at ' + data.lead.phone_hint : '') + ' – please keep your phone nearby.');
 			lines.push('A confirmation is on its way to your email.');
-			done('You’re booked!', lines);
+			done('You’re booked!', lines, when, { start: b.start_utc });
 		}
 
 		function render(message) {
 			if (!data) { return; }
 			if (data.lead.booked && !changing && !message) { booked(); return; }
+			bookedState(false);
 			var slots = data.slots || [];
 			var groups = {}, order = [];
 			slots.forEach(function (s) {
@@ -368,7 +381,7 @@
 						if (r.status === 200 && r.data.ok) {
 							data.lead = r.data.lead;
 							track('booking', events, token);
-							done('Got it!', [L.host + ' will call you as soon as possible' + (data.lead.phone_hint ? ' at ' + data.lead.phone_hint : '') + '. Please keep your phone nearby.']);
+							done('Got it!', [L.host + ' will call you as soon as possible' + (data.lead.phone_hint ? ' at ' + data.lead.phone_hint : '') + '. Please keep your phone nearby.'], '', { asap: true });
 						} else { asap.disabled = false; render(r.data.message); }
 					});
 				} } }, [phoneIcon(), h('span', { text: L.asap_label })]);

@@ -113,6 +113,9 @@ textarea.lf-input { font-size: 18px; resize: vertical; }
 .lf-card { max-width: 560px; padding: 22px 22px 18px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06); }
 .lf-check { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 22px; font-weight: 700; }
 .lf-note { margin: 6px 0 0; font-size: 15px; color: var(--lf-muted); }
+.lf-when { margin: 4px 0 6px; font-size: clamp(20px, 3vw, 24px); font-weight: 600; color: var(--lf-text); }
+/* Strona podziękowania: elementy do ukrycia, gdy klient już wybrał termin. */
+.lejek-is-booked .lejek-hide-when-booked { display: none !important; }
 
 @media (max-width: 600px) {
 	.lejek-form { padding: 36px 16px 56px; min-height: 80vh; }

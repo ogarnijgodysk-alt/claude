@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.4.2)
+# Lejek – wtyczka WordPress (wersja 0.4.3)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -206,6 +206,7 @@ przycisk „Call me as soon as possible”, e-mail z powiadomieniami.
 - Strona podziękowania: krótki kod `[lejek_booking]`. W ankiecie ustaw `booking: true` i `thankyou_page` (numer strony) –
   po wysłaniu ankiety klient trafia na tę stronę i wybiera godzinę. Bez `thankyou_page` kalendarz pokazuje się
   od razu w ankiecie.
+- Elementy strony z klasą `lejek-hide-when-booked` (np. nagłówek „wybierz termin”) chowają się, gdy klient wybierze godzinę.
 - Klient widzi godziny w swojej strefie czasowej. Po rezerwacji dostaje e-mail z potwierdzeniem i plikiem do kalendarza,
   a osoba dzwoniąca e-mail z odpowiedziami z ankiety.
 - **Link dla osoby, która dzwoni** (Lejek → Kalendarz → Utwórz link): umówione rozmowy, prośby o telefon,

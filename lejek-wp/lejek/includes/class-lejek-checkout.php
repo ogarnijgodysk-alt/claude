@@ -84,7 +84,7 @@ class Lejek_Checkout {
 
 		// Boty testujące skradzione karty otwierają setki kas. Klient poprawia błędy w karcie na stronie Stripe,
 		// więc ten limit go nie dotyczy.
-		if ( Lejek_Security::over_limit( 'checkout', (int) apply_filters( 'lejek_checkout_limit', self::LIMIT_PER_HOUR ) ) ) {
+		if ( Lejek_Security::over_limit( 'checkout', (int) apply_filters( 'lejek_checkout_limit', self::LIMIT_PER_HOUR ), HOUR_IN_SECONDS, 300 ) ) {
 			wp_die( esc_html__( 'Too many attempts. Please try again in a few minutes.', 'lejek' ), '', array( 'response' => 429, 'back_link' => true ) );
 		}
 

@@ -35,8 +35,15 @@ class Lejek_Frontend {
 	 * (wtyczki cache, Cloudflare), wyszukiwarek ani do innych stron przez nagłówek Referer.
 	 */
 	public static function thankyou_privacy() {
-		if ( ! self::session_param() ) {
+		$sid = self::session_param();
+		if ( ! $sid ) {
 			return;
+		}
+		// Gdy webhook się spóźnia, potwierdzamy płatność w Stripe już tutaj, przed nagłówkiem strony –
+		// wtedy numer sesji da się usunąć z adresu, zanim wczytają się piksele.
+		$post = get_queried_object();
+		if ( $post instanceof WP_Post && has_shortcode( $post->post_content, 'lejek_thankyou' ) ) {
+			self::order_for_session( $sid );
 		}
 		nocache_headers();
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
@@ -157,16 +164,7 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 		if ( ! $sid ) {
 			return '<div class="lejek-thankyou"><p>' . esc_html__( 'Thank you! If you just paid, check your email for the receipt.', 'lejek' ) . '</p></div>';
 		}
-		$mode  = 0 === strpos( $sid, 'cs_live_' ) ? 'live' : 'test';
-		$order = Lejek_Orders::get_by_session( $sid );
-		if ( ! $order && ! Lejek_Security::over_limit( 'thankyou', 30 ) ) {
-			// Webhook jeszcze nie dotarł: sprawdzamy płatność bezpośrednio w Stripe (z limitem, żeby nikt nie
-			// odpytywał Stripe w kółko losowymi numerami sesji).
-			$s = Lejek_Stripe::request( 'GET', 'checkout/sessions/' . rawurlencode( $sid ), array(), $mode );
-			if ( ! is_wp_error( $s ) && isset( $s['payment_status'] ) && in_array( $s['payment_status'], array( 'paid', 'no_payment_required' ), true ) ) {
-				$order = Lejek_Orders::create_from_session( $s, $mode );
-			}
-		}
+		$order = self::order_for_session( $sid );
 		if ( ! $order ) {
 			return '<div class="lejek-thankyou"><p>' . esc_html__( 'We are confirming your payment. Please refresh this page in a moment.', 'lejek' ) . '</p></div>';
 		}
@@ -206,6 +204,27 @@ if(window.clarity){clarity('set','lejek_page',cfg.slug||'other');clarity('set','
 
 		// data-clarity-mask: Clarity nie nagrywa imienia i e-maila klienta.
 		return '<div class="lejek-thankyou" data-clarity-mask="true">' . $html . '</div>' . self::purchase_script( $order );
+	}
+
+	/**
+	 * Zamówienie dla sesji Stripe. Gdy webhook jeszcze nie dotarł, sprawdza płatność bezpośrednio w Stripe
+	 * (z limitem, żeby nikt nie odpytywał Stripe w kółko losowymi numerami sesji). Wynik pamięta do końca zapytania.
+	 */
+	private static function order_for_session( $sid ) {
+		static $cache = array();
+		if ( array_key_exists( $sid, $cache ) ) {
+			return $cache[ $sid ];
+		}
+		$order = Lejek_Orders::get_by_session( $sid );
+		if ( ! $order && ! Lejek_Security::over_limit( 'thankyou', 30, HOUR_IN_SECONDS, 300 ) ) {
+			$mode = 0 === strpos( $sid, 'cs_live_' ) ? 'live' : 'test';
+			$s    = Lejek_Stripe::request( 'GET', 'checkout/sessions/' . rawurlencode( $sid ), array(), $mode );
+			if ( ! is_wp_error( $s ) && isset( $s['payment_status'] ) && in_array( $s['payment_status'], array( 'paid', 'no_payment_required' ), true ) ) {
+				$order = Lejek_Orders::create_from_session( $s, $mode );
+			}
+		}
+		$cache[ $sid ] = $order ? $order : null;
+		return $cache[ $sid ];
 	}
 
 	/** Opis subskrypcji dla klienta po angielsku, np. „$99.00 every 3 months”. */

@@ -363,6 +363,11 @@ class Lejek_Agent {
 		return $out;
 	}
 
+	/** Czy HTML zawiera kod, który WordPress wytnie użytkownikowi bez prawa do skryptów. */
+	private static function has_code( $html ) {
+		return (bool) preg_match( '/<(script|style|iframe|link|meta|object|embed|svg|base)\b|\son[a-z]+\s*=|javascript:/i', (string) $html );
+	}
+
 	/** Gdy WordPress zmienił zapisany kod strony, mówimy o tym zamiast udawać, że zapisało się dokładnie. */
 	private static function with_warning( array $out, $intended, $post ) {
 		if ( null !== $intended && $post->post_content !== $intended ) {
@@ -412,7 +417,7 @@ class Lejek_Agent {
 			return $html;
 		}
 		if ( null !== $html ) {
-			if ( ! current_user_can( 'unfiltered_html' ) && preg_match( '/<(script|style|iframe|link|meta|object|embed|svg|base)\b|\son[a-z]+\s*=|javascript:/i', $html ) ) {
+			if ( ! current_user_can( 'unfiltered_html' ) && self::has_code( $html ) ) {
 				if ( ! self::can( 'scripts' ) ) {
 					return self::perm_error( 'scripts' );
 				}
@@ -541,7 +546,17 @@ class Lejek_Agent {
 			return self::error( 'lejek_front', 'Strona główna nie może mieć hasła.', 409 );
 		}
 
-		$changed = array_keys( $f );
+		// Każdy zapis strony przepuszcza całą jej treść przez oczyszczanie WordPressa. Bez prawa do skryptów nawet
+		// zmiana samego tytułu wycięłaby z istniejącej strony znaczniki <script> i pokazała kod jako tekst.
+		if ( $f && ! isset( $f['post_content'] ) && ! current_user_can( 'unfiltered_html' ) && self::has_code( $post->post_content ) ) {
+			if ( ! self::can( 'scripts' ) ) {
+				return self::error( 'lejek_perm', 'Ta strona ma własny kod (skrypty lub style). Zapis bez zgody „Skrypty i style w stronach” by go uszkodził, więc nic nie zmieniłem. Zgodę włączysz w Lejek → Ustawienia → Połączenie z Claude.', 403 );
+			}
+			return self::error( 'lejek_unfiltered', 'Ta strona ma własny kod, a WordPress na tej stronie nie pozwala zapisywać skryptów. Zapis by go uszkodził, więc nic nie zmieniłem.', 409 );
+		}
+
+		$before_content = $post->post_content;
+		$changed        = array_keys( $f );
 		if ( $f ) {
 			$f['ID'] = $post->ID;
 			$r       = wp_update_post( wp_slash( $f ), true );
@@ -571,7 +586,7 @@ class Lejek_Agent {
 		}
 		$post = get_post( $post->ID );
 		self::log( 'Zmieniono stronę', sprintf( '„%s” (#%d): %s', $post->post_title, $post->ID, $labels ? implode( ', ', $labels ) : 'bez zmian' ) );
-		return self::respond( self::with_warning( self::page_out( $post ), isset( $f['post_content'] ) ? $f['post_content'] : null, $post ) );
+		return self::respond( self::with_warning( self::page_out( $post ), isset( $f['post_content'] ) ? $f['post_content'] : $before_content, $post ) );
 	}
 
 	public static function front_page( WP_REST_Request $req ) {

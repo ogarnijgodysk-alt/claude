@@ -460,7 +460,7 @@ class Lejek_Products {
 			<tr>
 				<th scope="row"><label for="lejek_price">Cena</label></th>
 				<td>
-					<input type="text" id="lejek_price" name="lejek_price" inputmode="decimal" class="small-text" value="<?php echo esc_attr( $price ? number_format( $price / 100, 2, '.', '' ) : '' ); ?>" placeholder="47.00">
+					<input type="text" id="lejek_price" name="lejek_price" inputmode="decimal" class="lejek-money" value="<?php echo esc_attr( $price ? number_format( $price / 100, 2, '.', '' ) : '' ); ?>" placeholder="47.00">
 					<select name="lejek_currency" aria-label="Waluta">
 						<?php foreach ( self::CURRENCIES as $c ) : ?>
 							<option value="<?php echo esc_attr( $c ); ?>" <?php selected( $cur, $c ); ?>><?php echo esc_html( strtoupper( $c ) ); ?></option>
@@ -483,7 +483,7 @@ class Lejek_Products {
 								<?php endforeach; ?>
 							</select></p>
 						<p><label>Opłata startowa
-							<input type="text" inputmode="decimal" name="lejek_setup_fee" class="small-text" value="<?php echo esc_attr( $setup ? number_format( $setup / 100, 2, '.', '' ) : '' ); ?>" placeholder="0.00"></label>
+							<input type="text" inputmode="decimal" name="lejek_setup_fee" class="lejek-money" value="<?php echo esc_attr( $setup ? number_format( $setup / 100, 2, '.', '' ) : '' ); ?>" placeholder="0.00"></label>
 							<span class="description">pobierana od razu przy zakupie; puste = bez opłaty startowej</span></p>
 						<p><label>Pierwsza płatność cykliczna po
 							<input type="number" min="0" max="730" name="lejek_trial_days" class="small-text" value="<?php echo esc_attr( (int) get_post_meta( $post->ID, '_lejek_trial_days', true ) ); ?>"> dniach</label>

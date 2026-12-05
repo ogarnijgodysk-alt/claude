@@ -39,3 +39,4 @@
 .lejek-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .lejek-perm { display: block; margin: 6px 0; }
 .lejek-log td { vertical-align: top; }
+.lejek-money { width: 8em; }

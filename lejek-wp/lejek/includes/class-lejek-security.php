@@ -62,7 +62,10 @@ class Lejek_Security {
 	 */
 	public static function client_ip() {
 		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$ip     = $remote;
+		if ( 0 === stripos( $remote, '::ffff:' ) && filter_var( substr( $remote, 7 ), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+			$remote = substr( $remote, 7 ); // Adres IPv4 zapisany jako IPv6.
+		}
+		$ip = $remote;
 		$is_cf  = false;
 		foreach ( self::CLOUDFLARE as $range ) {
 			if ( self::in_cidr( $remote, $range ) ) {
@@ -73,8 +76,11 @@ class Lejek_Security {
 		if ( $is_cf && self::header_ip( 'HTTP_CF_CONNECTING_IP' ) ) {
 			$ip = self::header_ip( 'HTTP_CF_CONNECTING_IP' );
 		} elseif ( $remote && ! filter_var( $remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+			// Serwer pośredniczący hostingu: X-Real-IP ustawia on sam (nadpisuje), a do X-Forwarded-For dopisuje
+			// adres na końcu – dlatego najpierw X-Real-IP, potem ostatni wpis X-Forwarded-For.
+			$real      = self::header_ip( 'HTTP_X_REAL_IP' );
 			$forwarded = self::header_ip( 'HTTP_X_FORWARDED_FOR', true );
-			$ip        = $forwarded ? $forwarded : ( self::header_ip( 'HTTP_X_REAL_IP' ) ? self::header_ip( 'HTTP_X_REAL_IP' ) : $remote );
+			$ip        = $real ? $real : ( $forwarded ? $forwarded : $remote );
 		}
 		return (string) apply_filters( 'lejek_client_ip', $ip, $remote );
 	}
@@ -82,24 +88,31 @@ class Lejek_Security {
 	/**
 	 * Liczy próbę i mówi, czy limit został przekroczony.
 	 *
-	 * @param string $bucket Nazwa limitu, np. 'checkout'.
-	 * @param int    $limit  Ile prób w oknie.
-	 * @param int    $window Długość okna w sekundach.
+	 * @param string $bucket  Nazwa limitu, np. 'checkout'.
+	 * @param int    $limit   Ile prób w oknie z jednego adresu klienta.
+	 * @param int    $window  Długość okna w sekundach.
+	 * @param int    $ceiling Twardy limit na adres połączenia (REMOTE_ADDR) – na wypadek, gdyby pośrednik
+	 *                        przepuszczał nagłówki od klienta. 0 = bez.
 	 */
-	public static function over_limit( $bucket, $limit, $window = HOUR_IN_SECONDS ) {
+	public static function over_limit( $bucket, $limit, $window = HOUR_IN_SECONDS, $ceiling = 0 ) {
 		$slot = (int) floor( time() / $window );
-		$key  = 'lejek_rl_' . $bucket . '_' . md5( self::client_ip() . '|' . $slot );
-		$n    = (int) get_transient( $key ) + 1;
+		$over = self::count( 'lejek_rl_' . $bucket . '_' . md5( self::client_ip() . '|' . $slot ), $window ) > $limit;
+		if ( $ceiling ) {
+			$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+			$over   = self::count( 'lejek_rlc_' . $bucket . '_' . md5( $remote . '|' . $slot ), $window ) > $ceiling || $over;
+		}
+		return $over;
+	}
+
+	private static function count( $key, $window ) {
+		$n = (int) get_transient( $key ) + 1;
 		set_transient( $key, $n, $window );
-		return $n > $limit;
+		return $n;
 	}
 
 	/** Limit dla całej strony (np. zapis wejść z wszystkich adresów razem). */
 	public static function over_global( $bucket, $limit, $window = MINUTE_IN_SECONDS ) {
-		$key = 'lejek_rlg_' . $bucket . '_' . (int) floor( time() / $window );
-		$n   = (int) get_transient( $key ) + 1;
-		set_transient( $key, $n, $window );
-		return $n > $limit;
+		return self::count( 'lejek_rlg_' . $bucket . '_' . (int) floor( time() / $window ), $window ) > $limit;
 	}
 
 	/* ---------- Ostrzeżenia ---------- */

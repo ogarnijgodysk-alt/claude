@@ -587,7 +587,9 @@ class Lejek_Forms {
 		if ( ! self::can_view( $post ) || ! self::def( $post->ID ) ) {
 			return self::fail( 'This form is not available.', 404 );
 		}
-		if ( Lejek_Security::over_limit( 'form_start', self::LIMIT_START, HOUR_IN_SECONDS, 300 ) || Lejek_Security::over_global( 'form_start', 120 ) ) {
+		// Limity liczymy na adres klienta. Bez wspólnego licznika dla całej strony: ktoś zasypujący ankietę
+		// zapytaniami nie może przez to zablokować jej prawdziwym klientom.
+		if ( Lejek_Security::over_limit( 'form_start', self::LIMIT_START ) ) {
 			return self::fail( 'Too many attempts. Please try again in a few minutes.', 429 );
 		}
 		$p   = self::json_params( $req );
@@ -694,7 +696,7 @@ class Lejek_Forms {
 
 	/** Zapis odpowiedzi w trakcie (żeby wiedzieć, na którym pytaniu ludzie rezygnują, i nie zgubić telefonu). */
 	public static function rest_save( WP_REST_Request $req ) {
-		if ( Lejek_Security::over_limit( 'form_save', self::LIMIT_SAVE, HOUR_IN_SECONDS, 3000 ) ) {
+		if ( Lejek_Security::over_limit( 'form_save', self::LIMIT_SAVE ) ) {
 			return self::fail( 'Too many attempts. Please try again in a few minutes.', 429 );
 		}
 		$p    = self::json_params( $req );
@@ -716,7 +718,7 @@ class Lejek_Forms {
 	}
 
 	public static function rest_submit( WP_REST_Request $req ) {
-		if ( Lejek_Security::over_limit( 'form_submit', self::LIMIT_SUBMIT, HOUR_IN_SECONDS, 300 ) ) {
+		if ( Lejek_Security::over_limit( 'form_submit', self::LIMIT_SUBMIT ) ) {
 			return self::fail( 'Too many attempts. Please try again in a few minutes.', 429 );
 		}
 		$p    = self::json_params( $req );

@@ -171,6 +171,10 @@ class Lejek_Calendar {
 		global $wpdb;
 		$s  = self::settings();
 		$ts = (int) $ts;
+		if ( $lead->spam ) {
+			// Zgłoszenie od bota: nie zajmuje miejsca. Odpowiadamy jak przy zajętej godzinie, żeby nie zdradzać filtra.
+			return new WP_Error( 'lejek_full', 'This time was just taken. Please pick another one.' );
+		}
 		if ( ! in_array( $ts, self::candidates(), true ) || self::is_blocked( $ts ) ) {
 			return new WP_Error( 'lejek_slot', 'This time is no longer available. Please pick another one.' );
 		}
@@ -212,6 +216,9 @@ class Lejek_Calendar {
 
 	/** Klient prosi o telefon od razu. Zapisujemy raz na 30 minut, żeby powtórne kliknięcia nie spamowały Michała. */
 	public static function asap( $lead ) {
+		if ( $lead->spam ) {
+			return; // Bot: bez powiadomień i bez wpisu.
+		}
 		if ( $lead->asap_at && time() - strtotime( $lead->asap_at . ' UTC' ) < 30 * MINUTE_IN_SECONDS ) {
 			return;
 		}
@@ -451,7 +458,7 @@ class Lejek_Calendar {
 	}
 
 	public static function rest_slots( WP_REST_Request $req ) {
-		if ( Lejek_Security::over_limit( 'booking_slots', 120, HOUR_IN_SECONDS, 1000 ) ) {
+		if ( Lejek_Security::over_limit( 'booking_slots', 120, HOUR_IN_SECONDS ) ) {
 			return Lejek_Forms::out(
 				array(
 					'ok'      => false,
@@ -480,7 +487,7 @@ class Lejek_Calendar {
 	}
 
 	public static function rest_book( WP_REST_Request $req ) {
-		if ( Lejek_Security::over_limit( 'booking_book', 20, HOUR_IN_SECONDS, 300 ) ) {
+		if ( Lejek_Security::over_limit( 'booking_book', 20, HOUR_IN_SECONDS ) ) {
 			return Lejek_Forms::out(
 				array(
 					'ok'      => false,
@@ -521,7 +528,7 @@ class Lejek_Calendar {
 	}
 
 	public static function rest_asap( WP_REST_Request $req ) {
-		if ( Lejek_Security::over_limit( 'booking_asap', 10, HOUR_IN_SECONDS, 200 ) ) {
+		if ( Lejek_Security::over_limit( 'booking_asap', 10, HOUR_IN_SECONDS ) ) {
 			return Lejek_Forms::out(
 				array(
 					'ok'      => false,
@@ -578,6 +585,9 @@ class Lejek_Calendar {
 			wp_die( 'Ten link jest nieaktualny. Poproś o nowy link do kalendarza.', '', array( 'response' => 403 ) );
 		}
 		if ( 'POST' === ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+			if ( Lejek_Security::over_limit( 'team_act', 300, HOUR_IN_SECONDS ) ) {
+				wp_die( 'Za dużo zmian w krótkim czasie. Spróbuj za kilka minut.', '', array( 'response' => 429 ) );
+			}
 			self::team_action( $token );
 			wp_safe_redirect( self::team_url( $token ) );
 			exit;
@@ -618,7 +628,6 @@ class Lejek_Calendar {
 				);
 			}
 			self::save_blocks( $blk );
-			Lejek_Agent::log( 'block' === $act ? 'Zablokowano godzinę' : 'Odblokowano godzinę', wp_date( 'd.m H:i', $ts, $tz ), $who );
 		} elseif ( 'block_day' === $act || 'unblock_day' === $act ) {
 			$date = isset( $_POST['date'] ) ? sanitize_text_field( wp_unslash( $_POST['date'] ) ) : '';
 			if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
@@ -679,7 +688,7 @@ class Lejek_Calendar {
 			$lead = Lejek_Leads::get( isset( $_POST['lead'] ) ? absint( $_POST['lead'] ) : 0 );
 			if ( $lead && $lead->booking_start ) {
 				self::cancel( $lead->id );
-				Lejek_Agent::log( 'Odwołano rozmowę', Lejek_Leads::full_name( $lead ), $who );
+				Lejek_Agent::log( 'Odwołano rozmowę', 'lead #' . (int) $lead->id, $who );
 			}
 		}
 		// phpcs:enable

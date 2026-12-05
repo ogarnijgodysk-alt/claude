@@ -574,7 +574,7 @@ class Lejek_Leads {
 		header( 'Content-Disposition: attachment; filename=lejek-leady-' . gmdate( 'Y-m-d' ) . '.csv' );
 		$out = fopen( 'php://output', 'w' );
 		fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-		fputcsv( $out, array_merge( array( 'Nr', 'Data', 'Ankieta', 'Imię', 'Nazwisko', 'E-mail', 'Telefon', 'Kwalifikacja', 'Spotkanie (ET)', 'Telefon od razu', 'Źródło', 'Kampania' ), array_values( $labels ) ) );
+		fputcsv( $out, array_map( array( __CLASS__, 'cell' ), array_merge( array( 'Nr', 'Data', 'Ankieta', 'Imię', 'Nazwisko', 'E-mail', 'Telefon', 'Kwalifikacja', 'Spotkanie (ET)', 'Telefon od razu', 'Źródło', 'Kampania' ), array_values( $labels ) ) ) );
 		foreach ( $rows as $l ) {
 			$a    = self::answers( $l );
 			$b    = Lejek_Calendar::describe( $l );

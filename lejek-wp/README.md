@@ -256,6 +256,17 @@ Co robi sama wtyczka:
   zmienia tylko zdarzenie z tego samego trybu (test / na żywo);
 - zmiany ustawień i kluczy trafiają do Dziennika zmian (bez wartości kluczy).
 
+### Ankiety i kalendarz – zabezpieczenia (od 0.4.0)
+
+- Limity prób liczone na adres klienta (start ankiety 30/h, wysłanie 15/h, rezerwacja 20/h). Nie ma wspólnego licznika
+  dla całej strony, więc ktoś zasypujący ankietę zapytaniami nie zablokuje jej prawdziwym klientom.
+- Zgłoszenia od botów (ukryte pole, zbyt szybkie wypełnienie) nie idą do Make, nie wysyłają e-maili i nie zajmują
+  miejsc w kalendarzu.
+- Limit osób na godzinę pilnuje baza (unikalne miejsce na godzinę) – nawet jednoczesne kliknięcia go nie przekroczą.
+- Przeglądarka nie dostaje adresów webhooków, reguł kwalifikacji ani pełnego numeru telefonu klienta.
+- Eksport CSV jest odporny na formuły w Excelu/Arkuszach (także w nagłówkach z treścią pytań).
+- Panel osoby dzwoniącej: tajny link (160 bitów), limit błędnych prób, bez ramek i nagłówka Referer, niewidoczny dla Google.
+
 ## Połączenie z Claude
 
 Claude działa na osobnym kluczu, bez hasła administratora.

@@ -230,6 +230,36 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(posts[1][1]["adset_id"], "S1")
         self.assertEqual(posts[1][1]["status"], "PAUSED")
 
+    def test_large_file_uploads_in_chunks(self):
+        import meta_ads.meta as metamod
+        path = os.path.join(tempfile.mkdtemp(), "duzy.mp4")
+        with open(path, "wb") as f:
+            f.write(b"x" * 25)
+        offsets = iter([(10, 20), (20, 25), (25, 25)])
+
+        def route(m, p, q):
+            if q.get("upload_phase") == "start":
+                return 200, {"upload_session_id": "S", "video_id": "V", "start_offset": "0", "end_offset": "10"}
+            if m == "POST" and p == "act_1/advideos" and q.get("upload_phase") == "finish":
+                return 200, {"success": True}
+            if m == "POST" and p == "act_1/advideos":
+                a, b = next(offsets)
+                return 200, {"start_offset": str(a), "end_offset": str(b)}
+            return 200, {}
+
+        t = FakeTransport(route)
+        old = metamod.RESUMABLE_FROM
+        metamod.RESUMABLE_FROM = 5
+        try:
+            acc = Account(Graph(transport=t, token=""), cfg(), sleep=lambda s: None)
+            self.assertEqual(acc.upload_video(path), "V")
+        finally:
+            metamod.RESUMABLE_FROM = old
+        phases = [q.get("upload_phase") for m, p, q in t.calls if m == "POST"]
+        self.assertEqual(phases[0], "start")
+        self.assertEqual(phases[-1], "finish")
+        self.assertEqual(len(phases), 5)  # start, 3 części, finish
+
     def test_drive_link(self):
         self.assertEqual(
             direct_download_url("https://drive.google.com/file/d/ABC123/view?usp=sharing"),

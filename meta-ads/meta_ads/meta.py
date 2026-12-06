@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -32,6 +33,7 @@ EVENT_TYPE = {
 # Kategoria konwersji niestandardowej dla kroków lejka. Meta wymaga, żeby reguła na zdarzeniu standardowym
 # (np. Purchase) miała jego kategorię (PURCHASE); poniższe są tylko dla zdarzeń niestandardowych.
 STEP_EVENT_TYPE = {"start": "OTHER", "qualified": "SUBMIT_APPLICATION", "booking": "SCHEDULE"}
+RESUMABLE_FROM = 40 * 1024 * 1024  # większe pliki idą w częściach (zwykła wysyłka zrywa się przy ~100 MB)
 STEP_CC_NAME = {
     "start": "Lejek: rozpoczęta ankieta (lejek_start)",
     "qualified": "Lejek: zakwalifikowana ankieta (lejek_qualified)",
@@ -181,6 +183,8 @@ class Account:
         if "://" in ref:
             # Meta sama pobiera film z adresu – plik nie przechodzi przez to środowisko.
             res = self.g.post(f"{self.act}/advideos", {"file_url": direct_download_url(ref), "name": title})
+        elif os.path.getsize(ref) > RESUMABLE_FROM:
+            res = {"id": self._upload_video_resumable(ref, title)}
         else:
             with open(ref, "rb") as f:
                 res = self.g.post_file(f"{self.act}/advideos", "source", os.path.basename(ref), f.read(), {"name": title})
@@ -188,6 +192,32 @@ class Account:
         if not vid:
             raise MetaError(f"Meta nie zwróciła ID filmu dla {ref}: {res}")
         self._video_cache[ref] = vid
+        return vid
+
+    def _upload_video_resumable(self, path, title, tries=5):
+        """Duże pliki: wysyłka w częściach (upload_phase start → transfer → finish), część ponawiana po zerwaniu."""
+        size = os.path.getsize(path)
+        start = self.g.post(f"{self.act}/advideos", {"upload_phase": "start", "file_size": size})
+        session, vid = start["upload_session_id"], start["video_id"]
+        so, eo = int(start["start_offset"]), int(start["end_offset"])
+        with open(path, "rb") as f:
+            while so < eo:
+                f.seek(so)
+                chunk = f.read(eo - so)
+                for attempt in range(tries):
+                    try:
+                        r = self.g.post_file(
+                            f"{self.act}/advideos", "video_file_chunk", "chunk", chunk,
+                            {"upload_phase": "transfer", "upload_session_id": session, "start_offset": so},
+                            content_type="application/octet-stream",
+                        )
+                        break
+                    except (urllib.error.URLError, ConnectionError, TimeoutError):
+                        if attempt == tries - 1:
+                            raise
+                        self.sleep(5 * (attempt + 1))
+                so, eo = int(r["start_offset"]), int(r["end_offset"])
+        self.g.post(f"{self.act}/advideos", {"upload_phase": "finish", "upload_session_id": session, "title": title})
         return vid
 
     def wait_for_video(self, video_id, timeout=900, every=10):

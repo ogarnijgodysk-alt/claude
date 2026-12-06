@@ -193,6 +193,43 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(t.calls[0][2]["file_url"], "https://cdn.example.com/film.mp4")
         self.assertEqual(acc.wait_for_video(vid), "https://t2")
 
+    def test_existing_library_video_into_existing_adset(self):
+        plan = {
+            "kampania": {"id": "C1"},
+            "zestawy": [{"id": "S1", "reklamy": [{
+                "nazwa": "Nowa", "film": "meta:12345", "tekst_glowny": "Hook", "naglowek": "H",
+                "przycisk": "APPLY_NOW", "link": "https://example.com/lp/",
+                "dodatkowe_kreacji": {"degrees_of_freedom_spec": {"creative_features_spec": {}}},
+            }]}],
+        }
+        bad = {"kampania": {"id": "C1"}, "zestawy": [{"id": "S1", "reklamy": [{
+            "nazwa": "Zła", "film": "meta:abc", "tekst_glowny": "x", "link": "https://example.com/"}]}]}
+        with self.assertRaises(planmod.PlanError):
+            planmod.validate(bad, cfg(), base_dir="/nonexistent")
+
+        def route(m, p, q):
+            if p == "12345":
+                return 200, {"status": {"video_status": "ready"}}
+            if p == "12345/thumbnails":
+                return 200, {"data": [{"uri": "https://thumb", "is_preferred": True}]}
+            if m == "POST":
+                return 200, {"id": "NEW"}
+            return 200, {}
+
+        t = FakeTransport(route)
+        acc = Account(Graph(transport=t, token=""), cfg(), sleep=lambda s: None)
+        norm, _ = planmod.validate(plan, cfg(), base_dir="/nonexistent")
+        res = planmod.execute(norm, acc, log=lambda *a: None)
+        self.assertEqual(res["errors"], [])
+        posts = [(p, q) for m, p, q in t.calls if m == "POST"]
+        self.assertEqual([p for p, _ in posts], ["act_1/adcreatives", "act_1/ads"])
+        story = json.loads(posts[0][1]["object_story_spec"])
+        self.assertEqual(story["video_data"]["video_id"], "12345")
+        self.assertEqual(story["video_data"]["call_to_action"]["type"], "APPLY_NOW")
+        self.assertIn("degrees_of_freedom_spec", posts[0][1])
+        self.assertEqual(posts[1][1]["adset_id"], "S1")
+        self.assertEqual(posts[1][1]["status"], "PAUSED")
+
     def test_drive_link(self):
         self.assertEqual(
             direct_download_url("https://drive.google.com/file/d/ABC123/view?usp=sharing"),

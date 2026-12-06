@@ -145,6 +145,28 @@ def cmd_wgraj(cfg, args):
     return 0
 
 
+def cmd_biblioteka(cfg, args):
+    _, account = _ctx(cfg)
+    vids = account.g.get_all(
+        f"{account.act}/advideos", {"fields": "id,title,length,created_time,status", "limit": 100}
+    )
+    q = (args.szukaj or "").lower()
+    shown = 0
+    for v in vids:
+        title = v.get("title") or ""
+        if q and q not in title.lower():
+            continue
+        st = (v.get("status") or {}).get("video_status", "?")
+        length = f"{float(v.get('length') or 0):.0f} s"
+        print(f"{v['id']}  {(v.get('created_time') or '')[:16]}  {length:>6}  {st:<10} {title}")
+        shown += 1
+        if shown >= args.ile:
+            break
+    if not shown:
+        print("Brak filmów" + (f" z „{args.szukaj}” w nazwie." if q else "."))
+    return 0
+
+
 def cmd_plan(cfg, args):
     data = planmod.load(args.plik)
     account = None
@@ -283,6 +305,9 @@ def main(argv=None):
     s = sub.add_parser("wgraj", help="wgrywa obrazy/filmy (plik albo URL) do biblioteki konta")
     s.add_argument("pliki", nargs="+")
     s.add_argument("--czekaj", action="store_true", help="czekaj na przetworzenie filmu")
+    s = sub.add_parser("biblioteka", help="filmy w bibliotece konta (najnowsze pierwsze); w planie użyjesz ich jako meta:<ID>")
+    s.add_argument("szukaj", nargs="?", help="fragment nazwy")
+    s.add_argument("--ile", type=int, default=30)
     s = sub.add_parser("plan", help="sprawdza plan reklam (JSON); z --wykonaj tworzy wszystko jako WSTRZYMANE")
     s.add_argument("plik")
     s.add_argument("--wykonaj", action="store_true")
@@ -303,7 +328,7 @@ def main(argv=None):
     args = p.parse_args(argv)
     cfg = Config.from_env()
     handlers = {
-        "sprawdz": cmd_sprawdz, "konto": cmd_konto, "lista": cmd_lista, "wgraj": cmd_wgraj, "plan": cmd_plan,
+        "sprawdz": cmd_sprawdz, "konto": cmd_konto, "lista": cmd_lista, "wgraj": cmd_wgraj, "biblioteka": cmd_biblioteka, "plan": cmd_plan,
         "podglad": cmd_podglad, "konwersje": cmd_konwersje, "raport": cmd_raport, "lejek": cmd_lejek, "api": cmd_api,
     }
     try:

@@ -45,7 +45,7 @@ def load(path):
 
 
 def _resolve(ref, base_dir):
-    if not ref or "://" in ref or os.path.isabs(ref):
+    if not ref or "://" in ref or os.path.isabs(ref) or ref.startswith("meta:"):
         return ref
     return os.path.normpath(os.path.join(base_dir, ref))
 
@@ -150,6 +150,10 @@ def validate(plan, cfg, *, base_dir=".", funnel_cc=None, max_budget=None, curren
             for ref, kind in ((obraz, "image"), (film, "video")):
                 if not ref:
                     continue
+                if ref.startswith("meta:"):
+                    if kind != "video" or not ref[5:].isdigit():
+                        errors.append(f"{w}: {ref} – „meta:<ID>” działa tylko dla filmu z biblioteki Meta (ID z cyfr).")
+                    continue
                 if "://" not in ref and not os.path.exists(ref):
                     errors.append(f"{w}: nie ma pliku {ref}.")
                 elif kind_of(ref) not in (kind, None):
@@ -248,9 +252,13 @@ def execute(norm, account, log=print):
         for ad in a["ads"]:
             try:
                 spec = dict(ad)
+                if (ad.get("video") or "").startswith("meta:"):
+                    spec["video_id"] = ad["video"][5:]
+                    log(f"  = film z biblioteki Meta {spec['video_id']}")
                 if ad.get("video"):
-                    spec["video_id"] = account.upload_video(ad["video"], ad["name"])
-                    log(f"  ↑ film {ad['video']} → {spec['video_id']}, czekam na przetworzenie…")
+                    if not spec.get("video_id"):
+                        spec["video_id"] = account.upload_video(ad["video"], ad["name"])
+                        log(f"  ↑ film {ad['video']} → {spec['video_id']}, czekam na przetworzenie…")
                     if ad.get("thumb"):
                         spec["thumb_hash"] = account.upload_image(ad["thumb"])
                     else:

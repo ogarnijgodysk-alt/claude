@@ -41,14 +41,16 @@ więc Lejek wie, z której kampanii przyszła ankieta. Starsze reklamy bez UTM l
 ### 1. Token Meta (klucz dostępu do konta reklamowego)
 
 1. [business.facebook.com/settings](https://business.facebook.com/settings) → **Użytkownicy → Użytkownicy systemowi → Dodaj**.
-   Nazwa np. `Claude`, rola **Administrator**.
-2. Przy tym użytkowniku: **Przypisz zasoby**:
-   - konto reklamowe – **Zarządzaj kampaniami** (pełna kontrola),
-   - strona na Facebooku – **Twórz reklamy** (albo pełna kontrola),
-   - piksel (Zbiory danych) – **Zarządzaj**.
+   Nazwa np. `Claude`, rola **Pracownik** (*Employee*).
+2. Przy tym użytkowniku: **Przypisz zasoby** – wszędzie tylko dostęp częściowy (*Partial access*), bez pełnej kontroli:
+   - konto reklamowe – **Manage campaigns (ads)** i **View performance**,
+   - strona na Facebooku – **Ads** i **Insights**,
+   - aplikacja (krok 3) – **Develop app**.
+   Piksela nie trzeba przypisywać: narzędzie widzi go przez konto reklamowe.
 3. Jeśli nie masz aplikacji: [developers.facebook.com/apps](https://developers.facebook.com/apps) → **Utwórz aplikację**
-   → typ **Business** → przypisz do swojego portfela firmowego. W ustawieniach aplikacji zostaw wyłączone
-   „Wymagaj klucza tajnego aplikacji”.
+   → przypadek użycia **Create & manage ads with Marketing API** → przypisz do swojego portfela firmowego.
+   W panelu aplikacji: *Customize use case* → **Add** przy `pages_manage_ads` (reszta jest domyślnie).
+   Aplikacji nie publikujesz. Rejestracja dewelopera wymaga potwierdzenia numeru telefonu albo karty (Meta Pay).
 4. Wróć do użytkownika systemowego → **Wygeneruj token** → wybierz aplikację → ważność **Nigdy**
    → uprawnienia tylko: `ads_management`, `ads_read`, `pages_show_list`, `pages_read_engagement`,
    `pages_manage_ads` → **Wygeneruj** → skopiuj. Token działa wyłącznie na zasobach przypisanych

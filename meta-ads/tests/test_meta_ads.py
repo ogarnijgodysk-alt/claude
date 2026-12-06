@@ -217,6 +217,10 @@ class FunnelConversionTests(unittest.TestCase):
         rule = json.loads(posts[1]["rule"])
         self.assertEqual(rule, {"and": [{"event": {"eq": "Purchase"}}, {"content_name": {"i_contains": "lejek_booking"}}]})
         self.assertEqual(posts[1]["event_source_id"], "PIX")
+        self.assertEqual(posts[1]["custom_event_type"], "PURCHASE")
+        t.calls.clear()
+        acc.create_funnel_conversions("LejekKrok")
+        posts = [q for m, p, q in t.calls if m == "POST"]
         self.assertEqual(posts[1]["custom_event_type"], "SCHEDULE")
 
 

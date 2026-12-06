@@ -18,6 +18,7 @@ EVENT_ACTIONS = {
     "Schedule": ["schedule_website", "schedule_total", "offsite_conversion.fb_pixel_schedule"],
     "SubmitApplication": ["submit_application_website", "submit_application_total"],
     "Contact": ["contact_website", "contact_total"],
+    "InitiateCheckout": ["offsite_conversion.fb_pixel_initiate_checkout", "initiate_checkout", "omni_initiated_checkout"],
 }
 EVENT_TYPE = {
     "Purchase": "PURCHASE",
@@ -26,8 +27,10 @@ EVENT_TYPE = {
     "Schedule": "SCHEDULE",
     "SubmitApplication": "SUBMIT_APPLICATION",
     "Contact": "CONTACT",
+    "InitiateCheckout": "INITIATED_CHECKOUT",
 }
-# Kategoria konwersji niestandardowej dla kroków lejka (widać ją w kolumnach Menedżera reklam).
+# Kategoria konwersji niestandardowej dla kroków lejka. Meta wymaga, żeby reguła na zdarzeniu standardowym
+# (np. Purchase) miała jego kategorię (PURCHASE); poniższe są tylko dla zdarzeń niestandardowych.
 STEP_EVENT_TYPE = {"start": "OTHER", "qualified": "SUBMIT_APPLICATION", "booking": "SCHEDULE"}
 STEP_CC_NAME = {
     "start": "Lejek: rozpoczęta ankieta (lejek_start)",
@@ -100,7 +103,7 @@ class Account:
                 self.act,
                 {
                     "fields": "id,name,currency,timezone_name,account_status,disable_reason,"
-                    "amount_spent,spend_cap,balance,business{id,name}"
+                    "amount_spent,spend_cap,balance"
                 },
             )
             self.g.currency = self._info.get("currency")
@@ -142,7 +145,7 @@ class Account:
                 {
                     "name": STEP_CC_NAME[step],
                     "event_source_id": self.cfg.pixel_id,
-                    "custom_event_type": STEP_EVENT_TYPE[step],
+                    "custom_event_type": EVENT_TYPE.get(event_name) or STEP_EVENT_TYPE[step],
                     "rule": rule,
                 },
             )

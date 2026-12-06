@@ -4,7 +4,7 @@ Narzędzie, przez które Claude:
 
 1. **przygotowuje reklamy** na Facebooka i Instagrama: pisze teksty, wgrywa banery i filmy, zakłada kampanię,
    zestawy reklam i reklamy. **Wszystko powstaje jako WSTRZYMANE.** Włączasz ręcznie w Menedżerze reklam.
-2. **2 razy dziennie robi raport**: ile poszło pieniędzy, ile osób wypełniło ankietę w Lejku, ile się umówiło,
+2. **na Twoje polecenie robi raport** („jak idą reklamy?”, „raport”): ile poszło pieniędzy, ile osób wypełniło ankietę w Lejku, ile się umówiło,
    ile to kosztuje i czy coś nie działa (odrzucone reklamy, piksel, Make, słaby CTR, przepalanie budżetu).
 
 Działa w Twoich sesjach Claude (przeglądarka, telefon, komputer), bo wszystkie korzystają z tego samego
@@ -78,10 +78,11 @@ i zapisuje w środowisku zmienne:
 
 `meta-ads/meta-ads konwersje --utworz` – trzy konwersje niestandardowe (start, kwalifikacja, umówienie).
 
-### 4. Raport 2 razy dziennie
+### 4. Raport
 
-Zadanie zaplanowane w Claude uruchamia raport rano i wieczorem (czas polski) i wysyła powiadomienie na telefon.
-Raport widać jako nową sesję w aplikacji Claude.
+Na polecenie w rozmowie z Claude („raport”, „jak idą reklamy?”). Automatyczny raport (zadanie zaplanowane
+„Raport reklam Meta”, 7:43 i 18:43 czasu polskiego) jest przygotowany, ale wyłączony – można go włączyć
+w zadaniach zaplanowanych albo prosząc Claude.
 
 ## Oficjalny konektor Meta (opcjonalnie, do pracy w czacie)
 

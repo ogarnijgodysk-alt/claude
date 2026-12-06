@@ -51,7 +51,15 @@ function fmt_size(int $b): string
 
 function valid_email(string $e): bool
 {
-    return strlen($e) <= 190 && filter_var($e, FILTER_VALIDATE_EMAIL) !== false;
+    if (strlen($e) > 190) {
+        return false;
+    }
+    if (filter_var($e, FILTER_VALIDATE_EMAIL) !== false) {
+        return true;
+    }
+    // Pragmatycznie akceptujemy też istniejące, formalnie niepoprawne adresy, które działają u dostawców
+    // (np. „imie.@wp.pl” albo podwójna kropka), bez spacji, cudzysłowów, nawiasów i znaków sterujących.
+    return preg_match('/^[A-Za-z0-9._%+\-\']+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$/D', $e) === 1;
 }
 
 function url(string $path = '/'): string

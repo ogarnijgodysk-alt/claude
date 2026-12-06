@@ -147,5 +147,8 @@ ok(str_contains($m, 'From: "Ogarnij Go, akademia" <k@x.pl>'), 'nazwa nadawcy z p
 same(Access::status(date('Y-m-d', strtotime('+3 days')))['days'], 3, 'dni do końca bez błędu strefy');
 same(Uploads::verify('/dev/null', 'webp', 'image/webp'), 'image/webp', 'webp');
 
+ok(valid_email('imie.@wp.pl') && valid_email('a..b@wp.pl') && valid_email('jan.kowalski@example.com'), 'adresy z kropką przed @ i podwójną kropką są akceptowane');
+ok(!valid_email('a b@x.pl') && !valid_email("a\r\nBcc: x@y.pl@x.pl") && !valid_email('a"b@x.pl') && !valid_email('@x.pl') && !valid_email('abc') && !valid_email('a@b'), 'wstrzyknięcia i śmieci odrzucone');
+
 echo "\nTesty: $pass OK, $fail błędów\n";
 exit($fail ? 1 : 0);

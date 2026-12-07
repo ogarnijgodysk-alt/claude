@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.4.6)
+# Lejek – wtyczka WordPress (wersja 0.4.7)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -193,7 +193,7 @@ na adres z Ustawień. Claude może ustawić te adresy sam, jeśli włączysz mu 
 
 Zgłoszenie ma format Fillout: `formId`, `formName`, `submission.questions[]` (`id`, `name`, `type`, `value`),
 `submission.urlParameters` (utm), `submission.scheduling` (termin rozmowy). Dodatkowo pole `lejek`: `event`
-(`submit` / `booking` / `asap`), `lead_id`, `qualified`, `first_name`, `last_name`, `email`, `phone` (format +1…),
+(`submit` / `booking` / `asap` / `nobooking`), `lead_id`, `qualified`, `first_name`, `last_name`, `email`, `phone` (format +1…),
 `booking` (`start_utc`, `label_et`, `label_pl`), `asap`, `source`, `campaign`, `lead_url`.
 Nagłówek `X-Lejek-Signature: sha256=…` to podpis HMAC treści (sekret widać w ankiecie w panelu).
 
@@ -208,6 +208,7 @@ przycisk „Call me as soon as possible”, e-mail z powiadomieniami.
   od razu w ankiecie.
 - Elementy strony z klasą `lejek-hide-when-booked` (np. nagłówek „wybierz termin”) chowają się, gdy klient wybierze godzinę.
 - Przeglądarka klienta pamięta jego zgłoszenie przez 14 dni (od 0.4.4): gdy wróci na stronę z kalendarzem, widzi potwierdzenie z datą, a karta przeglądarki ma tytuł „You’re booked!”. Na innym urządzeniu wraca z linku w mailu z potwierdzeniem.
+- Gdy klient 30 minut po ankiecie nie wybierze terminu ani nie poprosi o telefon, na adresy „po umówieniu spotkania” idzie zdarzenie `nobooking` (od 0.4.7) – np. przypomnienie na Telegram dla osoby, która dzwoni. Zaplanowane zadania WordPress uruchamia przy ruchu na stronie, więc przy bardzo małym ruchu może przyjść trochę później.
 - Elementy z klasą `lejek-show-when-booked` (np. film) pokazują się dopiero po wyborze terminu albo „Call me ASAP” (od 0.4.5).
 - Ktoś, kto wejdzie na tę stronę bez ankiety (sam link), nie widzi „wybierz termin”, tylko przycisk „Start your application”. Wtyczka sama znajduje stronę z ankietą, która prowadzi na tę stronę. Inny adres: `[lejek_booking apply="/adres-ankiety/"]`.
 - Klient widzi godziny w swojej strefie czasowej. Po rezerwacji dostaje e-mail z potwierdzeniem i plikiem do kalendarza,

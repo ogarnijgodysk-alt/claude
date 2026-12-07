@@ -14,6 +14,7 @@ class Lejek_Leads {
 
 	public static function init() {
 		add_action( 'lejek_hook_retry', array( __CLASS__, 'retry' ), 10, 4 );
+		add_action( 'lejek_nobooking_check', array( __CLASS__, 'nobooking_check' ) );
 		add_action( 'lejek_cleanup', array( __CLASS__, 'cleanup' ) );
 		add_action( 'admin_post_lejek_leads_export', array( __CLASS__, 'handle_export' ) );
 		add_action( 'admin_post_lejek_lead_resend', array( __CLASS__, 'handle_resend' ) );
@@ -219,7 +220,33 @@ class Lejek_Leads {
 		);
 	}
 
-	/** Adresy webhooków dla zdarzenia: „submit” (nowy lead) albo „booking”/„asap” (spotkanie). */
+	/** Po tylu minutach od ankiety bez wybranego terminu idzie zdarzenie „nobooking” (filtr lejek_nobooking_minutes, 0 = wyłączone). */
+	const NOBOOKING_MINUTES = 30;
+
+	public static function schedule_nobooking( $lead ) {
+		$minutes = (int) apply_filters( 'lejek_nobooking_minutes', self::NOBOOKING_MINUTES );
+		if ( $minutes > 0 ) {
+			wp_schedule_single_event( time() + $minutes * MINUTE_IN_SECONDS, 'lejek_nobooking_check', array( (int) $lead->id ) );
+		}
+	}
+
+	/**
+	 * Klient wysłał ankietę, ale po 30 minutach nie wybrał terminu ani nie poprosił o telefon:
+	 * zdarzenie „nobooking” idzie na adresy „po umówieniu spotkania” (np. przypomnienie dla osoby, która dzwoni).
+	 */
+	public static function nobooking_check( $lead_id ) {
+		$lead = self::get( (int) $lead_id );
+		if ( ! $lead || $lead->spam || 'complete' !== $lead->status || ! empty( $lead->booking_start ) || ! empty( $lead->asap_at ) ) {
+			return;
+		}
+		$post = get_post( $lead->form_id );
+		if ( ! $post || 'publish' !== $post->post_status ) {
+			return;
+		}
+		self::send( $lead, 'nobooking' );
+	}
+
+	/** Adresy webhooków dla zdarzenia: „submit” (nowy lead) albo „booking”/„asap”/„nobooking” (spotkanie albo jego brak). */
 	private static function urls_for( $lead, $event ) {
 		$h = Lejek_Forms::hooks( $lead->form_id );
 		return 'submit' === $event ? $h['submit'] : $h['booking'];

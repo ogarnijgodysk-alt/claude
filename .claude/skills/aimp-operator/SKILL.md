@@ -96,7 +96,7 @@ na stronie podziękowania (zmienne `{first_name}`, `{amount}`, `{product}`, `{em
 | Stara strona OptimizePress z Klarą i Fillout (lejek OP 3292) | – | `/ai/ai-clone-agent/application/` → przekierowanie na `/ai-clone-agent-application/` |
 | Produkt testowy $1 (zużyty, nie ruszać) | 3409 | `test-1-usd` |
 
-Leady z ankiety 3393 idą do Make (scenariusz CRM + Telegram). OptimizePress jest jeszcze włączony i wstawia piksel
+Leady z ankiety 3393 idą do Make (scenariusz 9004227: CRM Michała + SMS Quo + Telegram; zdarzenia submit / booking / asap / nobooking – to ostatnie 30 min po ankiecie bez terminu, przypomnienie dla Michała). Leady z Klary (Tavus) – scenariusz 7937945, też do CRM Michała. OptimizePress jest jeszcze włączony i wstawia piksel
 Meta 1444173683511020 – nie dodawaj drugiego kodu piksela.
 
 ## Ograniczenia

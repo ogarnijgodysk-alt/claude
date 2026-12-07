@@ -758,6 +758,9 @@ class Lejek_Forms {
 			$lead = Lejek_Leads::get( $lead->id );
 			if ( ! $lead->spam && 'publish' === $post->post_status ) {
 				Lejek_Leads::send( $lead, 'submit' );
+				if ( $def['booking'] ) {
+					Lejek_Leads::schedule_nobooking( $lead );
+				}
 			}
 		}
 

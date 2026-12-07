@@ -126,6 +126,7 @@ class Lejek_Forms {
 				'name'      => 'Purchase',
 				'currency'  => 'USD',
 				'start'     => 0,
+				'complete'  => 0,
 				'qualified' => 0,
 				'booking'   => 0,
 			),
@@ -299,6 +300,7 @@ class Lejek_Forms {
 			'name'      => in_array( $name, self::EVENTS, true ) ? $name : 'Purchase',
 			'currency'  => preg_match( '/^[A-Z]{3}$/', $currency ) ? $currency : 'USD',
 			'start'     => self::amount( isset( $ev['start'] ) ? $ev['start'] : 0 ),
+			'complete'  => self::amount( isset( $ev['complete'] ) ? $ev['complete'] : 0 ),
 			'qualified' => self::amount( isset( $ev['qualified'] ) ? $ev['qualified'] : 0 ),
 			'booking'   => self::amount( isset( $ev['booking'] ) ? $ev['booking'] : 0 ),
 		);
@@ -810,6 +812,7 @@ class Lejek_Forms {
 			<p class="lejek-muted">
 				Zdarzenia piksela (<?php echo esc_html( $def['events']['name'] . ', ' . $def['events']['currency'] ); ?>):
 				start <?php echo esc_html( (string) $def['events']['start'] ); ?> ·
+				wysłanie <?php echo esc_html( (string) ( isset( $def['events']['complete'] ) ? $def['events']['complete'] : 0 ) ); ?> ·
 				kwalifikacja <?php echo esc_html( (string) $def['events']['qualified'] ); ?> ·
 				spotkanie <?php echo esc_html( (string) $def['events']['booking'] ); ?>.
 				Kalendarz po ankiecie: <?php echo $def['booking'] ? 'tak' : 'nie'; ?>.

@@ -178,7 +178,7 @@ publikuje po Twoim OK. W panelu: **Lejek → Ankiety** (podgląd pytań, wyniki 
 - **Szkic** widzi tylko zalogowany administrator; zgłoszenia ze szkicu zapisują się, ale nie idą do Make
   i nie wysyłają zdarzeń do piksela Meta.
 - **Zdarzenia piksela Meta** (ustawiane w ankiecie, np. Purchase w USD): przy rozpoczęciu ankiety, po wysłaniu
-  z kwalifikującą odpowiedzią (np. budżet od $500) i po umówieniu rozmowy lub prośbie o telefon. Każde zdarzenie
+  ankiety przez każdego (`complete`, od 0.4.7), po wysłaniu z kwalifikującą odpowiedzią (np. budżet od $500) i po umówieniu rozmowy lub prośbie o telefon. Każde zdarzenie
   leci raz na osobę. Uwaga: Meta pokazuje te kwoty jako przychód, więc ROAS w reklamach jest zawyżony.
   Piksel musi być na stronie (Lejek → Ustawienia → ID piksela i „Wstaw kod piksela”).
 - **Clarity** nie nagrywa wpisywanych danych (imię, e-mail, telefon są maskowane).
@@ -364,7 +364,7 @@ Adresy (dla Claude), nagłówek `X-Lejek-Token: lejek_…`:
 Definicja ankiety (`definition`): `cover` (`title`, `subtitle`, `button`), `questions[]` (`id`, `type`
 choice/text/email/phone/textarea, `label`, `caption`, `placeholder`, `required`, `options` dla choice,
 `field` first_name/last_name/email/phone), `submit_label`, `consent`, `ending` (`title`, `subtitle`),
-`qualify` (`question`, `options`), `events` (`name`, `currency`, `start`, `qualified`, `booking`),
+`qualify` (`question`, `options`), `events` (`name`, `currency`, `start`, `complete`, `qualified`, `booking`),
 `booking`, `thankyou_page`, `accent` (#rrggbb).
 
 Nowa strona domyślnie jest szkicem i „pustą stroną”. Nowy produkt domyślnie jest ukryty (`draft`).

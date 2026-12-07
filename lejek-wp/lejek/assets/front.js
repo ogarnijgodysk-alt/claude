@@ -295,6 +295,7 @@
 					return;
 				}
 				var token = st.token;
+				track('complete', def.events, token);
 				if (r.data.qualified) { track('qualified', def.events, token); }
 				store(key, null);
 				rememberLead(token);

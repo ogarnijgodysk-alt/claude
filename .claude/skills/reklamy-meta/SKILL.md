@@ -43,7 +43,9 @@ Gdy wartości w Lejku są 0, Lejek nic nie wysyła do Meta – powiedz o tym uż
    `https://aimodelspartners.com/?lejek_form=real-estate-application`), budżet dzienny, kraj i grupa odbiorców,
    język reklam, kreacje (pliki w repozytorium/sesji, adresy URL – np. film z HeyGen – albo do przygotowania).
 2. Napisz teksty: dla każdej reklamy tekst główny (pierwsze ~125 znaków musi nieść hak), nagłówek do 40 znaków,
-   opcjonalny opis, przycisk. Dla testów A/B rób 2–3 warianty jako osobne reklamy w tym samym zestawie.
+   opcjonalny opis, przycisk. Domyślnie dodawaj opcje tekstu (`warianty_tekstu`, `warianty_naglowka`,
+   `warianty_opisu`, do 5 łącznie) – użytkownik ich oczekuje. Nagłówki mają być zrozumiałe bez filmu (4–6 słów),
+   nie dwuwyrazowe hasła. Różne filmy/kąty = osobne reklamy w tym samym zestawie.
 3. Zapisz plan w `meta-ads/plany/<data>-<nazwa>.json` (format: `meta-ads/przyklady/plan.json`, pola w README).
    Do istniejącej kampanii/zestawu: `"id"` zamiast tworzenia.
 4. `meta-ads/meta-ads plan <plik>` – test bez tworzenia. Pokaż użytkownikowi podsumowanie (kampania, zestawy,

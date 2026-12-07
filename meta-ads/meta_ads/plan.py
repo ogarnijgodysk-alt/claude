@@ -173,6 +173,19 @@ def validate(plan, cfg, *, base_dir=".", funnel_cc=None, max_budget=None, curren
                 warnings.append(f"{w}: tekst_glowny ma {len(text)} znaków – na telefonie widać ok. 125 przed „Więcej”.")
             if len(r.get("naglowek") or "") > 40:
                 warnings.append(f"{w}: nagłówek ma {len(r['naglowek'])} znaków – zalecane do 40.")
+            options = {}
+            for key, field, main in (
+                ("bodies", "warianty_tekstu", text),
+                ("titles", "warianty_naglowka", r.get("naglowek")),
+                ("descriptions", "warianty_opisu", r.get("opis")),
+            ):
+                more = [v for v in (r.get(field) or []) if v and v != main]
+                if not more:
+                    continue
+                every = ([main] if main else []) + more
+                if len(every) > 5:
+                    errors.append(f"{w}: {field} – razem z główną wersją maks. 5 (jest {len(every)}).")
+                options[key] = every
             q = urllib.parse.urlparse(link).query
             if "utm_" in q:
                 warnings.append(f"{w}: link ma już utm_ – narzędzie i tak doda swoje UTM (url_tags).")
@@ -187,6 +200,7 @@ def validate(plan, cfg, *, base_dir=".", funnel_cc=None, max_budget=None, curren
                 link=link,
                 url_tags=r.get("utm") or cfg.utm_tags,
                 extra=r.get("dodatkowe_kreacji") or {},
+                text_options=options,
             )
             a["ads"].append(ad)
         if not a["ads"]:

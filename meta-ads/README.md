@@ -110,6 +110,9 @@ meta-ads/meta-ads api GET act_123/campaigns fields=name,status   # dowolne zapyt
 Przykład planu: [`przyklady/plan.json`](przyklady/plan.json). Pola reklamy: `nazwa`, `obraz` albo `film`
 (plik albo adres URL; film z adresu Meta pobiera sama, np. link z HeyGen), opcjonalnie `miniatura`,
 `tekst_glowny`, `naglowek`, `opis`, `przycisk` (`APPLY_NOW`, `LEARN_MORE`, `BOOK_NOW`, …), `link`.
+Opcje tekstu jak w Menedżerze reklam („Add text/headline option”): `warianty_tekstu`, `warianty_naglowka`,
+`warianty_opisu` – listy dodatkowych wersji (razem z główną maks. 5 każdego rodzaju); Meta sama dobiera najlepsze.
+Film już wgrany do biblioteki Meta: `"film": "meta:<ID filmu>"` (lista: `meta-ads biblioteka`).
 Zestaw: `budzet_dzienny`, `kraje`, `wiek_od`, `wiek_do`, `plec`, `advantage_plus`,
 `optymalizacja` (`PURCHASE`, `WARTOSC` – najwyższa wartość, `lejek_booking`, `lejek_qualified`),
 albo `id` istniejącego zestawu, żeby tylko dołożyć do niego reklamy. Kampania: `nazwa`, `cel`,

@@ -230,6 +230,39 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(posts[1][1]["adset_id"], "S1")
         self.assertEqual(posts[1][1]["status"], "PAUSED")
 
+    def test_text_headline_description_options(self):
+        ad = {"nazwa": "Opcje", "film": "meta:12345", "tekst_glowny": "T1", "naglowek": "H1", "opis": "D1",
+              "warianty_tekstu": ["T2", "T3"], "warianty_naglowka": ["H2"], "warianty_opisu": ["D2"],
+              "przycisk": "APPLY_NOW", "link": "https://example.com/lp/"}
+        too_many = dict(ad, warianty_naglowka=["a", "b", "c", "d", "e"])
+        with self.assertRaises(planmod.PlanError):
+            planmod.validate({"kampania": {"id": "C1"}, "zestawy": [{"id": "S1", "reklamy": [too_many]}]},
+                             cfg(), base_dir="/nonexistent")
+
+        def route(m, p, q):
+            if p == "12345":
+                return 200, {"status": {"video_status": "ready"}}
+            if p == "12345/thumbnails":
+                return 200, {"data": [{"uri": "https://thumb", "is_preferred": True}]}
+            return 200, {"id": "NEW"} if m == "POST" else {}
+
+        t = FakeTransport(route)
+        acc = Account(Graph(transport=t, token=""), cfg(), sleep=lambda s: None)
+        norm, _ = planmod.validate({"kampania": {"id": "C1"}, "zestawy": [{"id": "S1", "reklamy": [ad]}]},
+                                   cfg(), base_dir="/nonexistent")
+        planmod.execute(norm, acc, log=lambda *a: None)
+        creative = next(q for m, p, q in t.calls if p == "act_1/adcreatives")
+        feed = json.loads(creative["asset_feed_spec"])
+        self.assertEqual(feed["optimization_type"], "DEGREES_OF_FREEDOM")
+        self.assertEqual([b["text"] for b in feed["bodies"]], ["T1", "T2", "T3"])
+        self.assertEqual([b["text"] for b in feed["titles"]], ["H1", "H2"])
+        self.assertEqual([b["text"] for b in feed["descriptions"]], ["D1", "D2"])
+
+        acc.replace_creative("AD1", "CR2")
+        m, p, q = t.calls[-1]
+        self.assertEqual((m, p), ("POST", "AD1"))
+        self.assertNotIn("status", q)
+
     def test_large_file_uploads_in_chunks(self):
         import meta_ads.meta as metamod
         path = os.path.join(tempfile.mkdtemp(), "duzy.mp4")

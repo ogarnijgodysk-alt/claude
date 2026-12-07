@@ -309,8 +309,18 @@ class Account:
         params = {"name": spec["name"], "object_story_spec": story}
         if spec.get("url_tags"):
             params["url_tags"] = spec["url_tags"]
+        if spec.get("text_options"):
+            # „Opcje tekstu” z Menedżera reklam: do 5 wersji tekstu, nagłówka i opisu, Meta dobiera najlepsze.
+            feed = {"optimization_type": "DEGREES_OF_FREEDOM"}
+            for key, values in spec["text_options"].items():
+                feed[key] = [{"text": v} for v in values]
+            params["asset_feed_spec"] = feed
         params.update(spec.get("extra") or {})
         return self.g.post(f"{self.act}/adcreatives", params)["id"]
+
+    def replace_creative(self, ad_id, creative_id):
+        """Podmienia kreację w istniejącej reklamie (status reklamy się nie zmienia)."""
+        return self.g.post(ad_id, {"creative": {"creative_id": creative_id}})
 
     def create_ad(self, adset_id, name, creative_id):
         return self.g.post(

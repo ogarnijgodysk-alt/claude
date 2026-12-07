@@ -189,9 +189,43 @@ class Lejek_DB {
 		foreach ( array( 'session_id', 'lejek_lead', 'lejek_team', 'lejek_form', 'lejek_checkout' ) as $param ) {
 			$ours = $ours || isset( $_GET[ $param ] );
 		}
+		$ours = $ours || false !== stripos( $uri, '/kalendarzmichal' );
 		// phpcs:enable
 		if ( $ours && ! defined( 'DONOTCACHEDB' ) ) {
 			define( 'DONOTCACHEDB', true );
+		}
+	}
+
+	/**
+	 * Ustawienie prosto z bazy, z pominięciem pamięci podręcznej obiektów (Redis / W3 Total Cache). Zmiana zapisana
+	 * w panelu bywała widoczna na stronie dopiero po kilku minutach – link do kalendarza „był nieaktualny”, a bot
+	 * nie widział nowego klucza. Dla małych ustawień kalendarza i bota czytamy więc zawsze z bazy.
+	 */
+	public static function opt( $name, $default = array() ) {
+		global $wpdb;
+		$raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", $name ) );
+		return null === $raw ? $default : maybe_unserialize( $raw );
+	}
+
+	/** Zapis ustawienia z wyczyszczeniem pamięci podręcznej (także przy wartości takiej jak nieaktualna w cache). */
+	public static function opt_set( $name, $value ) {
+		self::forget_opt( $name );
+		update_option( $name, $value, false );
+		self::forget_opt( $name );
+	}
+
+	public static function opt_delete( $name ) {
+		self::forget_opt( $name );
+		delete_option( $name );
+		self::forget_opt( $name );
+	}
+
+	private static function forget_opt( $name ) {
+		wp_cache_delete( $name, 'options' );
+		$not = wp_cache_get( 'notoptions', 'options' );
+		if ( is_array( $not ) && isset( $not[ $name ] ) ) {
+			unset( $not[ $name ] );
+			wp_cache_set( 'notoptions', $not, 'options' );
 		}
 	}
 

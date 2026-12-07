@@ -104,6 +104,12 @@ class Lejek_Security {
 		return $over;
 	}
 
+	/** Czy limit jest już przekroczony (bez liczenia tej próby). */
+	public static function blocked( $bucket, $limit, $window = HOUR_IN_SECONDS ) {
+		$slot = (int) floor( time() / $window );
+		return (int) get_transient( 'lejek_rl_' . $bucket . '_' . md5( self::client_ip() . '|' . $slot ) ) > $limit;
+	}
+
 	private static function count( $key, $window ) {
 		$n = (int) get_transient( $key ) + 1;
 		set_transient( $key, $n, $window );

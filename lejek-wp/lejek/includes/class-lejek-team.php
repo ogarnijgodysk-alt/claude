@@ -45,7 +45,7 @@ class Lejek_Team {
 	/* ---------- Ustawienia: Zoom (scenariusz Make) i webhooki zmian w kalendarzu ---------- */
 
 	public static function cfg() {
-		$c = get_option( self::OPTION, array() );
+		$c = Lejek_DB::opt( self::OPTION, array() );
 		$c = wp_parse_args(
 			is_array( $c ) ? $c : array(),
 			array(
@@ -116,7 +116,7 @@ class Lejek_Team {
 		if ( $new === $c ) {
 			return true;
 		}
-		update_option( self::OPTION, $new, false );
+		Lejek_DB::opt_set( self::OPTION, $new );
 		Lejek_Agent::log( 'Zmieniono Zoom / webhooki kalendarza', implode( '; ', $lines ), $who );
 		$to = Lejek_Settings::get( 'notify_email' );
 		if ( $to ) {

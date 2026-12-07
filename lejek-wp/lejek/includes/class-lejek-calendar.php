@@ -43,7 +43,7 @@ class Lejek_Calendar {
 	}
 
 	public static function settings() {
-		$s = get_option( self::OPTION, array() );
+		$s = Lejek_DB::opt( self::OPTION, array() );
 		$s = wp_parse_args( is_array( $s ) ? $s : array(), self::defaults() );
 		if ( '' === $s['company'] ) {
 			$s['company'] = get_bloginfo( 'name' );
@@ -98,7 +98,7 @@ class Lejek_Calendar {
 	}
 
 	public static function blocks() {
-		$b = get_option( self::BLOCKS, array() );
+		$b = Lejek_DB::opt( self::BLOCKS, array() );
 		return is_array( $b ) ? $b : array();
 	}
 
@@ -112,7 +112,7 @@ class Lejek_Calendar {
 				}
 			)
 		);
-		update_option( self::BLOCKS, array_slice( $blocks, -500 ), false );
+		Lejek_DB::opt_set( self::BLOCKS, array_slice( $blocks, -500 ) );
 	}
 
 	public static function is_blocked( $ts, $blocks = null ) {
@@ -622,9 +622,18 @@ class Lejek_Calendar {
 		return add_query_arg( 'lejek_team', $token, home_url( '/' ) );
 	}
 
-	/** Aktualny link do kalendarza Michała (do wysłania na Telegram) albo ''. */
+	/** Ustawienia dostępu do kalendarza Michała (tajny link, hasło) – prosto z bazy. */
+	public static function team_opt() {
+		$t = Lejek_DB::opt( self::TEAM, array() );
+		return is_array( $t ) ? $t : array();
+	}
+
+	/** Adres kalendarza Michała (stały, z hasłem) albo stary tajny link albo ''. */
 	public static function team_link() {
-		$t = get_option( self::TEAM, array() );
+		if ( Lejek_Team_Panel::has_password() ) {
+			return Lejek_Team_Panel::fixed_url();
+		}
+		$t = self::team_opt();
 		if ( ! is_array( $t ) || empty( $t['enc'] ) ) {
 			return '';
 		}
@@ -633,7 +642,7 @@ class Lejek_Calendar {
 	}
 
 	private static function team_ok( $token ) {
-		$t = get_option( self::TEAM, array() );
+		$t = self::team_opt();
 		return is_array( $t ) && ! empty( $t['hash'] ) && is_string( $token ) && preg_match( '/^[a-f0-9]{40}$/', $token ) && hash_equals( $t['hash'], hash( 'sha256', $token ) );
 	}
 
@@ -652,26 +661,17 @@ class Lejek_Calendar {
 		if ( ! self::team_ok( $token ) ) {
 			wp_die( 'Ten link jest nieaktualny. Poproś o nowy link do kalendarza.', '', array( 'response' => 403 ) );
 		}
-		if ( 'POST' === ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-			if ( Lejek_Security::over_limit( 'team_act', 300, HOUR_IN_SECONDS ) ) {
-				wp_die( 'Za dużo zmian w krótkim czasie. Spróbuj za kilka minut.', '', array( 'response' => 429 ) );
-			}
-			if ( ! Lejek_Team_Panel::action( $token ) ) {
-				self::team_action( $token );
-			}
-			$w = isset( $_POST['w'] ) ? (int) $_POST['w'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
-			wp_safe_redirect( Lejek_Team_Panel::url( $token, $w, Lejek_Team_Panel::zone_code_from_request() ) );
-			exit;
-		}
 		if ( isset( $_GET['ics'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			Lejek_Team::ics_feed();
 		}
-		Lejek_Team_Panel::render( $token );
+		// Stary tajny link loguje do kalendarza pod stałym adresem /kalendarzmichal/.
+		Lejek_Team_Panel::start_session();
+		wp_safe_redirect( Lejek_Team_Panel::fixed_url() );
 		exit;
 	}
 
 	/** Akcje z panelu: zablokuj/odblokuj godzinę lub dzień, dodaj zajęty czas, odwołaj rozmowę. */
-	private static function team_action( $token ) {
+	public static function team_action() {
 		// phpcs:disable WordPress.Security.NonceVerification -- autoryzacja: tajny link (token) sprawdzony wyżej, wysyłany w adresie formularza.
 		$act = isset( $_POST['act'] ) ? sanitize_key( wp_unslash( $_POST['act'] ) ) : '';
 		$tz  = self::tz();
@@ -810,7 +810,7 @@ class Lejek_Calendar {
 		if ( $new['last'] < $new['first'] ) {
 			$new['last'] = $new['first'];
 		}
-		update_option( self::OPTION, $new, false );
+		Lejek_DB::opt_set( self::OPTION, $new );
 		Lejek_Agent::log( 'Zmieniono ustawienia kalendarza', '', wp_get_current_user()->user_login );
 		Lejek_Admin::flash( 'Zapisano ustawienia kalendarza.' );
 		wp_safe_redirect( admin_url( 'admin.php?page=lejek-calendar' ) );
@@ -823,19 +823,23 @@ class Lejek_Calendar {
 		}
 		check_admin_referer( 'lejek_cal_team' );
 		if ( ! empty( $_POST['revoke'] ) ) {
-			delete_option( self::TEAM );
+			$keep = self::team_opt();
+			unset( $keep['hash'], $keep['enc'] );
+			Lejek_DB::opt_set( self::TEAM, $keep );
 			Lejek_Agent::log( 'Wyłączono link do kalendarza', '', wp_get_current_user()->user_login );
 			Lejek_Admin::flash( 'Link do kalendarza przestał działać.' );
 		} else {
 			$token = bin2hex( random_bytes( 20 ) );
-			update_option(
+			Lejek_DB::opt_set(
 				self::TEAM,
-				array(
-					'hash'    => hash( 'sha256', $token ),
-					'enc'     => Lejek_Crypto::encrypt( $token ),
-					'created' => time(),
-				),
-				false
+				array_merge(
+					self::team_opt(),
+					array(
+						'hash'    => hash( 'sha256', $token ),
+						'enc'     => Lejek_Crypto::encrypt( $token ),
+						'created' => time(),
+					)
+				)
 			);
 			set_transient( 'lejek_team_link_' . get_current_user_id(), Lejek_Crypto::encrypt( $token ), 10 * MINUTE_IN_SECONDS );
 			Lejek_Agent::log( 'Utworzono link do kalendarza', '', wp_get_current_user()->user_login );
@@ -869,7 +873,7 @@ class Lejek_Calendar {
 			return;
 		}
 		$s     = self::settings();
-		$team  = get_option( self::TEAM, array() );
+		$team  = self::team_opt();
 		$fresh = get_transient( 'lejek_team_link_' . get_current_user_id() );
 		if ( $fresh ) {
 			delete_transient( 'lejek_team_link_' . get_current_user_id() );
@@ -906,23 +910,24 @@ class Lejek_Calendar {
 					</form>
 				</div>
 				<div class="lejek-card">
-					<h2>Link dla osoby, która dzwoni</h2>
-					<p>Pod tym linkiem Michał ma kalendarz tygodnia ze wszystkimi spotkaniami: dodaje nowe, przekłada (z propozycjami wolnych godzin), odwołuje, widzi linki Zoom i blokuje czas. Bez logowania do WordPressa – traktuj link jak hasło.</p>
-					<?php if ( $fresh ) : ?>
-						<div class="lejek-token"><p><strong>Nowy link</strong> (pokazujemy go tylko raz):</p>
-							<p><input type="text" class="large-text code" readonly value="<?php echo esc_attr( self::team_url( $fresh ) ); ?>" onclick="this.select()"></p></div>
-					<?php endif; ?>
-					<p><?php echo ! empty( $team['hash'] ) ? '<span class="lejek-ok">✓ Link aktywny</span> od ' . esc_html( wp_date( 'j M Y, H:i', (int) $team['created'] ) ) : '<span class="lejek-muted">Link nie jest utworzony.</span>'; ?></p>
-					<?php $saved = $fresh ? '' : self::team_link(); ?>
-					<?php if ( $saved ) : ?><p><input type="text" class="large-text code" readonly value="<?php echo esc_attr( $saved ); ?>" onclick="this.select()"></p><?php endif; ?>
-					<form method="post" action="<?php echo $post; // phpcs:ignore WordPress.Security.EscapeOutput ?>" class="lejek-actions">
-						<input type="hidden" name="action" value="lejek_cal_team">
-						<?php wp_nonce_field( 'lejek_cal_team' ); ?>
-						<button type="submit" class="button button-primary" <?php echo ! empty( $team['hash'] ) ? 'onclick="return confirm(\'Utworzyć nowy link? Stary przestanie działać.\');"' : ''; ?>><?php echo ! empty( $team['hash'] ) ? 'Utwórz nowy link' : 'Utwórz link'; ?></button>
-						<?php if ( ! empty( $team['hash'] ) ) : ?>
-							<button type="submit" name="revoke" value="1" class="button button-link-delete">Wyłącz link</button>
-						<?php endif; ?>
+					<h2>Kalendarz Michała</h2>
+					<p>Wygląda jak Kalendarz Google: tydzień z godzinami, wszystkie spotkania (z ankiety i dodane przez Michała), dodawanie, przekładanie z propozycjami wolnych godzin, odwoływanie, linki Zoom i blokowanie czasu. Działa na komputerze i telefonie.</p>
+					<p><strong>Adres:</strong> <a href="<?php echo esc_url( Lejek_Team_Panel::fixed_url() ); ?>" target="_blank" rel="noopener"><?php echo esc_html( Lejek_Team_Panel::fixed_url() ); ?></a></p>
+					<p><?php echo Lejek_Team_Panel::has_password() ? '<span class="lejek-ok">✓ Hasło ustawione</span> – Michał loguje się raz na urządzeniu (pamięta 60 dni).' : '<strong style="color:#b42318">Ustaw hasło, żeby kalendarz zadziałał.</strong>'; ?></p>
+					<form method="post" action="<?php echo $post; // phpcs:ignore WordPress.Security.EscapeOutput ?>">
+						<input type="hidden" name="action" value="lejek_cal_pass">
+						<?php wp_nonce_field( 'lejek_cal_pass' ); ?>
+						<p><label><?php echo Lejek_Team_Panel::has_password() ? 'Nowe hasło' : 'Hasło'; ?> (co najmniej 8 znaków)<br><input type="text" name="pass" class="regular-text" autocomplete="off" minlength="8" required></label></p>
+						<?php submit_button( Lejek_Team_Panel::has_password() ? 'Zmień hasło' : 'Zapisz hasło', 'primary', 'submit', false ); ?>
 					</form>
+					<?php if ( Lejek_Team_Panel::has_password() ) : ?>
+						<form method="post" action="<?php echo $post; // phpcs:ignore WordPress.Security.EscapeOutput ?>" style="margin-top:8px">
+							<input type="hidden" name="action" value="lejek_cal_pass">
+							<input type="hidden" name="logout_all" value="1">
+							<?php wp_nonce_field( 'lejek_cal_pass' ); ?>
+							<button type="submit" class="button-link">Wyloguj wszystkie urządzenia</button>
+						</form>
+					<?php endif; ?>
 					<h2>Najbliższe rozmowy</h2>
 					<?php if ( ! $up['booked'] ) : ?><p class="lejek-muted">Brak.</p><?php endif; ?>
 					<ul>

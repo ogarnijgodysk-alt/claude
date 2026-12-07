@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.5.1)
+# Lejek – wtyczka WordPress (wersja 0.6.0)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -222,16 +222,31 @@ przycisk „Call me as soon as possible”, e-mail z powiadomieniami.
 
 ## Kalendarz Michała, bot Telegram i Zoom (od 0.5.0)
 
-**Kalendarz w przeglądarce** – link z Lejek → Kalendarz → „Link dla osoby, która dzwoni” (bez logowania, traktuj jak hasło):
+**Kalendarz w przeglądarce** (od 0.6.0) – stały adres **`/kalendarzmichal/`** z logowaniem hasłem. Hasło ustawia
+właściciel w Lejek → Kalendarz → „Kalendarz Michała” (zapisany jest tylko hash). Logowanie pamięta urządzenie 60 dni;
+„Wyloguj wszystkie urządzenia” i zmiana hasła kończą wszystkie sesje. 10 błędnych haseł na godzinę z jednego adresu
+blokuje logowanie na godzinę. Stary tajny link (`?lejek_team=…`) dalej działa – loguje i przenosi na nowy adres.
 
-- tydzień ze wszystkimi spotkaniami: z ankiety (klient sam wybrał godzinę) i dodanymi przez Michała, z telefonem,
-  odpowiedziami z ankiety i linkiem Zoom; przełączanie strefy (ET, PL, CT, MT, PT, UK) i tygodni,
+Wygląd jak Kalendarz Google:
+
+- **Tydzień** i **Dzień** z siatką godzin: spotkania jako kolorowe bloki (niebieskie – z ankiety, fioletowe – dodane
+  przez Michała), zachodzące spotkania obok siebie, czerwona linia „teraz”, białe godziny pracy, szary zablokowany czas;
+  kliknięcie w puste miejsce otwiera „Nowe spotkanie” z tą godziną,
+- **Lista** (jak „Harmonogram”) – domyślnie na telefonie; okienka na telefonie wysuwają się od dołu,
+- z boku: „+ Utwórz”, mały kalendarz miesiąca (kropki w dniach ze spotkaniami), **Nadchodzące**, prośby o telefon,
+  „Zablokuj czas”, „Kalendarz w telefonie”,
+- karta spotkania: „Dołącz do Zoom”, telefon, e-mail, notatka, odpowiedzi z ankiety, „Przełóż”, „Odwołaj”,
+- strefa widoku (ET, PL, CT, MT, PT, UK) zapamiętana w przeglądarce; każda godzina z przeliczeniem na drugą strefę,
 - **Nowe spotkanie**: imię, telefon, e-mail, notatka, data, godzina i strefa – Lejek przelicza na czas kalendarza,
 - **Przełóż / odwołaj** przy każdym spotkaniu,
 - gdy termin jest zajęty (limit osób na godzinę z ustawień kalendarza albo zablokowany czas) – komunikat i przyciski
   z najbliższymi wolnymi godzinami (najpierw ten sam dzień) oraz „Zapisz mimo to”,
-- blokowanie godzin, dni i zajętego czasu (jak wcześniej), prośby „zadzwońcie od razu”,
-- **kalendarz w telefonie**: adres subskrypcji ICS (iPhone / Google Calendar) ze wszystkimi spotkaniami i linkami Zoom.
+- blokowanie czasu (od–do albo cały dzień, w wybranej strefie),
+- **kalendarz w telefonie**: adres subskrypcji ICS (iPhone / Google Calendar) ze wszystkimi spotkaniami i linkami Zoom
+  (adres zmienia się po zmianie hasła).
+
+Ustawienia kalendarza, bota i dostępu Lejek czyta prosto z bazy (od 0.6.0), z pominięciem pamięci podręcznej obiektów
+(Redis): wcześniej zmiana z panelu bywała widoczna na stronie dopiero po kilku minutach.
 
 Spotkanie dodane przez Michała zajmuje miejsce tak samo jak rezerwacja klienta – także gdy zaczyna się o innej porze
 (np. 15:30 zajmuje miejsce o 15:00 i o 16:00). **Klient nie dostaje SMS-a ani e-maila, gdy Michał sam umawia,

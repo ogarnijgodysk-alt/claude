@@ -24,7 +24,7 @@ class Lejek_Telegram {
 	/* ---------- Ustawienia i wysyłka ---------- */
 
 	public static function cfg() {
-		$c = get_option( self::OPTION, array() );
+		$c = Lejek_DB::opt( self::OPTION, array() );
 		$c = wp_parse_args(
 			is_array( $c ) ? $c : array(),
 			array(
@@ -41,7 +41,7 @@ class Lejek_Telegram {
 	}
 
 	private static function save( array $c ) {
-		update_option( self::OPTION, $c, false );
+		Lejek_DB::opt_set( self::OPTION, $c );
 	}
 
 	public static function valid_chat( $id ) {
@@ -325,7 +325,7 @@ class Lejek_Telegram {
 			. "• <b>odwołaj</b> Jan – odwołanie\n"
 			. "• <b>zablokuj</b> jutro 14-16 PL dentysta (albo: zablokuj sob – cały dzień), <b>odblokuj</b>\n"
 			. "• <b>zoom</b> Jan – link do Zoom\n"
-			. "• <b>link</b> – kalendarz w przeglądarce\n\n"
+			. "• <b>link</b> – kalendarz w przeglądarce (jak Kalendarz Google)\n\n"
 			. 'Strefa przy godzinie: <b>PL</b>, <b>ET</b>, CT, MT, PT, UK – przeliczę. Bez strefy zapytam. '
 			. 'Klient nie dostaje SMS-a, gdy Ty umawiasz lub przekładasz.';
 	}
@@ -412,7 +412,7 @@ class Lejek_Telegram {
 			case 'kalendarz':
 			case 'panel':
 				$url = Lejek_Calendar::team_link();
-				self::send( $chat, $url ? '📅 Kalendarz w przeglądarce (link tajny, bez logowania):' . "\n" . self::esc( $url ) : 'Link do kalendarza nie jest jeszcze utworzony – właściciel tworzy go w Lejek → Kalendarz.' );
+				self::send( $chat, $url ? '📅 Twój kalendarz: ' . self::esc( $url ) . ( Lejek_Team_Panel::has_password() ? "\n" . 'Zaloguj się hasłem (pamięta 60 dni).' : '' ) : 'Kalendarz nie jest jeszcze włączony – właściciel ustawia hasło w Lejek → Kalendarz.' );
 				return;
 		}
 		// Po „🔁 Przełóż” czekamy na nowy termin.
@@ -1107,10 +1107,10 @@ class Lejek_Telegram {
 		self::guard( 'lejek_tg_link' );
 		$url = Lejek_Calendar::team_link();
 		if ( ! $url ) {
-			Lejek_Admin::flash( 'Najpierw utwórz link do kalendarza.', 'error' );
+			Lejek_Admin::flash( 'Najpierw ustaw hasło do kalendarza.', 'error' );
 			self::back();
 		}
-		self::notify_all( '📅 Twój kalendarz rozmów (link tajny, bez logowania – nie przesyłaj dalej):' . "\n" . self::esc( $url ) );
+		self::notify_all( '📅 Twój kalendarz rozmów: ' . self::esc( $url ) . ( Lejek_Team_Panel::has_password() ? "\n" . 'Zaloguj się hasłem, które dostaniesz ode mnie (pamięta 60 dni).' : '' ) );
 		Lejek_Admin::flash( 'Wysłano link na Telegram.' );
 		self::back();
 	}

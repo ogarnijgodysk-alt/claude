@@ -211,6 +211,8 @@ class Lejek_Leads {
 				'phone'      => $lead->phone,
 				'booking'    => $booking,
 				'asap'       => (bool) $lead->asap_at,
+				'manual'     => 'manual' === $lead->status,
+				'note'       => isset( $lead->note ) ? (string) $lead->note : '',
 				'asap_at'    => self::iso( $lead->asap_at ),
 				'source'     => $lead->utm_source,
 				'campaign'   => $lead->utm_campaign,
@@ -268,7 +270,7 @@ class Lejek_Leads {
 		self::update( $lead->id, array( 'hook_status' => $ok ? 'ok' : 'retry' ) );
 	}
 
-	private static function post( $lead, $event, $url ) {
+	public static function post( $lead, $event, $url ) {
 		$body = wp_json_encode( self::payload( $lead, $event ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		$res  = wp_safe_remote_post(
 			$url,

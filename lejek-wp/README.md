@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.4.7)
+# Lejek – wtyczka WordPress (wersja 0.5.0)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -17,6 +17,9 @@ Makieta całości: https://claude.ai/artifact/DRj7mReKv6QaAv3gy4k1WG
 - **Kalendarz rozmów** (od 0.4.0, Lejek → Kalendarz): wybór godziny na stronie podziękowania, limit osób na godzinę,
   przycisk „Call me as soon as possible”, e-mail z potwierdzeniem i plikiem do kalendarza, prywatny link dla osoby,
   która dzwoni (blokowanie godzin bez logowania). Opis niżej.
+- **Kalendarz Michała, bot Telegram i Zoom** (od 0.5.0): tydzień ze wszystkimi spotkaniami pod tajnym linkiem
+  (bez logowania), dodawanie, przekładanie i odwoływanie spotkań – też z Telegrama wiadomością („przełóż Jan czw 10 ET”).
+  Gdy brak miejsca, Lejek proponuje najbliższe wolne godziny. Do każdego spotkania link Zoom tylko dla Michała. Opis niżej.
 - **Leady** (od 0.4.0, Lejek → Leady): wszystkie zgłoszenia z odpowiedziami, terminem rozmowy i stanem wysyłki do Make,
   eksport CSV.
 
@@ -217,6 +220,56 @@ przycisk „Call me as soon as possible”, e-mail z powiadomieniami.
   blokowanie godzin i całych dni, dodawanie zajętego czasu, odwoływanie rozmów. Bez logowania do WordPressa –
   traktuj link jak hasło; „Utwórz nowy link” unieważnia stary.
 
+## Kalendarz Michała, bot Telegram i Zoom (od 0.5.0)
+
+**Kalendarz w przeglądarce** – link z Lejek → Kalendarz → „Link dla osoby, która dzwoni” (bez logowania, traktuj jak hasło):
+
+- tydzień ze wszystkimi spotkaniami: z ankiety (klient sam wybrał godzinę) i dodanymi przez Michała, z telefonem,
+  odpowiedziami z ankiety i linkiem Zoom; przełączanie strefy (ET, PL, CT, MT, PT, UK) i tygodni,
+- **Nowe spotkanie**: imię, telefon, e-mail, notatka, data, godzina i strefa – Lejek przelicza na czas kalendarza,
+- **Przełóż / odwołaj** przy każdym spotkaniu,
+- gdy termin jest zajęty (limit osób na godzinę z ustawień kalendarza albo zablokowany czas) – komunikat i przyciski
+  z najbliższymi wolnymi godzinami (najpierw ten sam dzień) oraz „Zapisz mimo to”,
+- blokowanie godzin, dni i zajętego czasu (jak wcześniej), prośby „zadzwońcie od razu”,
+- **kalendarz w telefonie**: adres subskrypcji ICS (iPhone / Google Calendar) ze wszystkimi spotkaniami i linkami Zoom.
+
+Spotkanie dodane przez Michała zajmuje miejsce tak samo jak rezerwacja klienta – także gdy zaczyna się o innej porze
+(np. 15:30 zajmuje miejsce o 15:00 i o 16:00). **Klient nie dostaje SMS-a ani e-maila, gdy Michał sam umawia,
+przekłada albo odwołuje** – Michał pisze do niego sam.
+
+**Bot Telegram** (Lejek → Kalendarz → Bot Telegram): wklej klucz bota z BotFather (/mybots → API Token) i kliknij
+„Zapisz i podłącz bota”. Michał pisze do bota „/start”, a przy jego czacie klikasz „Dodaj”. Bot słucha tylko dodanych
+czatów; obcy dostaje tylko numer swojego czatu. Polecenia:
+
+| Wiadomość | Co robi |
+|---|---|
+| `dziś`, `jutro`, `tydzień` | spotkania (z przyciskami 🔁 Przełóż / ❌ Odwołaj) i wolne godziny |
+| `wolne jutro` | wolne godziny dnia |
+| `nowe Jan Kowalski +13055550100 jutro 15:00 PL, notatka` | nowe spotkanie (potwierdzenie przyciskiem) |
+| `umów Clodia jutro 10am ET` | termin dla klienta z ankiety, który nie wybrał godziny |
+| `przełóż Jan czw 10:00 ET` | zmiana terminu |
+| `odwołaj Jan` | odwołanie (z potwierdzeniem) |
+| `zablokuj jutro 14-16 PL dentysta`, `zablokuj sob`, `odblokuj` | zajęty czas |
+| `zoom Jan` | link Zoom |
+| `link` | link do kalendarza w przeglądarce |
+
+Godzina może być w dowolnej strefie z dopiskiem: `15:00 PL`, `9am ET`, `10 rano czasu polskiego`, `14:00 CT`, `11 PT`.
+Bez strefy bot pyta przyciskami. Daty: `dziś`, `jutro`, `pojutrze`, dni tygodnia (`czw`, `w piątek`), `9.12`,
+`9 grudnia`, `dec 9`. Gdy termin jest zajęty – bot pokazuje przyciski z wolnymi godzinami i „Zapisz mimo to”.
+
+Gdy klient wybierze albo zmieni godzinę na stronie, Michał dostaje na Telegram wiadomość z odpowiedziami z ankiety,
+linkiem Zoom i przyciskami (po wysłaniu odpowiedzi do klienta, więc klient nie czeka).
+
+**Zoom** – przez scenariusz Make „Lejek – Zoom dla Michała” z połączeniem Zoom właściciela (płatny plan). Lejek wysyła
+do scenariusza `create` / `update` / `delete` z kluczem współdzielonym, scenariusz odpowiada numerem spotkania i linkiem.
+Przełożenie przesuwa to samo spotkanie Zoom (link się nie zmienia), odwołanie je usuwa. Link widzi tylko Michał
+(Telegram, kalendarz, ICS) – nie trafia do klienta ani do Make z danymi leada. Nieudane utworzenie Lejek ponawia
+po 3, 10 i 30 minutach, potem pisze do Michała na Telegram. Adres i klucz ustawia Claude (`POST agent/team`).
+
+**Zmiany w kalendarzu do Make** (opcjonalnie, `hooks` w `agent/team`): zdarzenia `meeting` (nowe spotkanie Michała),
+`reschedule` i `cancel` w tym samym formacie co z ankiety (`lejek.manual`, `lejek.note`) – np. do aktualizacji CRM.
+Do klienta nic z tego nie wychodzi.
+
 ## Przekierowania (od 0.4.6)
 
 **Lejek → Przekierowania**: stary adres → nowa strona na tej samej domenie, np. stara strona lejka OptimizePress
@@ -359,6 +412,8 @@ Adresy (dla Claude), nagłówek `X-Lejek-Token: lejek_…`:
 | POST | `/?rest_route=/lejek/v1/agent/forms/{id}/hooks` | adresy Make: `submit`, `booking` (wymaga zgody „Gdzie trafiają leady”) |
 | GET | `/?rest_route=/lejek/v1/agent/leads&days=30` | leady z odpowiedziami (wymaga zgody „Zamówienia i leady”) |
 | GET | `/?rest_route=/lejek/v1/agent/calendar` | ustawienia kalendarza i najbliższe rozmowy |
+| GET / POST | `/?rest_route=/lejek/v1/agent/team` | stan Zoom, bota Telegram i linku Michała / zapis `zoom_hook` + `zoom_key` (scenariusz Make) i `hooks` (zmiany w kalendarzu); zapis wymaga zgody na webhooki, każda zmiana wysyła e-mail |
+| POST | `/?rest_route=/lejek/v1/agent/team/zoom-test` | spotkanie testowe w Zoom na jutro, od razu usuwane – sprawdzenie połączenia |
 | GET / POST | `/?rest_route=/lejek/v1/agent/redirects` | lista przekierowań / dodanie (`from`, `to`) albo usunięcie (`from`, `remove: true`); zapis wymaga zgody na publikowanie |
 
 Definicja ankiety (`definition`): `cover` (`title`, `subtitle`, `button`), `questions[]` (`id`, `type`
@@ -375,7 +430,7 @@ Nowa strona domyślnie jest szkicem i „pustą stroną”. Nowy produkt domyśl
   Customers (Read), Payment Methods (Read),
 - wskaźniki z Microsoft Clarity przez API w Statystykach,
 - kreator lejków i strony (lead magnet, order bump, downsell), testy A/B,
-- newsletter, przypomnienia o rozmowach e-mailem i SMS-em (Quo),
+- newsletter, przypomnienia o rozmowach e-mailem i SMS-em (Quo), poranny plan dnia na Telegram,
 - aktualizacje wtyczki prosto z GitHuba.
 
 ## Budowanie pliku ZIP

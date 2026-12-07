@@ -288,6 +288,9 @@ class Lejek_Agent {
 			array( '/forms' . $id . '/hooks', 'POST', 'form_hooks', 'hooks' ),
 			array( '/leads', 'GET', 'leads', 'orders' ),
 			array( '/calendar', 'GET', 'calendar', 'read' ),
+			array( '/team', 'GET', 'team_status', 'read' ),
+			array( '/team', 'POST', 'team_set', 'hooks' ),
+			array( '/team/zoom-test', 'POST', 'team_zoom_test', 'hooks' ),
 			array( '/orders', 'GET', 'orders', 'orders' ),
 			array( '/log', 'GET', 'log_list', 'read' ),
 			array( '/redirects', 'GET', 'redirects_list', 'read' ),
@@ -1243,6 +1246,8 @@ class Lejek_Agent {
 				'when_et' => $b['label_et'],
 				'when_pl' => $b['label_pl'],
 				'start'   => $b['start_utc'],
+				'manual'  => 'manual' === $l->status,
+				'zoom'    => ! empty( $l->zoom_url ),
 			) + ( $people ? array(
 				'name'  => Lejek_Leads::full_name( $l ),
 				'phone' => $l->phone,
@@ -1266,6 +1271,73 @@ class Lejek_Agent {
 				'open_slots' => count( Lejek_Calendar::open_slots() ),
 				'booked'     => $booked,
 				'asap_3d'    => count( $up['asap'] ),
+			)
+		);
+	}
+
+	/* ---------- Kalendarz Michała: Zoom (Make) i bot Telegram ---------- */
+
+	public static function team_status() {
+		$c = Lejek_Team::cfg();
+		return self::respond(
+			array(
+				'zoom'       => array(
+					'ready' => Lejek_Team::zoom_ready(),
+					'hook'  => $c['zoom_hook'] ? Lejek_Forms::mask_url( $c['zoom_hook'] ) : '',
+				),
+				'hooks'      => array_map( array( 'Lejek_Forms', 'mask_url' ), $c['hooks'] ),
+				'telegram'   => Lejek_Telegram::status( true ),
+				'panel_link' => '' !== Lejek_Calendar::team_link(),
+			)
+		);
+	}
+
+	/** Zoom przez scenariusz Make (adres + klucz) i adresy Make dla zmian w kalendarzu (np. CRM). */
+	public static function team_set( WP_REST_Request $req ) {
+		$in = array();
+		foreach ( array( 'zoom_hook', 'zoom_key', 'hooks' ) as $k ) {
+			if ( null !== $req->get_param( $k ) ) {
+				$in[ $k ] = $req->get_param( $k );
+			}
+		}
+		if ( ! $in ) {
+			return self::error( 'lejek_team', 'Podaj zoom_hook i zoom_key (scenariusz Make dla Zoom) albo hooks (zmiany w kalendarzu).' );
+		}
+		$r = Lejek_Team::set_cfg( $in, 'Claude' );
+		if ( is_wp_error( $r ) ) {
+			return self::error( 'lejek_team', $r->get_error_message() );
+		}
+		return self::team_status();
+	}
+
+	/** Próba Zoom: tworzy spotkanie testowe na jutro i od razu je usuwa (bez leadów i bez wiadomości). */
+	public static function team_zoom_test() {
+		$r = Lejek_Team::zoom_call(
+			array(
+				'action'     => 'create',
+				'topic'      => 'Test Lejka – do usunięcia',
+				'start_time' => gmdate( 'Y-m-d\TH:i:s\Z', time() + DAY_IN_SECONDS ),
+				'duration'   => 15,
+				'agenda'     => 'Test połączenia – spotkanie usuwa się samo.',
+			)
+		);
+		if ( is_wp_error( $r ) ) {
+			return self::error( 'lejek_zoom', $r->get_error_message() );
+		}
+		$id  = isset( $r['id'] ) ? (string) $r['id'] : '';
+		$del = $id ? Lejek_Team::zoom_call(
+			array(
+				'action'     => 'delete',
+				'meeting_id' => $id,
+			)
+		) : new WP_Error( 'lejek_zoom', 'brak numeru spotkania' );
+		self::log( 'Test Zoom', is_wp_error( $del ) ? 'utworzono, nie usunięto' : 'utworzono i usunięto' );
+		return self::respond(
+			array(
+				'created'  => true,
+				'join_url' => ! empty( $r['join_url'] ) && 0 === strpos( (string) $r['join_url'], 'https://' ),
+				'deleted'  => ! is_wp_error( $del ),
+				'error'    => is_wp_error( $del ) ? $del->get_error_message() : '',
 			)
 		);
 	}

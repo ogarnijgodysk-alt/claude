@@ -77,6 +77,12 @@ na stronie podziękowania (zmienne `{first_name}`, `{amount}`, `{product}`, `{em
 
 **Strona główna**: `lejek.py post front-page page_id=<id>` – tylko na wyraźną prośbę (zmiana na żywo).
 
+**Kalendarz Michała, bot Telegram, Zoom** (od Lejka 0.5.0): `lejek.py get team` (stan: Zoom, bot, link Michała),
+`lejek.py post team/zoom-test` (spotkanie testowe w Zoom, od razu usuwane). Adres i klucz scenariusza Zoom:
+`lejek.py post team --json plik.json` z `zoom_hook` + `zoom_key` (klucz tylko z pliku, nie w czacie). Klucz bota
+Telegram wkleja **użytkownik** w Lejek → Kalendarz → Bot Telegram – nigdy przez czat. Spotkań Michała nie zmieniasz
+przez API (robi to Michał w kalendarzu albo w bocie).
+
 **Przekierowanie starego adresu** (od Lejka 0.4.6; też strony OptimizePress):
 `lejek.py get redirects` · `lejek.py post redirects from=/stary-adres/ to=/nowa-strona/` · usunięcie:
 `lejek.py post redirects from=/stary-adres/ remove=true`. Sprawdź potem: `curl -sI https://aimodelspartners.com/stary-adres/?utm_source=test`
@@ -96,7 +102,7 @@ na stronie podziękowania (zmienne `{first_name}`, `{amount}`, `{product}`, `{em
 | Stara strona OptimizePress z Klarą i Fillout (lejek OP 3292) | – | `/ai/ai-clone-agent/application/` → przekierowanie na `/ai-clone-agent-application/` |
 | Produkt testowy $1 (zużyty, nie ruszać) | 3409 | `test-1-usd` |
 
-Leady z ankiety 3393 idą do Make (scenariusz 9004227: CRM Michała + SMS Quo + Telegram; zdarzenia submit / booking / asap / nobooking – to ostatnie 30 min po ankiecie bez terminu, przypomnienie dla Michała). Leady z Klary (Tavus) – scenariusz 7937945, też do CRM Michała. Scenariusz 9039246 (webhook z listy „submit” ankiety 3393): 5 min po ankiecie sprawdza w CRM kolumnę N i bez terminu wysyła klientowi SMS z pytaniem o termin (11:00–20:00 ET). OptimizePress jest jeszcze włączony i wstawia piksel
+Kalendarz Michała (link bez logowania) i bot Telegram: rozmowy z ankiety i dodane przez Michała, Zoom przez scenariusz Make „Lejek – Zoom dla Michała” (konto Zoom właściciela). Leady z ankiety 3393 idą do Make (scenariusz 9004227: CRM Michała + SMS Quo + Telegram; zdarzenia submit / booking / asap / nobooking – to ostatnie 30 min po ankiecie bez terminu, przypomnienie dla Michała). Leady z Klary (Tavus) – scenariusz 7937945, też do CRM Michała. Scenariusz 9039246 (webhook z listy „submit” ankiety 3393): 5 min po ankiecie sprawdza w CRM kolumnę N i bez terminu wysyła klientowi SMS z pytaniem o termin (11:00–20:00 ET). OptimizePress jest jeszcze włączony i wstawia piksel
 Meta 1444173683511020 – nie dodawaj drugiego kodu piksela.
 
 ## Ograniczenia

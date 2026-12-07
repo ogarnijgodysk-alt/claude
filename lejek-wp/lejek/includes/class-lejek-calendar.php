@@ -102,7 +102,7 @@ class Lejek_Calendar {
 		return is_array( $b ) ? $b : array();
 	}
 
-	private static function save_blocks( array $blocks ) {
+	public static function save_blocks( array $blocks ) {
 		$cut    = time() - DAY_IN_SECONDS;
 		$blocks = array_values(
 			array_filter(
@@ -144,11 +144,13 @@ class Lejek_Calendar {
 		if ( ! $cands ) {
 			return array();
 		}
-		$counts = self::counts( min( $cands ), max( $cands ) );
+		$dur    = Lejek_Team::duration();
+		$seats  = Lejek_Team::seats( min( $cands ) - $dur, max( $cands ) + $dur );
 		$blocks = self::blocks();
 		$out    = array();
 		foreach ( $cands as $ts ) {
-			$left = (int) $s['capacity'] - ( isset( $counts[ $ts ] ) ? $counts[ $ts ] : 0 );
+			// Liczymy wszystkie spotkania, które nachodzą na tę godzinę (także dodane przez Michała np. na 15:30).
+			$left = (int) $s['capacity'] - Lejek_Team::taken( $ts, 0, $seats );
 			if ( $left > 0 && ! self::is_blocked( $ts, $blocks ) ) {
 				$out[] = array(
 					't'    => $ts,
@@ -197,6 +199,12 @@ class Lejek_Calendar {
 		if ( ! $new_id ) {
 			return new WP_Error( 'lejek_full', 'This time was just taken. Please pick another one.' );
 		}
+		// Spotkania dodane przez Michała mogą zaczynać się o innej porze (np. 15:30) – sprawdzamy nakładanie się.
+		if ( Lejek_Team::taken( $ts, (int) $lead->id ) >= max( 1, (int) $s['capacity'] ) ) {
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE id = %d", $new_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			return new WP_Error( 'lejek_full', 'This time was just taken. Please pick another one.' );
+		}
+		$had_booking = ! empty( $lead->booking_start );
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE lead_id = %d AND id <> %d", $lead->id, $new_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		Lejek_Leads::update(
 			$lead->id,
@@ -211,6 +219,7 @@ class Lejek_Calendar {
 		if ( ! $lead->spam && 'publish' === get_post_status( $lead->form_id ) ) {
 			Lejek_Leads::send( $lead, 'booking' );
 		}
+		Lejek_Team::after_client_booking( (int) $lead->id, $had_booking );
 		return true;
 	}
 
@@ -613,6 +622,16 @@ class Lejek_Calendar {
 		return add_query_arg( 'lejek_team', $token, home_url( '/' ) );
 	}
 
+	/** Aktualny link do kalendarza Michała (do wysłania na Telegram) albo ''. */
+	public static function team_link() {
+		$t = get_option( self::TEAM, array() );
+		if ( ! is_array( $t ) || empty( $t['enc'] ) ) {
+			return '';
+		}
+		$token = Lejek_Crypto::decrypt( $t['enc'] );
+		return self::team_ok( $token ) ? self::team_url( $token ) : '';
+	}
+
 	private static function team_ok( $token ) {
 		$t = get_option( self::TEAM, array() );
 		return is_array( $t ) && ! empty( $t['hash'] ) && is_string( $token ) && preg_match( '/^[a-f0-9]{40}$/', $token ) && hash_equals( $t['hash'], hash( 'sha256', $token ) );
@@ -637,11 +656,17 @@ class Lejek_Calendar {
 			if ( Lejek_Security::over_limit( 'team_act', 300, HOUR_IN_SECONDS ) ) {
 				wp_die( 'Za dużo zmian w krótkim czasie. Spróbuj za kilka minut.', '', array( 'response' => 429 ) );
 			}
-			self::team_action( $token );
-			wp_safe_redirect( self::team_url( $token ) );
+			if ( ! Lejek_Team_Panel::action( $token ) ) {
+				self::team_action( $token );
+			}
+			$w = isset( $_POST['w'] ) ? (int) $_POST['w'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
+			wp_safe_redirect( Lejek_Team_Panel::url( $token, $w, Lejek_Team_Panel::zone_code_from_request() ) );
 			exit;
 		}
-		self::render_team( $token );
+		if ( isset( $_GET['ics'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			Lejek_Team::ics_feed();
+		}
+		Lejek_Team_Panel::render( $token );
 		exit;
 	}
 
@@ -733,12 +758,6 @@ class Lejek_Calendar {
 				)
 			);
 			self::save_blocks( $blk );
-		} elseif ( 'cancel' === $act ) {
-			$lead = Lejek_Leads::get( isset( $_POST['lead'] ) ? absint( $_POST['lead'] ) : 0 );
-			if ( $lead && $lead->booking_start ) {
-				self::cancel( $lead->id );
-				Lejek_Agent::log( 'Odwołano rozmowę', 'lead #' . (int) $lead->id, $who );
-			}
 		}
 		// phpcs:enable
 	}
@@ -755,110 +774,6 @@ class Lejek_Calendar {
 			'booked' => $booked,
 			'asap'   => $asap,
 		);
-	}
-
-	private static function render_team( $token ) {
-		$s      = self::settings();
-		$tz     = self::tz();
-		$up     = self::upcoming( 14 );
-		$blocks = self::blocks();
-		$url    = self::team_url( $token );
-		$days   = array();
-		$start  = ( new DateTimeImmutable( 'now', $tz ) )->setTime( 0, 0 );
-		$f      = array_map( 'intval', explode( ':', $s['first'] ) );
-		$l      = array_map( 'intval', explode( ':', $s['last'] ) );
-		$cands  = array();
-		for ( $i = 0; $i < 14; $i++ ) {
-			$d     = $start->modify( '+' . $i . ' day' );
-			$slots = array();
-			for ( $t = $d->setTime( $f[0], $f[1] ); $t <= $d->setTime( $l[0], $l[1] ); $t = $t->modify( '+' . max( 15, (int) $s['step'] ) . ' minutes' ) ) {
-				$slots[] = $t->getTimestamp();
-			}
-			$cands = array_merge( $cands, $slots );
-			$days[] = array( $d, $slots, in_array( (int) $d->format( 'N' ), array_map( 'intval', $s['days'] ), true ) );
-		}
-		$counts = $cands ? self::counts( min( $cands ), max( $cands ) ) : array();
-		$post   = function ( $fields, $label, $class = '' ) use ( $url ) {
-			$h = '<form method="post" action="' . esc_url( $url ) . '" class="inl">';
-			foreach ( $fields as $k => $v ) {
-				$h .= '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">';
-			}
-			return $h . '<button type="submit" class="' . esc_attr( $class ) . '">' . $label . '</button></form>';
-		};
-		header( 'Content-Type: text/html; charset=utf-8' );
-		?><!doctype html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Kalendarz rozmów</title>
-<style>
-body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7fb;color:#0f172a}
-main{max-width:980px;margin:0 auto;padding:20px 16px 60px}h1{font-size:22px;margin:4px 0 16px}h2{font-size:17px;margin:28px 0 10px}
-.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin:10px 0}
-.muted{color:#64748b;font-size:13px}.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.inl{display:inline}button{font:inherit;border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:6px 10px;cursor:pointer}
-button.free{border-color:#86efac;background:#f0fdf4}button.part{border-color:#fde68a;background:#fffbeb}button.full{border-color:#fca5a5;background:#fef2f2}
-button.blocked{background:#e2e8f0;color:#64748b;text-decoration:line-through}button.danger{color:#b42318}
-.day{display:flex;gap:12px;align-items:flex-start;border-top:1px solid #eef2f7;padding:10px 0}.day:first-child{border-top:0}
-.day b{display:block;min-width:120px}.off{opacity:.55}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 6px;border-top:1px solid #eef2f7;vertical-align:top}
-a{color:#2563eb}input{font:inherit;padding:5px 8px;border:1px solid #cbd5e1;border-radius:8px}
-</style></head><body><main>
-<h1>Kalendarz rozmów – <?php echo esc_html( $s['company'] ); ?></h1>
-<p class="muted">Godziny w strefie <?php echo esc_html( $tz->getName() ); ?> (w nawiasie czas polski). Kliknij godzinę, żeby ją zablokować albo odblokować. Ten link jest tajny – nie przesyłaj go dalej.</p>
-
-<h2>Prośby o telefon od razu (ostatnie 3 dni)</h2>
-<div class="card">
-<?php if ( ! $up['asap'] ) : ?><p class="muted">Brak.</p><?php endif; ?>
-<table><?php foreach ( $up['asap'] as $a ) : ?>
-<tr><td><?php echo esc_html( wp_date( 'D d.m H:i', strtotime( $a->asap_at . ' UTC' ), $tz ) ); ?></td><td><strong><?php echo esc_html( Lejek_Leads::full_name( $a ) ); ?></strong><br><span class="muted"><?php echo esc_html( $a->email ); ?></span></td><td><a href="tel:<?php echo esc_attr( $a->phone ); ?>"><?php echo esc_html( $a->phone ); ?></a></td></tr>
-<?php endforeach; ?></table>
-</div>
-
-<h2>Umówione rozmowy</h2>
-<div class="card">
-<?php if ( ! $up['booked'] ) : ?><p class="muted">Brak umówionych rozmów.</p><?php endif; ?>
-<table><?php foreach ( $up['booked'] as $b ) : $d = self::describe( $b ); ?>
-<tr><td><strong><?php echo esc_html( $d['label_et'] ); ?></strong><br><span class="muted"><?php echo esc_html( $d['label_pl'] ); ?></span></td>
-<td><strong><?php echo esc_html( Lejek_Leads::full_name( $b ) ); ?></strong><br><span class="muted"><?php echo esc_html( $b->email ); ?></span></td>
-<td><a href="tel:<?php echo esc_attr( $b->phone ); ?>"><?php echo esc_html( $b->phone ); ?></a></td>
-<td><?php echo $post( array( 'act' => 'cancel', 'lead' => $b->id ), 'Odwołaj', 'danger' ); // phpcs:ignore WordPress.Security.EscapeOutput ?></td></tr>
-<?php endforeach; ?></table>
-</div>
-
-<h2>Dostępność (14 dni)</h2>
-<div class="card">
-<?php foreach ( $days as $day ) : list( $d, $slots, $on ) = $day; $date = $d->format( 'Y-m-d' ); $day_blocked = true; ?>
-<div class="day<?php echo $on ? '' : ' off'; ?>"><b><?php echo esc_html( wp_date( 'D d.m', $d->getTimestamp(), $tz ) ); ?><?php echo $on ? '' : '<br><span class="muted">dzień wyłączony</span>'; ?></b><div class="row">
-<?php foreach ( $slots as $ts ) :
-	$n       = isset( $counts[ $ts ] ) ? $counts[ $ts ] : 0;
-	$blocked = self::is_blocked( $ts, $blocks );
-	$day_blocked = $day_blocked && $blocked;
-	$class   = $blocked ? 'blocked' : ( $n >= (int) $s['capacity'] ? 'full' : ( $n ? 'part' : 'free' ) );
-	$label   = esc_html( wp_date( 'H:i', $ts, $tz ) ) . ( $n ? ' · ' . (int) $n . '/' . (int) $s['capacity'] : '' );
-	echo $post( array( 'act' => $blocked ? 'unblock' : 'block', 'ts' => $ts ), $label, $class ); // phpcs:ignore WordPress.Security.EscapeOutput
-endforeach; ?>
-<?php echo $post( array( 'act' => $day_blocked ? 'unblock_day' : 'block_day', 'date' => $date ), $day_blocked ? 'Odblokuj dzień' : 'Zablokuj cały dzień' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
-</div></div>
-<?php endforeach; ?>
-</div>
-
-<h2>Dodaj zajęty czas</h2>
-<div class="card"><form method="post" action="<?php echo esc_url( $url ); ?>" class="row">
-<input type="hidden" name="act" value="busy">
-<input type="date" name="date" required> od <input type="time" name="from" required> do <input type="time" name="to" required>
-<input type="text" name="note" placeholder="np. dentysta" maxlength="80">
-<button type="submit">Zapisz</button></form>
-<?php
-$custom = array_filter(
-	$blocks,
-	function ( $b ) {
-		return '' !== $b['note'];
-	}
-);
-?>
-<?php if ( $custom ) : ?><table><?php foreach ( $custom as $b ) : ?>
-<tr><td><?php echo esc_html( wp_date( 'D d.m H:i', (int) $b['from'], $tz ) . ' – ' . wp_date( 'D d.m H:i', (int) $b['to'], $tz ) ); ?></td><td><?php echo esc_html( $b['note'] ); ?></td><td><?php echo $post( array( 'act' => 'remove', 'id' => $b['id'] ), 'Usuń', 'danger' ); // phpcs:ignore WordPress.Security.EscapeOutput ?></td></tr>
-<?php endforeach; ?></table><?php endif; ?>
-</div>
-</main></body></html>
-		<?php
 	}
 
 	/* ---------- Panel administratora: Lejek → Kalendarz ---------- */
@@ -917,6 +832,7 @@ $custom = array_filter(
 				self::TEAM,
 				array(
 					'hash'    => hash( 'sha256', $token ),
+					'enc'     => Lejek_Crypto::encrypt( $token ),
 					'created' => time(),
 				),
 				false
@@ -991,12 +907,14 @@ $custom = array_filter(
 				</div>
 				<div class="lejek-card">
 					<h2>Link dla osoby, która dzwoni</h2>
-					<p>Pod tym linkiem widać umówione rozmowy i prośby o telefon, a godziny i dni można blokować jednym kliknięciem. Bez logowania do WordPressa – traktuj link jak hasło.</p>
+					<p>Pod tym linkiem Michał ma kalendarz tygodnia ze wszystkimi spotkaniami: dodaje nowe, przekłada (z propozycjami wolnych godzin), odwołuje, widzi linki Zoom i blokuje czas. Bez logowania do WordPressa – traktuj link jak hasło.</p>
 					<?php if ( $fresh ) : ?>
 						<div class="lejek-token"><p><strong>Nowy link</strong> (pokazujemy go tylko raz):</p>
 							<p><input type="text" class="large-text code" readonly value="<?php echo esc_attr( self::team_url( $fresh ) ); ?>" onclick="this.select()"></p></div>
 					<?php endif; ?>
 					<p><?php echo ! empty( $team['hash'] ) ? '<span class="lejek-ok">✓ Link aktywny</span> od ' . esc_html( wp_date( 'j M Y, H:i', (int) $team['created'] ) ) : '<span class="lejek-muted">Link nie jest utworzony.</span>'; ?></p>
+					<?php $saved = $fresh ? '' : self::team_link(); ?>
+					<?php if ( $saved ) : ?><p><input type="text" class="large-text code" readonly value="<?php echo esc_attr( $saved ); ?>" onclick="this.select()"></p><?php endif; ?>
 					<form method="post" action="<?php echo $post; // phpcs:ignore WordPress.Security.EscapeOutput ?>" class="lejek-actions">
 						<input type="hidden" name="action" value="lejek_cal_team">
 						<?php wp_nonce_field( 'lejek_cal_team' ); ?>
@@ -1025,6 +943,7 @@ $custom = array_filter(
 						</form>
 					<?php endforeach; ?>
 				</div>
+				<?php Lejek_Telegram::render_admin(); ?>
 			</div>
 		</div>
 		<?php

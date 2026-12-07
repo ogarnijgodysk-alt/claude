@@ -1004,6 +1004,10 @@ class Lejek_Telegram {
 		$token = isset( $_POST['token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['token'] ) ) ) : '';
 		$chats = isset( $_POST['chats'] ) ? sanitize_text_field( wp_unslash( $_POST['chats'] ) ) : '';
 		$list  = array_values( array_unique( array_filter( preg_split( '/[\s,;]+/', $chats, -1, PREG_SPLIT_NO_EMPTY ), array( __CLASS__, 'valid_chat' ) ) ) );
+		// Można wkleić cały adres z Make (https://api.telegram.org/bot<klucz>/sendMessage) – wycinamy sam klucz.
+		if ( preg_match( '#bot(\d{5,15}:[A-Za-z0-9_-]{30,60})#', $token, $m ) ) {
+			$token = $m[1];
+		}
 		if ( '' !== $token ) {
 			if ( ! preg_match( '/^\d{5,15}:[A-Za-z0-9_-]{30,60}$/', $token ) ) {
 				Lejek_Admin::flash( 'To nie wygląda na klucz bota (z BotFather, np. 123456789:AA…).', 'error' );
@@ -1157,7 +1161,7 @@ class Lejek_Telegram {
 			<form method="post" action="<?php echo $post; // phpcs:ignore WordPress.Security.EscapeOutput ?>">
 				<input type="hidden" name="action" value="lejek_tg_save">
 				<?php wp_nonce_field( 'lejek_tg_save' ); ?>
-				<p><label>Klucz bota (z BotFather → /mybots → API Token)<br><input type="password" name="token" class="regular-text code" autocomplete="off" placeholder="<?php echo '' !== $c['token'] ? 'zapisany – zostaw puste, żeby nie zmieniać' : '123456789:AA…'; ?>"></label></p>
+				<p><label>Klucz bota – możesz wkleić całe pole <code>tg_url</code> ze scenariusza Make (Lejek sam wytnie klucz) albo klucz z BotFather<br><input type="password" name="token" class="regular-text code" autocomplete="off" placeholder="<?php echo '' !== $c['token'] ? 'zapisany – zostaw puste, żeby nie zmieniać' : 'https://api.telegram.org/bot…/sendMessage albo 123456789:AA…'; ?>"></label></p>
 				<p><label>Czaty z dostępem (numery, po przecinku)<br><input type="text" name="chats" class="regular-text code" value="<?php echo esc_attr( implode( ', ', $c['chats'] ) ); ?>"></label><br>
 					<span class="description">Numer czatu: niech Michał napisze do bota „/start” – pojawi się niżej z przyciskiem „Dodaj”.</span></p>
 				<?php submit_button( 'Zapisz i podłącz bota', 'primary', 'submit', false ); ?>

@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.5.0)
+# Lejek – wtyczka WordPress (wersja 0.5.1)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -237,7 +237,7 @@ Spotkanie dodane przez Michała zajmuje miejsce tak samo jak rezerwacja klienta 
 (np. 15:30 zajmuje miejsce o 15:00 i o 16:00). **Klient nie dostaje SMS-a ani e-maila, gdy Michał sam umawia,
 przekłada albo odwołuje** – Michał pisze do niego sam.
 
-**Bot Telegram** (Lejek → Kalendarz → Bot Telegram): wklej klucz bota z BotFather (/mybots → API Token) i kliknij
+**Bot Telegram** (Lejek → Kalendarz → Bot Telegram): wklej klucz bota z BotFather (/mybots → API Token) albo całe pole `tg_url` ze scenariusza Make (od 0.5.1 Lejek sam wytnie klucz) i kliknij
 „Zapisz i podłącz bota”. Michał pisze do bota „/start”, a przy jego czacie klikasz „Dodaj”. Bot słucha tylko dodanych
 czatów; obcy dostaje tylko numer swojego czatu. Polecenia:
 

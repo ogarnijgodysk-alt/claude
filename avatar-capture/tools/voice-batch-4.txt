@@ -1,0 +1,2 @@
+next_waist_up|Now let's record the second part, from the waist up. Please take a step back.
+waist_cut|I can't see your waist. Please take a step back.

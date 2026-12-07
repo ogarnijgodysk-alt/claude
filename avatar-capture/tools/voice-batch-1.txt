@@ -5,7 +5,7 @@ step_right|Please take a small step to your right.
 step_back|Please take a step back.
 come_closer|Please come a little closer.
 head_cut|Your head is cut off. Please take a step back.
-feet_cut|I can't see your feet. Please take a step back.
+unused_feet_cut|I can't see your feet. Please take a step back.
 raise_phone|Please raise the phone a little.
 lower_phone|Please lower the phone a little.
 straighten|Please straighten the phone.
@@ -17,9 +17,9 @@ say_start_again|Whenever you're ready, just say START.
 countdown|Recording in three, two, one.
 out_of_frame|You're out of the frame. Please step back in.
 start_over|Let's start this one over.
-min_reached|Great job. You can keep talking, or raise your hand to finish.
+unused_min_reached|Great job. You can keep talking, or raise your hand to finish.
 all_done|All done. Thank you!
-next_full_body|Now let's record the full body shot. Please step back until I can see you from head to toe.
+unused_next_full_body|Now let's record the full body shot. Please step back until I can see you from head to toe.
 unused_q1|Introduce yourself. Who are you, and where are you from?
 unused_q2|What do you do for work?
 unused_q3|Tell me about a typical day for you.

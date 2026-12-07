@@ -29,7 +29,7 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 		<p class="lead">2 short videos where you answer questions about you, your market and your clients – about 10–15 minutes. The app checks your framing, light and sound, and tells you out loud what to fix.</p>
 		<ol class="shots">
 			<li><span class="num">1</span><span class="txt"><b>Close-up</b><small>Chest up · you and your business</small></span><span class="pill">~5 min</span></li>
-			<li><span class="num">2</span><span class="txt"><b>Full body</b><small>Head to toe · your market and tips</small></span><span class="pill">~5 min</span></li>
+			<li><span class="num">2</span><span class="txt"><b>Waist up</b><small>From the waist up · your market and tips</small></span><span class="pill">~5 min</span></li>
 		</ol>
 		<h2 class="eyebrow">Before you start</h2>
 		<ul class="tips">
@@ -62,11 +62,12 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 				<path d="M8 197C8 150 26 122 56 122s48 28 48 75z" fill="#5B5F70"/>
 				<line x1="4" y1="66" x2="108" y2="66" stroke="#3DDC84" stroke-width="1.5" stroke-dasharray="4 3"/>
 			</svg>
-			<svg id="illu-fullbody" viewBox="0 0 112 198" role="img" aria-label="Correct framing: whole body from head to toe" hidden>
+			<svg id="illu-waistup" viewBox="0 0 112 198" role="img" aria-label="Correct framing: from the top of the head down to the waist" hidden>
 				<rect x="1" y="1" width="110" height="196" rx="14" fill="#1C1C21"/>
-				<rect x="1" y="150" width="110" height="47" fill="#26262C"/>
-				<ellipse cx="56" cy="34" rx="9" ry="11" fill="#9A9AA4"/>
-				<path d="M45 48q11-4 22 0l6 7 2 48-5 1-2-36-1 47-2 60h-8l-1-55h-2l-1 55h-8l-2-60-1-47-2 36-5-1 2-48z" fill="#5B5F70"/>
+				<rect x="49" y="40" width="14" height="18" rx="6" fill="#7E7E88"/>
+				<ellipse cx="56" cy="30" rx="12" ry="14" fill="#9A9AA4"/>
+				<path d="M24 197V78c0-13 12-22 32-22s32 9 32 22v119z" fill="#5B5F70"/>
+				<line x1="4" y1="174" x2="108" y2="174" stroke="#3DDC84" stroke-width="1.5" stroke-dasharray="4 3"/>
 			</svg>
 			<svg id="illu-closeup-l" class="wide" viewBox="0 0 198 112" role="img" aria-label="Correct framing, phone sideways: head and chest in the middle, eyes on the upper third" hidden>
 				<rect x="1" y="1" width="196" height="110" rx="12" fill="#1C1C21"/>
@@ -75,13 +76,12 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 				<path d="M58 111C58 88 74 70 99 70s41 18 41 41z" fill="#5B5F70"/>
 				<line x1="4" y1="35" x2="194" y2="35" stroke="#3DDC84" stroke-width="1.5" stroke-dasharray="4 3"/>
 			</svg>
-			<svg id="illu-fullbody-l" class="wide" viewBox="0 0 198 112" role="img" aria-label="Correct framing, phone sideways: whole body from head to toe in the middle" hidden>
+			<svg id="illu-waistup-l" class="wide" viewBox="0 0 198 112" role="img" aria-label="Correct framing, phone sideways: from the top of the head down to the waist, in the middle" hidden>
 				<rect x="1" y="1" width="196" height="110" rx="12" fill="#1C1C21"/>
-				<rect x="1" y="82" width="196" height="29" fill="#26262C"/>
-				<g transform="translate(67 -6) scale(0.57)">
-					<ellipse cx="56" cy="34" rx="9" ry="11" fill="#9A9AA4"/>
-					<path d="M45 48q11-4 22 0l6 7 2 48-5 1-2-36-1 47-2 60h-8l-1-55h-2l-1 55h-8l-2-60-1-47-2 36-5-1 2-48z" fill="#5B5F70"/>
-				</g>
+				<rect x="95" y="23" width="8" height="10" rx="3" fill="#7E7E88"/>
+				<ellipse cx="99" cy="17" rx="7" ry="8" fill="#9A9AA4"/>
+				<path d="M81 111V44c0-7 7-12 18-12s18 5 18 12v67z" fill="#5B5F70"/>
+				<line x1="4" y1="98" x2="194" y2="98" stroke="#3DDC84" stroke-width="1.5" stroke-dasharray="4 3"/>
 			</svg>
 			<div class="illu-text">
 				<b id="illu-distance">3–4 ft away</b>

@@ -6,15 +6,17 @@
  * Adres aplikacji (…/exec) wklej w WordPressie: Ustawienia → Avatar Capture.
  *
  * Telefon klienta wysyła nagranie w kawałkach (po 8 MB). Skrypt zakłada
- * folder klienta w „Avatar footage” i składa plik na Dysku (resumable upload).
- * W folderze lądują: wideo, osobny dźwięk, spis odpowiedzi (answers-*.json)
- * i formularz (details.txt / details.json).
+ * folder klienta w „Client Uploads” i składa plik na Dysku (resumable upload).
+ * 01_Clone: wideo i osobny dźwięk; 03_Questionnaire: spis odpowiedzi
+ * (answers-*.json) i formularz (details.txt / details.json).
  */
 
-var ROOT_FOLDER_NAME = 'Avatar footage';
+var ROOT_FOLDER_NAME = 'Client Uploads';   // folder główny na Dysku
+var CLIP_FOLDER = '01_Clone';             // wideo i dźwięk
+var NOTES_FOLDER = '03_Questionnaire';    // spis odpowiedzi i formularz
 var MAX_FILE_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB
 var NOTIFY_BY_EMAIL = true;                  // mail do właściciela po każdym nagraniu
-var VERSION = 2;
+var VERSION = 3;
 
 function doGet() {
   return json_({ ok: true, app: 'amp-avatar-capture-drive', version: VERSION });
@@ -42,7 +44,7 @@ function start_(req) {
   if (!(size > 0) || size > MAX_FILE_BYTES) throw new Error('bad size');
   var mime = String(req.mimeType || 'video/mp4');
   if (!/^(video|audio)\//.test(mime)) throw new Error('only video and audio files');
-  var folder = clientFolder_(req.folder);
+  var folder = clientFolder_(req.folder, req.sub);
   var name = cleanName_(req.fileName, 'video.mp4');
 
   var resp = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', {
@@ -109,7 +111,7 @@ function uploadResult_(resp, req) {
 
 /** Zapisuje mały plik tekstowy (np. raport jakości) w folderze klienta. */
 function note_(req) {
-  var folder = clientFolder_(req.folder);
+  var folder = clientFolder_(req.folder, req.sub || 'notes');
   var text = String(req.text || '').slice(0, 200000);
   var file = folder.createFile(cleanName_(req.fileName, 'note.txt'), text, MimeType.PLAIN_TEXT);
   return { ok: true, fileId: file.getId(), folderUrl: folder.getUrl() };
@@ -126,9 +128,10 @@ function notify_(req, link) {
   }
 }
 
-function clientFolder_(name) {
+function clientFolder_(name, sub) {
   var root = folderIn_(DriveApp.getRootFolder(), ROOT_FOLDER_NAME);
-  return folderIn_(root, cleanName_(name, 'Unnamed client'));
+  var client = folderIn_(root, cleanName_(name, 'Unnamed client'));
+  return folderIn_(client, sub === 'notes' ? NOTES_FOLDER : CLIP_FOLDER);
 }
 
 function folderIn_(parent, name) {

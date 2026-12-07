@@ -1,8 +1,8 @@
 /*
  * AI Models Partners – Avatar Capture (aplikacja klienta).
- * Kamera → kontrola kadru (MediaPipe Pose) i podpowiedzi głosowe → start na hasło „Start”
+ * Kamera → kontrola kadru i podpowiedzi głosowe → start na hasło „Start”
  * → nagrywanie z pytaniami (mikrofon w nagraniu wyciszany na czas pytania)
- * → sprawdzenie nagrania → wysyłka na Dysk Google przez Apps Script.
+ * → sprawdzenie nagrania → wysyłka.
  */
 (function () {
   'use strict';
@@ -20,7 +20,7 @@
     step_back: ['Take a step back', 'You’re a little too close.'],
     come_closer: ['Come a little closer', 'You’re a little too far.'],
     head_cut: ['Your head is cut off', 'Take a step back.'],
-    feet_cut: ['I can’t see your feet', 'Take a step back.'],
+    waist_cut: ['I can’t see your waist', 'Take a step back.'],
     raise_phone: ['Raise the phone a little', 'Your eyes should be in the upper third.'],
     lower_phone: ['Lower the phone a little', 'You’re too low in the frame.'],
     straighten: ['Straighten the phone', 'It’s tilted.'],
@@ -34,7 +34,7 @@
     start_over: ['Let’s start this one over', ''],
     min_reached: ['Great job!', 'Keep talking, or raise your hand to finish.'],
     all_done: ['All done. Thank you!', ''],
-    next_full_body: ['Now the full body shot', 'Step back until I can see you from head to toe.'],
+    next_waist_up: ['Now from the waist up', 'Take a step back.'],
     welcome_landscape: ['Let’s get set up', 'Turn the phone sideways, back camera facing you.'],
     turn_sideways: ['Turn the phone sideways', 'We record this one horizontally.'],
     turn_upright: ['Turn the phone upright', 'We record this one vertically.'],
@@ -63,9 +63,9 @@
     { id: 'q15', text: 'Why do you love what you do?', ref: 'content' }
   ];
   QUESTIONS.forEach(function (q) { TEXT[q.id] = q.text; });
-  var VOICE_IDS = ['welcome', 'not_visible', 'step_left', 'step_right', 'step_back', 'come_closer', 'head_cut', 'feet_cut',
+  var VOICE_IDS = ['welcome', 'not_visible', 'step_left', 'step_right', 'step_back', 'come_closer', 'head_cut',
     'raise_phone', 'lower_phone', 'straighten', 'too_dark', 'backlight', 'hold_still', 'ready_say_start', 'say_start_again',
-    'countdown', 'out_of_frame', 'start_over', 'min_reached', 'all_done', 'next_full_body',
+    'countdown', 'out_of_frame', 'start_over', 'all_done', 'next_waist_up', 'waist_cut',
     'welcome_landscape', 'turn_sideways', 'turn_upright', 'interview_intro', 'interview_continue', 'last_question_done',
     'tell_more', 'part_done']
     .concat(QUESTIONS.map(function (q) { return q.id; }));
@@ -83,13 +83,13 @@
         'Don’t stop halfway. If something goes wrong, we start over.']
     },
     {
-      id: 'fullbody', label: 'Full body', title: 'Full body · head to toe', file: '2-full-body',
-      sub: 'About 5 minutes standing and answering 8 questions about your market.',
-      distance: '8–10 ft away', height: LANDSCAPE ? 'Phone sideways, about chest height.' : 'Phone upright, about chest height.',
-      tips: ['Stand where your whole body fits, with a little space above your head and below your feet.',
-        'Keep your feet in the frame the whole time.',
+      id: 'waistup', label: 'Waist up', title: 'Waist up', file: '2-waist-up',
+      sub: 'About 5 minutes answering 8 questions about your market.',
+      distance: '5–6 ft away', height: LANDSCAPE ? 'Phone sideways, about chest height.' : 'Phone upright, about chest height.',
+      tips: ['Stand so the frame shows you from the top of your head down to your waist.',
+        'Natural hand gestures are great – keep them in the frame.',
         'Answer the questions looking into the lens.',
-        'Natural gestures are great – just stay in the frame.']
+        'Recording stops by itself after the last question.']
     }
   ];
 
@@ -107,7 +107,7 @@
   /* ---------- stan ---------- */
 
   var S = {
-    name: '', folder: '', shotIndex: 0, phase: 'idle', screen: 'welcome',
+    name: '', folder: '', stamp: '', shotIndex: 0, phase: 'idle', screen: 'welcome',
     stream: null, micTrack: null, ctx: null, analyser: null, recAnalyser: null, sink: null, recGain: null,
     dest: null, voiceGain: null, micSource: null, buffers: {}, voiceOn: true,
     speaking: false, speakEnd: 0, lastSaid: null, lastSaidAt: 0, currentSrc: null,
@@ -457,21 +457,21 @@
       if (m.eyeY > 0.46) return { issue: 'lower_phone', m: m };
       return { issue: null, m: m };
     }
-    var feet = [27, 28, 29, 30, 31, 32].map(function (i) { return lm[i]; });
-    var seen = feet.filter(function (p) { return vis(p, 0.5) && p.y < 1.0; });
-    var feetY = Math.max.apply(null, feet.map(function (p) { return p ? p.y : 0; }));
-    var hips = lm[23] && lm[24] ? (lm[23].x + lm[24].x) / 2 : shX;
-    m.feetY = feetY;
-    m.bodyH = feetY - m.headTop;
-    m.cx = (shX + hips + nose.x) / 3;
-    if (m.headTop < -0.01 && feetY > 0.99) return { issue: 'step_back', m: m };
-    if (seen.length < 2 || feetY > 0.985) return { issue: m.headTop > 0.15 ? 'lower_phone' : 'feet_cut', m: m };
-    if (m.headTop < 0.0) return { issue: (1 - feetY) > 0.12 ? 'raise_phone' : 'head_cut', m: m };
-    if (m.bodyH > 0.96) return { issue: 'step_back', m: m };
-    if (m.bodyH < 0.55) return { issue: 'come_closer', m: m };
-    var tolB = land ? 0.08 : 0.12;
-    if (m.cx < 0.5 - tolB) return { issue: 'step_left', m: m };
-    if (m.cx > 0.5 + tolB) return { issue: 'step_right', m: m };
+    // Od pasa w górę: biodra widoczne przy dolnej krawędzi, głowa cała.
+    var hips = [lm[23], lm[24]].filter(function (p) { return vis(p, 0.5); });
+    var hipY = hips.length ? hips.reduce(function (a, p) { return a + p.y; }, 0) / hips.length : null;
+    m.hipY = hipY;
+    if (hipY == null || hipY > 0.98) {
+      if (m.headTop < -0.01) return { issue: 'step_back', m: m };
+      return { issue: m.headTop > 0.15 ? 'lower_phone' : 'waist_cut', m: m };
+    }
+    if (m.headTop < 0.0) return { issue: (1 - hipY) > 0.12 ? 'raise_phone' : 'head_cut', m: m };
+    m.span = hipY - m.headTop;
+    if (m.span > 0.97) return { issue: 'step_back', m: m };
+    if (m.span < 0.6) return { issue: 'come_closer', m: m };
+    if (m.headTop > 0.18) return { issue: 'lower_phone', m: m };
+    if (m.cx < 0.5 - tol) return { issue: 'step_left', m: m };
+    if (m.cx > 0.5 + tol) return { issue: 'step_right', m: m };
     return { issue: null, m: m };
   }
   // Czy telefon jest ustawiony tak, jak wymaga ustawienie (pion/poziom)?
@@ -626,14 +626,15 @@
         'C' + (cx + 0.169 * H) + ' ' + 0.53 * H + ' ' + (cx + sw) + ' ' + 0.62 * H + ' ' + (cx + sw) + ' ' + H + '"/>');
       parts.push('<line class="g-eye" x1="0" y1="' + 0.31 * H + '" x2="' + 0.04 * W + '" y2="' + 0.31 * H + '"/><line class="g-eye" x1="' + 0.96 * W + '" y1="' + 0.31 * H + '" x2="' + W + '" y2="' + 0.31 * H + '"/>');
     } else {
-      var s = 0.86 * H / 637;
-      var tx = 0.5 * W - 195 * s, ty = 0.07 * H - 133 * s;
-      parts.push('<g transform="translate(' + tx + ' ' + ty + ') scale(' + s + ')">' +
-        '<ellipse class="g-shape" cx="195" cy="175" rx="36" ry="42"/>' +
-        '<path class="g-shape" d="M152 228Q195 214 238 228L258 252 268 430 250 434 242 300 238 470 230 770 203 770 197 520 193 520 187 770 160 770 152 470 148 300 140 434 122 430 132 252Z"/></g>');
+      // Od pasa w górę: głowa u góry, tułów do dolnej krawędzi, znaczniki pasa.
+      var c2 = 0.5 * W, tw = 0.17 * H;
+      parts.push('<ellipse class="g-shape" cx="' + c2 + '" cy="' + 0.15 * H + '" rx="' + 0.055 * H + '" ry="' + 0.065 * H + '"/>');
+      parts.push('<path class="g-shape" d="M' + (c2 - tw) + ' ' + H + 'L' + (c2 - tw) + ' ' + 0.36 * H + 'C' + (c2 - tw) + ' ' + 0.27 * H + ' ' + (c2 - 0.1 * H) + ' ' + 0.25 * H + ' ' + c2 + ' ' + 0.25 * H +
+        'C' + (c2 + 0.1 * H) + ' ' + 0.25 * H + ' ' + (c2 + tw) + ' ' + 0.27 * H + ' ' + (c2 + tw) + ' ' + 0.36 * H + 'L' + (c2 + tw) + ' ' + H + '"/>');
+      parts.push('<line class="g-eye" x1="0" y1="' + 0.88 * H + '" x2="' + 0.04 * W + '" y2="' + 0.88 * H + '"/><line class="g-eye" x1="' + 0.96 * W + '" y1="' + 0.88 * H + '" x2="' + W + '" y2="' + 0.88 * H + '"/>');
     }
     if (DEBUG && S.lm) {
-      [0, 11, 12, 15, 16, 23, 24, 27, 28].forEach(function (i) {
+      [0, 11, 12, 15, 16, 23, 24].forEach(function (i) {
         var p = S.lm[i];
         if (p && vis(p, 0.3)) parts.push('<circle class="g-dot" cx="' + p.x * W + '" cy="' + p.y * H + '" r="9"/>');
       });
@@ -654,7 +655,7 @@
     caption('Recording starts when you say “Start”.');
     setBanner('info', 'Looking for you…', 'One moment.');
     if (first) {
-      var line = S.shotIndex === 0 ? (LANDSCAPE ? 'welcome_landscape' : 'welcome') : 'next_full_body';
+      var line = S.shotIndex === 0 ? (LANDSCAPE ? 'welcome_landscape' : 'welcome') : 'next_waist_up';
       bannerFor(line, 'info');
       say(line);
     }
@@ -974,7 +975,7 @@
 
     if (S.pose) {
       var m = fr.m;
-      var out = fr.issue === 'not_visible' || fr.issue === 'head_cut' || fr.issue === 'feet_cut' || (m && (m.cx < 0.18 || m.cx > 0.82));
+      var out = fr.issue === 'not_visible' || fr.issue === 'head_cut' || fr.issue === 'waist_cut' || (m && (m.cx < 0.18 || m.cx > 0.82));
       if (out) {
         if (!rec.outSince) rec.outSince = t;
         var dur = t - rec.outSince;
@@ -1132,7 +1133,7 @@
     $('verdict').className = 'verdict' + (hardFail ? ' bad' : '');
     $('verdict-ico').innerHTML = hardFail ? ICON_BAD.replace('r-ico', '') : ICON_OK.replace('r-ico', '');
     $('verdict-title').textContent = hardFail ? 'Please record again' : (anyFail ? 'Good enough' : 'Looks great!');
-    $('verdict-sub').textContent = hardFail ? 'HeyGen needs one continuous take that passes these checks.' : 'Your ' + c.shot.label.toLowerCase() + ' is ready to send.';
+    $('verdict-sub').textContent = hardFail ? 'We need one continuous take that passes these checks.' : 'Your ' + c.shot.label.toLowerCase() + ' is ready to send.';
     $('btn-send').textContent = hardFail ? 'Send anyway' : 'Send video';
     $('btn-send').className = 'btn ' + (hardFail ? 'secondary' : 'primary');
     $('btn-again').className = 'btn ' + (hardFail ? 'primary' : 'secondary');
@@ -1214,12 +1215,12 @@
     $('btn-upload-download').hidden = true;
     $('upload-title').textContent = 'Sending your ' + c.shot.label.toLowerCase();
     setProgress(0);
-    var fileName = c.shot.file + '.' + extOf(c.type);
+    var fileName = c.shot.file + ' ' + S.stamp + '.' + extOf(c.type);
     $('btn-upload-download').href = c.url;
     $('btn-upload-download').setAttribute('download', fileName);
     if (!CFG.scriptUrl) {
-      $('upload-title').textContent = 'Google Drive isn’t connected yet';
-      $('upload-sub').textContent = 'Save the video to this phone instead.';
+      $('upload-title').textContent = 'Upload isn’t available right now';
+      $('upload-sub').textContent = 'Save the video to this phone and send it to us.';
       $('btn-upload-download').hidden = false;
       $('btn-upload-retry').hidden = false;
       $('btn-upload-retry').textContent = 'Continue';
@@ -1230,7 +1231,7 @@
     if (!c.items) {
       c.items = [{ blob: c.blob, name: fileName, mime: c.type.split(';')[0], notify: true, summary: summary,
         description: 'AI Models Partners app v' + CFG.version + ' · ' + summary }];
-      if (c.audio) c.items.push({ blob: c.audio.blob, name: c.shot.file + '-audio.' + extOf(c.audio.type), mime: c.audio.type.split(';')[0] });
+      if (c.audio) c.items.push({ blob: c.audio.blob, name: c.shot.file + '-audio ' + S.stamp + '.' + extOf(c.audio.type), mime: c.audio.type.split(';')[0] });
     }
     var total = c.items.reduce(function (a, it) { return a + it.blob.size; }, 0);
     var mb = function (b) { return (b / 1048576).toFixed(0); };
@@ -1250,7 +1251,7 @@
       }
       c.link = c.items[0].link;
       if (!c.answersSaved) {
-        var a = await api({ action: 'note', folder: S.folder, fileName: 'answers-' + c.shot.file + '.json', text: JSON.stringify(c.answers, null, 2) }, 60000);
+        var a = await api({ action: 'note', folder: S.folder, sub: 'notes', fileName: 'answers-' + c.shot.file + ' ' + S.stamp + '.json', text: JSON.stringify(c.answers, null, 2) }, 60000);
         if (!a.ok) throw new Error(a.error || 'answers not saved');
         c.answersSaved = true;
       }
@@ -1258,7 +1259,7 @@
       c.uploaded = 'tak';
       log('Dysk: wysłano ' + c.items.map(function (it) { return it.name; }).join(', ') + ' + spis odpowiedzi (' + mb(total) + ' MB, ' + Math.round((now() - t0) / 1000) + ' s)');
       if (DEBUG) {
-        api({ action: 'note', folder: S.folder, fileName: 'report-' + c.shot.file + '.txt', text: buildReport() }, 60000)
+        api({ action: 'note', folder: S.folder, sub: 'clips', fileName: 'report-' + c.shot.file + ' ' + S.stamp + '.txt', text: buildReport() }, 60000)
           .then(function () { log('Dysk: raport zapisany'); })
           .catch(function (e) { log('Dysk: raport nie zapisany: ' + errText(e), true); });
       }
@@ -1327,8 +1328,8 @@
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
-      var r1 = await api({ action: 'note', folder: S.folder, fileName: 'details.txt', text: lines.join('\n') }, 60000);
-      var r2 = await api({ action: 'note', folder: S.folder, fileName: 'details.json', text: JSON.stringify(data, null, 2) }, 60000);
+      var r1 = await api({ action: 'note', folder: S.folder, sub: 'notes', fileName: 'details ' + S.stamp + '.txt', text: lines.join('\n') }, 60000);
+      var r2 = await api({ action: 'note', folder: S.folder, sub: 'notes', fileName: 'details ' + S.stamp + '.json', text: JSON.stringify(data, null, 2) }, 60000);
       if (!r1.ok || !r2.ok) throw new Error((r1.error || r2.error) || 'not saved');
       log('Dysk: formularz zapisany');
       finishAll();
@@ -1368,7 +1369,7 @@
     $('setup-title').textContent = sh.title;
     $('setup-sub').textContent = sh.sub;
     // Elementy SVG nie mają właściwości .hidden – przełączamy atrybut.
-    [['illu-closeup', 'closeup', false], ['illu-fullbody', 'fullbody', false], ['illu-closeup-l', 'closeup', true], ['illu-fullbody-l', 'fullbody', true]]
+    [['illu-closeup', 'closeup', false], ['illu-waistup', 'waistup', false], ['illu-closeup-l', 'closeup', true], ['illu-waistup-l', 'waistup', true]]
       .forEach(function (x) { $(x[0]).toggleAttribute('hidden', !(sh.id === x[1] && LANDSCAPE === x[2])); });
     $('illu-distance').textContent = sh.distance;
     $('illu-height').textContent = sh.height;
@@ -1461,7 +1462,7 @@
     $('dbg-live').textContent = [
       'faza: ' + S.phase + ' | problem: ' + (S.issue || '-') + ' | mówi: ' + S.speaking,
       'sylwetka: ' + (S.pose ? S.diag.delegate : (S.poseError ? 'błąd' : 'ładuje')) + ' klatki ' + S.detectCount,
-      m ? 'cx ' + f(m.cx) + ' barki ' + f(m.shW) + ' oczy ' + f(m.eyeY) + ' czubek ' + f(m.headTop) + (m.feetY != null ? ' stopy ' + f(m.feetY) + ' wys ' + f(m.bodyH) : '') : 'brak osoby',
+      m ? 'cx ' + f(m.cx) + ' barki ' + f(m.shW) + ' oczy ' + f(m.eyeY) + ' czubek ' + f(m.headTop) + (m.hipY != null ? ' biodra ' + f(m.hipY) + ' wys ' + f(m.span) : '') : 'brak osoby',
       'światło: twarz ' + (S.light.face == null ? '-' : Math.round(S.light.face)) + ' tło ' + (S.light.bg == null ? '-' : Math.round(S.light.bg)) + ' całość ' + (S.light.all == null ? '-' : Math.round(S.light.all)),
       'poziom: ' + (S.tilt.known ? S.tilt.roll.toFixed(1) + '° / pochyl. ' + S.tilt.pitch.toFixed(0) + '°' : 'brak') + ' | ruch: ' + (S.motion.unsteady ? 'TAK' : 'nie'),
       'mikrofon: ' + db(S.rms).toFixed(1) + ' dB, próg ' + db(S.thr).toFixed(1) + ' dB, tło ' + db(S.noiseFloor).toFixed(1) + ' dB',
@@ -1478,7 +1479,8 @@
     $('name-error').hidden = true;
     S.name = v;
     var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
-    S.folder = v + ' – ' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + '-' + p(d.getMinutes()) + (DEBUG ? ' (TEST)' : '');
+    S.folder = v + (DEBUG ? ' (TEST)' : '');
+    S.stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + '-' + p(d.getMinutes());
     ensureAudio();
     openSetup();
   });

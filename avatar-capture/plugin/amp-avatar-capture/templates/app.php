@@ -28,8 +28,8 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 		<h1>Let’s record your AI avatar footage</h1>
 		<p class="lead">2 short videos where you answer questions about you, your market and your clients – about 10–15 minutes. The app checks your framing, light and sound, and tells you out loud what to fix.</p>
 		<ol class="shots">
-			<li><span class="num">1</span><span class="txt"><b>Close-up</b><small>Chest up · you and your business</small></span><span class="pill">2–5 min</span></li>
-			<li><span class="num">2</span><span class="txt"><b>Full body</b><small>Head to toe · your market and tips</small></span><span class="pill">2–5 min</span></li>
+			<li><span class="num">1</span><span class="txt"><b>Close-up</b><small>Chest up · you and your business</small></span><span class="pill">~5 min</span></li>
+			<li><span class="num">2</span><span class="txt"><b>Full body</b><small>Head to toe · your market and tips</small></span><span class="pill">~5 min</span></li>
 		</ol>
 		<h2 class="eyebrow">Before you start</h2>
 		<ul class="tips">
@@ -228,6 +228,7 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 <aside id="ampac-dbg" class="dbg" hidden>
 	<div class="dbg-head"><b>Diagnostyka v<?php echo esc_html( AMPAC_VERSION ); ?></b><button type="button" id="dbg-close" class="dbg-x" aria-label="Zamknij">×</button></div>
 	<div class="dbg-grid">
+		<label>Pytań w ujęciu <select id="dbg-qs"><option value="2">2 (szybki test)</option><option value="all">wszystkie</option></select></label>
 		<label>Minimalna długość <select id="dbg-min"><option value="20">20 s (szybki test)</option><option value="60">60 s</option><option value="cfg">z ustawień</option></select></label>
 		<label>Start nagrania <select id="dbg-start"><option value="auto">auto (rozpoznawanie mowy → zapas)</option><option value="speech">tylko rozpoznawanie mowy</option><option value="vad">dowolne krótkie słowo</option></select></label>
 		<label>Głośność lektora <select id="dbg-vol"><option value="1">normalna</option><option value="2" selected>głośniej</option><option value="3.2">maksymalna</option></select></label>

@@ -2,7 +2,7 @@
 
 Wtyczka WordPress do nagrywania ujęć klientów pod avatary AI (HeyGen).
 
-## Stan: v0.3.0
+## Stan: v0.3.1
 
 - **/record** – aplikacja dla klientów (po angielsku), **/record-test** – to samo z panelem diagnostyki.
 - Klient wpisuje imię i nazwisko → instrukcja → kamera (główny tylny obiektyw, pion).
@@ -10,8 +10,9 @@ Wtyczka WordPress do nagrywania ujęć klientów pod avatary AI (HeyGen).
   ramka na ekranie, podpowiedzi głosem lektora (ElevenLabs), światło, poziom telefonu.
 - Gdy kadr jest dobry: „Say Start” → rozpoznawanie hasła (Web Speech API, zapasowo: dowolne krótkie słowo)
   albo przycisk → odliczanie 3-2-1 → nagrywanie.
-- Wywiad: 15 pytań dla agentów nieruchomości (jedna kolejka na oba ujęcia), zadawanych po 3 s ciszy;
-  mikrofon w nagraniu wyciszany na czas pytania.
+- Wywiad: 15 pytań dla agentów nieruchomości – zbliżenie 1–7, cała postać 8–15; kolejne pytanie po 3 s ciszy,
+  przy krótkiej odpowiedzi (< 12 s) jedno dopytanie „tell me more”; ujęcie kończy się samo po ostatnim pytaniu.
+  Mikrofon w nagraniu wyciszany na czas pytania.
 - Dane do treści: osobny plik dźwięku + spis odpowiedzi z czasami (answers-*.json) na Dysku;
   na końcu formularz „A few quick details” (można pominąć) → details.txt / details.json.
 - Orientacja pion/poziom w ustawieniach (reguły kadru liczone względem wysokości kadru).

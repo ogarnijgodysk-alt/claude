@@ -1,4 +1,4 @@
-interview_intro|I'll ask you a few questions. Answer each one in about thirty seconds, looking right into the lens.
+unused_interview_intro|I'll ask you a few questions. Answer each one in about thirty seconds, looking right into the lens.
 interview_continue|Let's keep going with a few more questions.
 last_question_done|That was the last question. Great job! Raise your hand when you're done.
 welcome_landscape|Hi! Let's get you set up. Turn the phone sideways, with the back camera facing you.

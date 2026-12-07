@@ -1,0 +1,3 @@
+interview_intro|I'll ask you a few questions. Take your time and share as much detail as you can, looking right into the lens.
+tell_more|Can you tell me a little more about that?
+part_done|Great, that's it for this part. Please come back to the phone.

@@ -38,7 +38,7 @@ function ampac_sanitize_orientation( $value ) {
 function ampac_register_settings() {
 	register_setting( 'ampac', 'ampac_script_url', array( 'type' => 'string', 'sanitize_callback' => 'ampac_sanitize_script_url', 'default' => '' ) );
 	register_setting( 'ampac', 'ampac_min_sec', array( 'type' => 'integer', 'sanitize_callback' => 'ampac_sanitize_seconds', 'default' => 120 ) );
-	register_setting( 'ampac', 'ampac_max_sec', array( 'type' => 'integer', 'sanitize_callback' => 'ampac_sanitize_seconds', 'default' => 300 ) );
+	register_setting( 'ampac', 'ampac_max_sec', array( 'type' => 'integer', 'sanitize_callback' => 'ampac_sanitize_seconds', 'default' => 600 ) );
 	register_setting( 'ampac', 'ampac_orientation', array( 'type' => 'string', 'sanitize_callback' => 'ampac_sanitize_orientation', 'default' => 'portrait' ) );
 }
 add_action( 'admin_init', 'ampac_register_settings' );
@@ -96,11 +96,11 @@ function ampac_render_settings() {
 				</tr>
 				<tr>
 					<th scope="row"><label for="ampac_min_sec">Minimalna długość (s)</label></th>
-					<td><input type="number" min="10" max="900" id="ampac_min_sec" name="ampac_min_sec" value="<?php echo esc_attr( get_option( 'ampac_min_sec', 120 ) ); ?>" class="small-text"> <span class="description">HeyGen zaleca co najmniej 120 s.</span></td>
+					<td><input type="number" min="10" max="900" id="ampac_min_sec" name="ampac_min_sec" value="<?php echo esc_attr( get_option( 'ampac_min_sec', 120 ) ); ?>" class="small-text"> <span class="description">Jeśli pytania skończą się wcześniej, aplikacja dopyta o kolejne. HeyGen zaleca co najmniej 120 s.</span></td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="ampac_max_sec">Automatyczny stop (s)</label></th>
-					<td><input type="number" min="10" max="900" id="ampac_max_sec" name="ampac_max_sec" value="<?php echo esc_attr( get_option( 'ampac_max_sec', 300 ) ); ?>" class="small-text"> <span class="description">HeyGen: maksymalnie ok. 300 s.</span></td>
+					<td><input type="number" min="10" max="900" id="ampac_max_sec" name="ampac_max_sec" value="<?php echo esc_attr( get_option( 'ampac_max_sec', 600 ) ); ?>" class="small-text"> <span class="description">Ujęcie kończy się samo po ostatnim pytaniu – to tylko bezpiecznik. Zalecane 600 s.</span></td>
 				</tr>
 			</table>
 			<?php submit_button( 'Zapisz' ); ?>

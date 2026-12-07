@@ -38,7 +38,9 @@
     welcome_landscape: ['Let’s get set up', 'Turn the phone sideways, back camera facing you.'],
     turn_sideways: ['Turn the phone sideways', 'We record this one horizontally.'],
     turn_upright: ['Turn the phone upright', 'We record this one vertically.'],
-    interview_intro: ['A few questions for you', 'Answer each in about 30 seconds, looking into the lens.'],
+    interview_intro: ['A few questions for you', 'Take your time and share as much detail as you can.'],
+    tell_more: ['Tell me a little more', 'The more detail, the better.'],
+    part_done: ['That’s it for this part!', 'Come back to the phone to check the video.'],
     interview_continue: ['A few more questions', ''],
     last_question_done: ['That was the last question', 'Raise your hand when you’re done.']
   };
@@ -64,23 +66,25 @@
   var VOICE_IDS = ['welcome', 'not_visible', 'step_left', 'step_right', 'step_back', 'come_closer', 'head_cut', 'feet_cut',
     'raise_phone', 'lower_phone', 'straighten', 'too_dark', 'backlight', 'hold_still', 'ready_say_start', 'say_start_again',
     'countdown', 'out_of_frame', 'start_over', 'min_reached', 'all_done', 'next_full_body',
-    'welcome_landscape', 'turn_sideways', 'turn_upright', 'interview_intro', 'interview_continue', 'last_question_done']
+    'welcome_landscape', 'turn_sideways', 'turn_upright', 'interview_intro', 'interview_continue', 'last_question_done',
+    'tell_more', 'part_done']
     .concat(QUESTIONS.map(function (q) { return q.id; }));
 
   var LANDSCAPE = CFG.orientation === 'landscape';
   var SHOTS = [
     {
       id: 'closeup', label: 'Close-up', title: 'Close-up · chest up', file: '1-close-up',
-      sub: '2–3 minutes answering a few questions about you and your business. No script needed.',
+      sub: 'About 5 minutes answering 7 questions about you and your business. No script needed.',
       distance: '3–4 ft away', height: LANDSCAPE ? 'Phone sideways, lens at your eye level.' : 'Phone upright, lens at your eye level.',
       tips: ['We use the back camera – much better quality.',
-        'We’ll ask you questions out loud – answer each in about 30 seconds, looking into the lens.',
+        'We’ll ask you questions out loud – take your time, the more detail the better. Look into the lens.',
+        'Recording stops by itself after the last question.',
         'Talk with energy and natural gestures – your avatar copies them.',
         'Don’t stop halfway. If something goes wrong, we start over.']
     },
     {
       id: 'fullbody', label: 'Full body', title: 'Full body · head to toe', file: '2-full-body',
-      sub: '2–3 minutes standing and answering a few more questions.',
+      sub: 'About 5 minutes standing and answering 8 questions about your market.',
       distance: '8–10 ft away', height: LANDSCAPE ? 'Phone sideways, about chest height.' : 'Phone upright, about chest height.',
       tips: ['Stand where your whole body fits, with a little space above your head and below your feet.',
         'Keep your feet in the frame the whole time.',
@@ -91,7 +95,7 @@
 
   var T = {
     detectMs: 110, evalMs: 250, issueDebounce: 900, repeatSame: 6000, gapAfterSpeak: 1100,
-    okHold: 1200, backToAdjust: 1600, remindStart: 18000, silenceMs: 3000, answerGrace: 3000,
+    okHold: 1200, backToAdjust: 1600, remindStart: 18000, silenceMs: 3000, answerGrace: 3000, shortAnswer: 12,
     preMute: 80, tailMute: 380, outWarn: 1000, outAbort: 3000, handHold: 800, firstQuestion: 700
   };
   var START_RE = /\b(start|started|starts|ready|record|nagrywaj|startuj)\b/i;
@@ -827,7 +831,7 @@
     var at = S.dest.stream.getAudioTracks()[0];
     var recStream = new MediaStream([vt, at]);
     S.mime = pickMime();
-    var opts = { audioBitsPerSecond: 128000, videoBitsPerSecond: 10000000 };
+    var opts = { audioBitsPerSecond: 128000, videoBitsPerSecond: 8000000 };
     if (S.mime) opts.mimeType = S.mime;
     var recorder;
     try { recorder = new MediaRecorder(recStream, opts); }
@@ -897,9 +901,39 @@
     if (S.rec === rec) {
       setRecMute(false);
       rec.mutes.push({ from: from, to: recT(), id: id, kind: kind });
+      var cur = rec.asked[rec.asked.length - 1];
+      if (cur && cur.id === id) cur.answerStart = recT();
       rec.asking = false;
       S.lastVoice = now() + T.answerGrace;
     }
+  }
+  // Ostatnie pytanie tego ujęcia: zbliżenie 1–7, cała postać do końca listy.
+  function shotEnd() {
+    var end = S.shotIndex === 0 ? 7 : QUESTIONS.length;
+    if (DEBUG && $('dbg-qs') && $('dbg-qs').value !== 'all' && S.rec) end = Math.min(end, S.rec.qStart + Number($('dbg-qs').value));
+    return end;
+  }
+  // Klient zamilkł: dopytaj o krótką odpowiedź, zadaj kolejne pytanie albo zakończ ujęcie.
+  function onSilence(t) {
+    var rec = S.rec, el = (t - rec.start) / 1000;
+    var cur = rec.asked[rec.asked.length - 1];
+    if (cur && !cur.followed && cur.answerStart != null) {
+      var ans = (S.lastVoice - rec.start) / 1000 - cur.answerStart;
+      if (ans < T.shortAnswer) {
+        cur.followed = true;
+        log('Krótka odpowiedź (' + Math.max(0, ans).toFixed(1) + ' s) – dopytuję');
+        bannerFor('tell_more', 'info');
+        speakMuted('tell_more', 'question');
+        return;
+      }
+    }
+    if (S.qNext >= shotEnd() && el >= minSec()) { finishShot('koniec pytań'); return; }
+    askQuestion('cisza 3 s');
+  }
+  function finishShot(reason) {
+    stopRecording(reason);
+    bannerFor('part_done', 'ok');
+    play('part_done', true);
   }
   function askQuestion(reason) {
     var rec = S.rec;
@@ -927,15 +961,16 @@
     if (!rec) return;
     var el = (t - rec.start) / 1000;
     var min = minSec();
+    var end = shotEnd(), lastAsked = S.qNext >= end;
     $('rec-time').textContent = clock(el);
-    $('rec-bar').style.width = Math.min(100, el / min * 100) + '%';
-    $('rec-bar').parentNode.className = 'rec-progress' + (el >= min ? ' done' : '');
-    caption(el < min ? 'Keep going until ' + clock(min) + ' – then raise your hand to finish.' : 'Raise your hand or tap the button to finish.');
+    // Pasek postępu = pytania tego ujęcia.
+    $('rec-bar').style.width = Math.min(100, (S.qNext - rec.qStart) / Math.max(1, end - rec.qStart) * 100) + '%';
+    $('rec-bar').parentNode.className = 'rec-progress' + (lastAsked ? ' done' : '');
+    caption(lastAsked ? 'Last question – recording stops by itself after your answer.' : 'Answer each question – recording stops by itself after the last one.');
     $('btn-main').className = 'round recording' + (el < min ? ' locked' : '');
     rec.ticks++;
     if (S.light.dark) rec.darkTicks++;
-    if (el >= min && !rec.minSaid) { rec.minSaid = true; speakMuted('min_reached', 'info'); }
-    if (el >= maxSec()) { stopRecording('limit czasu'); return; }
+    if (el >= maxSec()) { finishShot('limit czasu'); return; }
 
     if (S.pose) {
       var m = fr.m;
@@ -955,7 +990,8 @@
         rec.outSince = 0;
         rec.outWarned = false;
       }
-      if (el >= min && S.lm) {
+      // Podniesiona ręka kończy dopiero po ostatnim pytaniu tego ujęcia.
+      if (lastAsked && el >= min && S.lm) {
         var lw = S.lm[15], rw = S.lm[16], eyeY = (S.lm[2].y + S.lm[5].y) / 2;
         var up = (vis(lw, 0.6) && lw.y < eyeY) || (vis(rw, 0.6) && rw.y < eyeY);
         if (up) {
@@ -964,7 +1000,7 @@
         } else rec.handSince = 0;
       }
     }
-    if (!rec.asking && t - S.lastVoice > T.silenceMs && t - rec.start > 4000) askQuestion('cisza 3 s');
+    if (!rec.asking && t - S.lastVoice > T.silenceMs && t - rec.start > 4000) onSilence(t);
   }
 
   function stopRecording(reason) {

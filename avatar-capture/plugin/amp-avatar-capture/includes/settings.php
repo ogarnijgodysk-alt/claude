@@ -27,10 +27,19 @@ function ampac_sanitize_seconds( $value ) {
 	return max( 10, min( 900, absint( $value ) ) );
 }
 
+function ampac_get_orientation() {
+	return 'landscape' === get_option( 'ampac_orientation', 'portrait' ) ? 'landscape' : 'portrait';
+}
+
+function ampac_sanitize_orientation( $value ) {
+	return 'landscape' === $value ? 'landscape' : 'portrait';
+}
+
 function ampac_register_settings() {
 	register_setting( 'ampac', 'ampac_script_url', array( 'type' => 'string', 'sanitize_callback' => 'ampac_sanitize_script_url', 'default' => '' ) );
 	register_setting( 'ampac', 'ampac_min_sec', array( 'type' => 'integer', 'sanitize_callback' => 'ampac_sanitize_seconds', 'default' => 120 ) );
 	register_setting( 'ampac', 'ampac_max_sec', array( 'type' => 'integer', 'sanitize_callback' => 'ampac_sanitize_seconds', 'default' => 300 ) );
+	register_setting( 'ampac', 'ampac_orientation', array( 'type' => 'string', 'sanitize_callback' => 'ampac_sanitize_orientation', 'default' => 'portrait' ) );
 }
 add_action( 'admin_init', 'ampac_register_settings' );
 
@@ -76,6 +85,16 @@ function ampac_render_settings() {
 			<h2>Nagrywanie</h2>
 			<table class="form-table" role="presentation">
 				<tr>
+					<th scope="row"><label for="ampac_orientation">Orientacja nagrania</label></th>
+					<td>
+						<select id="ampac_orientation" name="ampac_orientation">
+							<option value="portrait" <?php selected( ampac_get_orientation(), 'portrait' ); ?>>Pion 9:16 – zalecane pod Reels, TikTok, Shorts</option>
+							<option value="landscape" <?php selected( ampac_get_orientation(), 'landscape' ); ?>>Poziom 16:9 – pod YouTube i stronę www</option>
+						</select>
+						<p class="description">HeyGen przyjmuje oba formaty. W poziomie aplikacja pilnuje, żeby klient stał na środku – wtedy da się później przyciąć do pionu.</p>
+					</td>
+				</tr>
+				<tr>
 					<th scope="row"><label for="ampac_min_sec">Minimalna długość (s)</label></th>
 					<td><input type="number" min="10" max="900" id="ampac_min_sec" name="ampac_min_sec" value="<?php echo esc_attr( get_option( 'ampac_min_sec', 120 ) ); ?>" class="small-text"> <span class="description">HeyGen zaleca co najmniej 120 s.</span></td>
 				</tr>
@@ -96,7 +115,8 @@ function ampac_render_settings() {
 			<li>Google poprosi o zgody: <b>Autoryzuj dostęp</b> → wybierz konto → przy „Google nie zweryfikował tej aplikacji” kliknij <b>Zaawansowane → Przejdź do projektu</b> → <b>Zezwól</b>. To Twój własny skrypt, więc to normalne.</li>
 			<li>Skopiuj <b>Adres URL aplikacji internetowej</b> (kończy się na <code>/exec</code>), wklej go wyżej i kliknij <b>Zapisz</b>, potem <b>Sprawdź połączenie</b>.</li>
 		</ol>
-		<p>Nagrania trafią do folderu <b>Avatar footage</b> na tym Dysku – każdy klient dostaje własny podfolder. Po każdym nagraniu przyjdzie mail z linkiem.</p>
+		<p>Nagrania trafią do folderu <b>Avatar footage</b> na tym Dysku – każdy klient dostaje własny podfolder z wideo, osobnym plikiem dźwięku, spisem odpowiedzi na pytania (<code>answers-*.json</code>) i formularzem (<code>details.txt</code>). Po każdym nagraniu przyjdzie mail z linkiem.</p>
+		<p><b>Aktualizacja skryptu:</b> jeśli wdrożyłeś już wcześniejszą wersję, wklej nowy kod, zapisz i kliknij <b>Wdróż → Zarządzaj wdrożeniami → ołówek → Wersja: Nowa wersja → Wdróż</b>. Adres /exec się nie zmienia. Wymagana wersja skryptu: <b>2</b>.</p>
 		<p><button type="button" class="button button-primary" id="ampac-copy">Kopiuj kod</button> <span id="ampac-copy-result" style="margin-left:8px"></span></p>
 		<textarea id="ampac-code" class="large-text code" rows="16" readonly><?php echo esc_textarea( $script_code ); ?></textarea>
 	</div>
@@ -119,7 +139,10 @@ function ampac_render_settings() {
 			pingOut.textContent = 'Sprawdzam…';
 			fetch(url, { method: 'POST', body: JSON.stringify({ action: 'ping' }) })
 				.then(function (r) { return r.json(); })
-				.then(function (j) { pingOut.textContent = j && j.ok ? '✓ Połączenie działa (wersja skryptu ' + j.version + ').' : 'Skrypt odpowiada, ale z błędem: ' + (j && j.error); })
+				.then(function (j) {
+					if (!j || !j.ok) { pingOut.textContent = 'Skrypt odpowiada, ale z błędem: ' + (j && j.error); return; }
+					pingOut.textContent = j.version >= 2 ? '✓ Połączenie działa (wersja skryptu ' + j.version + ').' : '⚠ Połączenie działa, ale skrypt jest w starej wersji ' + j.version + ' – wklej nowy kod i wdróż nową wersję (instrukcja niżej).';
+				})
 				.catch(function (e) { pingOut.textContent = 'Brak połączenia: ' + e.message + '. Sprawdź adres i ustawienie „Kto ma dostęp: Każdy”.'; });
 		});
 	})();

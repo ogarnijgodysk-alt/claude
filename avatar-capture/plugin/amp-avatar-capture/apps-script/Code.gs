@@ -7,12 +7,14 @@
  *
  * Telefon klienta wysyła nagranie w kawałkach (po 8 MB). Skrypt zakłada
  * folder klienta w „Avatar footage” i składa plik na Dysku (resumable upload).
+ * W folderze lądują: wideo, osobny dźwięk, spis odpowiedzi (answers-*.json)
+ * i formularz (details.txt / details.json).
  */
 
 var ROOT_FOLDER_NAME = 'Avatar footage';
 var MAX_FILE_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB
 var NOTIFY_BY_EMAIL = true;                  // mail do właściciela po każdym nagraniu
-var VERSION = 1;
+var VERSION = 2;
 
 function doGet() {
   return json_({ ok: true, app: 'amp-avatar-capture-drive', version: VERSION });
@@ -39,7 +41,7 @@ function start_(req) {
   var size = Number(req.size);
   if (!(size > 0) || size > MAX_FILE_BYTES) throw new Error('bad size');
   var mime = String(req.mimeType || 'video/mp4');
-  if (!/^video\//.test(mime)) throw new Error('only video files');
+  if (!/^(video|audio)\//.test(mime)) throw new Error('only video and audio files');
   var folder = clientFolder_(req.folder);
   var name = cleanName_(req.fileName, 'video.mp4');
 

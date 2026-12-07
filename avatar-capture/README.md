@@ -2,7 +2,7 @@
 
 Wtyczka WordPress do nagrywania ujęć klientów pod avatary AI (HeyGen).
 
-## Stan: v0.2.0
+## Stan: v0.3.0
 
 - **/record** – aplikacja dla klientów (po angielsku), **/record-test** – to samo z panelem diagnostyki.
 - Klient wpisuje imię i nazwisko → instrukcja → kamera (główny tylny obiektyw, pion).
@@ -10,7 +10,11 @@ Wtyczka WordPress do nagrywania ujęć klientów pod avatary AI (HeyGen).
   ramka na ekranie, podpowiedzi głosem lektora (ElevenLabs), światło, poziom telefonu.
 - Gdy kadr jest dobry: „Say Start” → rozpoznawanie hasła (Web Speech API, zapasowo: dowolne krótkie słowo)
   albo przycisk → odliczanie 3-2-1 → nagrywanie.
-- Tryb wywiadu: pytania głosowe po 3 s ciszy; mikrofon w nagraniu wyciszany na czas pytania.
+- Wywiad: 15 pytań dla agentów nieruchomości (jedna kolejka na oba ujęcia), zadawanych po 3 s ciszy;
+  mikrofon w nagraniu wyciszany na czas pytania.
+- Dane do treści: osobny plik dźwięku + spis odpowiedzi z czasami (answers-*.json) na Dysku;
+  na końcu formularz „A few quick details” (można pominąć) → details.txt / details.json.
+- Orientacja pion/poziom w ustawieniach (reguły kadru liczone względem wysokości kadru).
 - Wyjście z kadru: ostrzeżenie po 1 s, przerwanie i powtórka po 3 s. Koniec: podniesiona ręka po minimum,
   przycisk albo limit czasu.
 - Sprawdzenie nagrania (długość, kadr, głos, światło, jakość) → wysyłka na Dysk Google w kawałkach po 8 MB
@@ -29,7 +33,7 @@ plugin/amp-avatar-capture/        kod wtyczki (to trafia do WordPressa)
   assets/keepawake.mp4            zapobiega wygaszaniu ekranu
   apps-script/Code.gs             skrypt Google: odbiór nagrań na Dysk
 tools/build.sh                    pakuje wtyczkę do dist/*.zip
-tools/voice-lines.txt             teksty lektora
+tools/voice-batch-*.txt           teksty lektora (dwie sesje nagrań ElevenLabs)
 tools/split-voice.sh              dzieli nagranie lektora na pliki
 ```
 

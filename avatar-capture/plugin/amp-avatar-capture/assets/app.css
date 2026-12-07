@@ -161,3 +161,33 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.01em; }
 .dbg-log { font: 11px/1.45 ui-monospace, Menlo, monospace; padding-left: 18px; margin: 0; max-height: 240px; overflow: auto; }
 .dbg-log .err { color: #C8261B; }
 #keepawake { position: fixed; width: 2px; height: 2px; left: 0; bottom: 0; opacity: .01; pointer-events: none; }
+
+/* ---------- formularz na końcu ---------- */
+.form { display: flex; flex-direction: column; gap: 14px; }
+.form .field-label { margin-bottom: -8px; }
+.field.area { height: auto; padding: 12px 14px; resize: vertical; line-height: 1.4; }
+.chips { border: none; margin: 0; padding: 0; min-width: 0; }
+.chips legend { display: block; float: left; width: 100%; padding: 0; margin: 0 0 10px; }
+.chips label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; margin: 0 6px 8px 0; border: 1px solid #D6D6D0; border-radius: 999px; background: var(--card); font-size: 15px; }
+.chips input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.chips label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- nagrywanie w poziomie ---------- */
+.illu svg.wide { width: 150px; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .cam-top { flex-direction: row; flex-wrap: wrap; align-items: flex-start; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  .checks { width: 300px; padding: 6px 2px; }
+  .chk { font-size: 10px; }
+  .chk .ico { width: 18px; height: 18px; }
+  .banner { flex: 1; min-width: 240px; max-width: 460px; padding: 8px 12px; }
+  .banner-ico { width: 32px; height: 32px; }
+  .banner-title { font-size: 18px; }
+  .banner-sub { font-size: 13px; }
+  .rec-row { width: 100%; }
+  .cam-bottom { flex-direction: row; justify-content: space-between; align-items: flex-end; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .cam-caption { max-width: 45%; text-align: left; }
+  .cam-controls { width: auto; gap: 18px; }
+  .round { width: 70px; height: 70px; }
+  .round-in { width: 52px; height: 52px; }
+  .countdown { width: 120px; height: 120px; font-size: 68px; }
+}

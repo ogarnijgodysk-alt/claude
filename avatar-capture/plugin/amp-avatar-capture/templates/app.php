@@ -20,16 +20,16 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 <title>Record your avatar footage – AI Models Partners</title>
 <link rel="stylesheet" href="<?php echo esc_url( $ampac_assets . 'app.css?v=' . $ampac_v ); ?>">
 </head>
-<body class="<?php echo $ampac_debug ? 'is-debug' : ''; ?>">
+<body class="<?php echo esc_attr( trim( ( $ampac_debug ? 'is-debug ' : '' ) . 'orient-' . $ampac_config['orientation'] ) ); ?>">
 
 <section class="screen light" id="scr-welcome">
 	<div class="inner">
 		<div class="brand"><span class="logo" aria-hidden="true"></span>AI MODELS PARTNERS<?php if ( $ampac_debug ) : ?> <span class="test-tag">TEST</span><?php endif; ?></div>
 		<h1>Let’s record your AI avatar footage</h1>
-		<p class="lead">2 short videos, about 10 minutes. The app checks your framing, light and sound – and tells you out loud what to fix.</p>
+		<p class="lead">2 short videos where you answer questions about you, your market and your clients – about 10–15 minutes. The app checks your framing, light and sound, and tells you out loud what to fix.</p>
 		<ol class="shots">
-			<li><span class="num">1</span><span class="txt"><b>Close-up</b><small>Chest up, answering a few easy questions</small></span><span class="pill">2–3 min</span></li>
-			<li><span class="num">2</span><span class="txt"><b>Full body</b><small>Head to toe, standing</small></span><span class="pill">2–3 min</span></li>
+			<li><span class="num">1</span><span class="txt"><b>Close-up</b><small>Chest up · you and your business</small></span><span class="pill">2–5 min</span></li>
+			<li><span class="num">2</span><span class="txt"><b>Full body</b><small>Head to toe · your market and tips</small></span><span class="pill">2–5 min</span></li>
 		</ol>
 		<h2 class="eyebrow">Before you start</h2>
 		<ul class="tips">
@@ -67,6 +67,21 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 				<rect x="1" y="150" width="110" height="47" fill="#26262C"/>
 				<ellipse cx="56" cy="34" rx="9" ry="11" fill="#9A9AA4"/>
 				<path d="M45 48q11-4 22 0l6 7 2 48-5 1-2-36-1 47-2 60h-8l-1-55h-2l-1 55h-8l-2-60-1-47-2 36-5-1 2-48z" fill="#5B5F70"/>
+			</svg>
+			<svg id="illu-closeup-l" class="wide" viewBox="0 0 198 112" role="img" aria-label="Correct framing, phone sideways: head and chest in the middle, eyes on the upper third" hidden>
+				<rect x="1" y="1" width="196" height="110" rx="12" fill="#1C1C21"/>
+				<rect x="92" y="50" width="14" height="22" rx="6" fill="#7E7E88"/>
+				<ellipse cx="99" cy="38" rx="14" ry="17" fill="#9A9AA4"/>
+				<path d="M58 111C58 88 74 70 99 70s41 18 41 41z" fill="#5B5F70"/>
+				<line x1="4" y1="35" x2="194" y2="35" stroke="#3DDC84" stroke-width="1.5" stroke-dasharray="4 3"/>
+			</svg>
+			<svg id="illu-fullbody-l" class="wide" viewBox="0 0 198 112" role="img" aria-label="Correct framing, phone sideways: whole body from head to toe in the middle" hidden>
+				<rect x="1" y="1" width="196" height="110" rx="12" fill="#1C1C21"/>
+				<rect x="1" y="82" width="196" height="29" fill="#26262C"/>
+				<g transform="translate(67 -6) scale(0.57)">
+					<ellipse cx="56" cy="34" rx="9" ry="11" fill="#9A9AA4"/>
+					<path d="M45 48q11-4 22 0l6 7 2 48-5 1-2-36-1 47-2 60h-8l-1-55h-2l-1 55h-8l-2-60-1-47-2 36-5-1 2-48z" fill="#5B5F70"/>
+				</g>
 			</svg>
 			<div class="illu-text">
 				<b id="illu-distance">3–4 ft away</b>
@@ -139,6 +154,54 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 		<p class="error" id="upload-error" hidden></p>
 		<button type="button" id="btn-upload-retry" class="btn primary" hidden>Try again</button>
 		<a id="btn-upload-download" class="btn secondary" href="#" download hidden>Save video to this phone</a>
+	</div>
+</section>
+
+<section class="screen light" id="scr-details" hidden>
+	<div class="inner">
+		<span class="step-label">Last step · optional</span>
+		<h1>A few quick details</h1>
+		<p class="lead">These help us write your videos. Fill in what you know – or skip and send them to us later.</p>
+		<div class="form">
+			<label class="field-label" for="d-brokerage">Brokerage and license number</label>
+			<input class="field" id="d-brokerage" type="text" autocomplete="organization">
+			<label class="field-label" for="d-website">Website</label>
+			<input class="field" id="d-website" type="url" inputmode="url" placeholder="https://">
+			<label class="field-label" for="d-socials">Your social media profiles (links)</label>
+			<textarea class="field area" id="d-socials" rows="3" placeholder="Instagram, Facebook, TikTok, YouTube, LinkedIn"></textarea>
+			<fieldset class="chips">
+				<legend class="field-label">Which ones do you want to grow?</legend>
+				<label><input type="checkbox" name="d-grow" value="Instagram"> Instagram</label>
+				<label><input type="checkbox" name="d-grow" value="Facebook"> Facebook</label>
+				<label><input type="checkbox" name="d-grow" value="TikTok"> TikTok</label>
+				<label><input type="checkbox" name="d-grow" value="YouTube"> YouTube</label>
+				<label><input type="checkbox" name="d-grow" value="LinkedIn"> LinkedIn</label>
+			</fieldset>
+			<label class="field-label" for="d-contact">Where should interested people go?</label>
+			<input class="field" id="d-contact" type="text" placeholder="Call or text, booking link, home valuation page…">
+			<label class="field-label" for="d-results">Recent results</label>
+			<textarea class="field area" id="d-results" rows="2" placeholder="Homes sold, volume, awards, rankings"></textarea>
+			<label class="field-label" for="d-leads">Where do your clients come from today?</label>
+			<input class="field" id="d-leads" type="text" placeholder="Referrals, sphere, Zillow, open houses, ads…">
+			<fieldset class="chips">
+				<legend class="field-label">Tone of your videos</legend>
+				<label><input type="checkbox" name="d-tone" value="Expert"> Expert</label>
+				<label><input type="checkbox" name="d-tone" value="Friendly local guide"> Friendly local guide</label>
+				<label><input type="checkbox" name="d-tone" value="Luxury"> Luxury</label>
+				<label><input type="checkbox" name="d-tone" value="Fun"> Fun</label>
+			</fieldset>
+			<label class="field-label" for="d-creators">3 agents or creators whose content you like</label>
+			<textarea class="field area" id="d-creators" rows="2"></textarea>
+			<label class="field-label" for="d-avoid">Topics or words we should never use</label>
+			<textarea class="field area" id="d-avoid" rows="2"></textarea>
+			<label class="field-label" for="d-disclaimers">Disclaimers your brokerage requires</label>
+			<textarea class="field area" id="d-disclaimers" rows="2" placeholder="Brokerage name, license number, Equal Housing logo…"></textarea>
+			<label class="field-label" for="d-approval">Who approves videos on your side, and how quickly?</label>
+			<input class="field" id="d-approval" type="text">
+		</div>
+		<p class="error" id="details-error" hidden></p>
+		<button type="button" id="btn-details-save" class="btn primary">Save and finish</button>
+		<button type="button" id="btn-details-skip" class="btn secondary">Skip for now</button>
 	</div>
 </section>
 

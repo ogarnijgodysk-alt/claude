@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AI Models Partners – Avatar Capture
  * Description:       Nagrywanie ujęć klientów do avatarów AI (HeyGen): kontrola kadru, podpowiedzi głosowe, start na hasło, pytania w trakcie nagrania i zapis na Dysk Google. Strona dla klientów: /record, tryb testowy: /record-test.
- * Version:           0.2.0
+ * Version:           0.3.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            AI Models Partners
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AMPAC_VERSION', '0.2.0' );
+define( 'AMPAC_VERSION', '0.3.0' );
 define( 'AMPAC_FILE', __FILE__ );
 define( 'AMPAC_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -114,6 +114,7 @@ function ampac_render_app() {
 		'scriptUrl' => ampac_get_script_url(),
 		'minSec'    => (int) get_option( 'ampac_min_sec', 120 ),
 		'maxSec'    => (int) get_option( 'ampac_max_sec', 300 ),
+		'orientation' => ampac_get_orientation(),
 		'mp'        => ampac_mediapipe_urls(),
 	);
 	include AMPAC_DIR . 'templates/app.php';

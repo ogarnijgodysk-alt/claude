@@ -20,11 +20,11 @@ start_over|Let's start this one over.
 min_reached|Great job. You can keep talking, or raise your hand to finish.
 all_done|All done. Thank you!
 next_full_body|Now let's record the full body shot. Please step back until I can see you from head to toe.
-q1|Introduce yourself. Who are you, and where are you from?
-q2|What do you do for work?
-q3|Tell me about a typical day for you.
-q4|What do you love most about your job?
-q5|What do you like to do on weekends?
-q6|Where would you love to travel next, and why?
-q7|Tell me about something you're proud of.
-q8|What are you looking forward to this year?
+unused_q1|Introduce yourself. Who are you, and where are you from?
+unused_q2|What do you do for work?
+unused_q3|Tell me about a typical day for you.
+unused_q4|What do you love most about your job?
+unused_q5|What do you like to do on weekends?
+unused_q6|Where would you love to travel next, and why?
+unused_q7|Tell me about something you're proud of.
+unused_q8|What are you looking forward to this year?

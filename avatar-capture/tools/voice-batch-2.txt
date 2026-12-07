@@ -1,0 +1,21 @@
+interview_intro|I'll ask you a few questions. Answer each one in about thirty seconds, looking right into the lens.
+interview_continue|Let's keep going with a few more questions.
+last_question_done|That was the last question. Great job! Raise your hand when you're done.
+welcome_landscape|Hi! Let's get you set up. Turn the phone sideways, with the back camera facing you.
+turn_sideways|Please turn the phone sideways.
+turn_upright|Please turn the phone upright.
+q1|Introduce yourself. Your name, your brokerage, and the area you serve.
+q2|How long have you been in real estate, and how did you get started?
+q3|What makes you different from other agents in your market?
+q4|Who is your ideal client?
+q5|What worries your clients most before they call you?
+q6|Tell me about your favorite client story. The situation, what you did, and how it ended.
+q7|What's the question you hear most often, and what's your answer?
+q8|What are buyers and sellers asking you about the market right now?
+q9|Which neighborhoods do you love, and why?
+q10|What's your number one tip for first-time buyers?
+q11|What's the biggest mistake sellers make, and how do you avoid it?
+q12|What kind of homes and price ranges do you work with most?
+q13|If someone watching wants to work with you, what should they do?
+q14|What do you love doing in your area outside of work?
+q15|Why do you love what you do?

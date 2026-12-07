@@ -35,40 +35,57 @@
     min_reached: ['Great job!', 'Keep talking, or raise your hand to finish.'],
     all_done: ['All done. Thank you!', ''],
     next_full_body: ['Now the full body shot', 'Step back until I can see you from head to toe.'],
-    q1: 'Introduce yourself. Who are you, and where are you from?',
-    q2: 'What do you do for work?',
-    q3: 'Tell me about a typical day for you.',
-    q4: 'What do you love most about your job?',
-    q5: 'What do you like to do on weekends?',
-    q6: 'Where would you love to travel next, and why?',
-    q7: 'Tell me about something you’re proud of.',
-    q8: 'What are you looking forward to this year?'
+    welcome_landscape: ['Let’s get set up', 'Turn the phone sideways, back camera facing you.'],
+    turn_sideways: ['Turn the phone sideways', 'We record this one horizontally.'],
+    turn_upright: ['Turn the phone upright', 'We record this one vertically.'],
+    interview_intro: ['A few questions for you', 'Answer each in about 30 seconds, looking into the lens.'],
+    interview_continue: ['A few more questions', ''],
+    last_question_done: ['That was the last question', 'Raise your hand when you’re done.']
   };
+  // Pytania wywiadu – jedna kolejka na oba ujęcia (co nie padnie w 1., pada w 2.).
+  var QUESTIONS = [
+    { id: 'q1', text: 'Introduce yourself. Your name, your brokerage, and the area you serve.', ref: '1, 4' },
+    { id: 'q2', text: 'How long have you been in real estate, and how did you get started?', ref: '2' },
+    { id: 'q3', text: 'What makes you different from other agents in your market?', ref: '3' },
+    { id: 'q4', text: 'Who is your ideal client?', ref: '6, 8' },
+    { id: 'q5', text: 'What worries your clients most before they call you?', ref: '9' },
+    { id: 'q6', text: 'Tell me about your favorite client story. The situation, what you did, and how it ended.', ref: '11' },
+    { id: 'q7', text: 'What’s the question you hear most often, and what’s your answer?', ref: '10' },
+    { id: 'q8', text: 'What are buyers and sellers asking you about the market right now?', ref: '7' },
+    { id: 'q9', text: 'Which neighborhoods do you love, and why?', ref: '4, 5' },
+    { id: 'q10', text: 'What’s your number one tip for first-time buyers?', ref: 'content' },
+    { id: 'q11', text: 'What’s the biggest mistake sellers make, and how do you avoid it?', ref: 'content' },
+    { id: 'q12', text: 'What kind of homes and price ranges do you work with most?', ref: '5, 6' },
+    { id: 'q13', text: 'If someone watching wants to work with you, what should they do?', ref: '13' },
+    { id: 'q14', text: 'What do you love doing in your area outside of work?', ref: 'content' },
+    { id: 'q15', text: 'Why do you love what you do?', ref: 'content' }
+  ];
+  QUESTIONS.forEach(function (q) { TEXT[q.id] = q.text; });
   var VOICE_IDS = ['welcome', 'not_visible', 'step_left', 'step_right', 'step_back', 'come_closer', 'head_cut', 'feet_cut',
     'raise_phone', 'lower_phone', 'straighten', 'too_dark', 'backlight', 'hold_still', 'ready_say_start', 'say_start_again',
     'countdown', 'out_of_frame', 'start_over', 'min_reached', 'all_done', 'next_full_body',
-    'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8'];
+    'welcome_landscape', 'turn_sideways', 'turn_upright', 'interview_intro', 'interview_continue', 'last_question_done']
+    .concat(QUESTIONS.map(function (q) { return q.id; }));
 
+  var LANDSCAPE = CFG.orientation === 'landscape';
   var SHOTS = [
     {
       id: 'closeup', label: 'Close-up', title: 'Close-up · chest up', file: '1-close-up',
-      sub: '2–3 minutes answering easy questions. No script needed.',
-      distance: '3–4 ft away', height: 'Phone upright, lens at your eye level.',
+      sub: '2–3 minutes answering a few questions about you and your business. No script needed.',
+      distance: '3–4 ft away', height: LANDSCAPE ? 'Phone sideways, lens at your eye level.' : 'Phone upright, lens at your eye level.',
       tips: ['We use the back camera – much better quality.',
-        'We’ll ask you questions out loud – just answer, looking into the lens.',
+        'We’ll ask you questions out loud – answer each in about 30 seconds, looking into the lens.',
         'Talk with energy and natural gestures – your avatar copies them.',
-        'Don’t stop halfway. If something goes wrong, we start over.'],
-      questions: ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8']
+        'Don’t stop halfway. If something goes wrong, we start over.']
     },
     {
       id: 'fullbody', label: 'Full body', title: 'Full body · head to toe', file: '2-full-body',
-      sub: '2–3 minutes standing and answering easy questions.',
-      distance: '8–10 ft away', height: 'Phone upright, about chest height.',
+      sub: '2–3 minutes standing and answering a few more questions.',
+      distance: '8–10 ft away', height: LANDSCAPE ? 'Phone sideways, about chest height.' : 'Phone upright, about chest height.',
       tips: ['Stand where your whole body fits, with a little space above your head and below your feet.',
         'Keep your feet in the frame the whole time.',
         'Answer the questions looking into the lens.',
-        'Natural gestures are great – just stay in the frame.'],
-      questions: ['q5', 'q6', 'q7', 'q8', 'q2', 'q3', 'q4', 'q1']
+        'Natural gestures are great – just stay in the frame.']
     }
   ];
 
@@ -80,6 +97,7 @@
   var START_RE = /\b(start|started|starts|ready|record|nagrywaj|startuj)\b/i;
   var MIME_CANDIDATES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4',
     'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  var AUDIO_MIME_CANDIDATES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
   var CHUNK = 8 * 1024 * 1024;
 
   /* ---------- stan ---------- */
@@ -95,7 +113,7 @@
     light: { face: null, bg: null, all: null, issue: null, dark: false },
     tilt: { known: false, roll: 0, pitch: 0, issue: false }, motion: { known: false, mags: [], unsteady: false },
     recog: null, listenMode: 'vad', srFailed: false, srResults: 0, srMiss: 0, lastHeard: '',
-    rec: null, current: null, results: [], timers: [], loopsOn: false,
+    rec: null, current: null, results: [], timers: [], loopsOn: false, qNext: 0, vAR: 0,
     diag: {}, logLines: [], errors: [], wakeLock: null, mime: ''
   };
 
@@ -131,7 +149,7 @@
   window.addEventListener('unhandledrejection', function (ev) { log('Błąd: ' + errText(ev.reason), true); });
 
   function show(name) {
-    ['welcome', 'setup', 'camera', 'review', 'upload', 'done', 'error'].forEach(function (n) {
+    ['welcome', 'setup', 'camera', 'review', 'upload', 'details', 'done', 'error'].forEach(function (n) {
       $('scr-' + n).hidden = n !== name;
     });
     S.screen = name;
@@ -326,7 +344,9 @@
       var gx = g.x, gy = g.y, gz = g.z || 0;
       var mag = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
       S.tilt.known = true;
-      S.tilt.roll = Math.atan2(gx, Math.abs(gy)) * 180 / Math.PI;
+      // Przechył względem najbliższej osi telefonu – działa w pionie i w poziomie.
+      S.tilt.roll = (Math.abs(gy) >= Math.abs(gx) ? Math.atan2(gx, Math.abs(gy)) : Math.atan2(gy, Math.abs(gx))) * 180 / Math.PI;
+      S.tilt.sideways = Math.abs(gx) > Math.abs(gy);
       S.tilt.pitch = Math.asin(Math.max(-1, Math.min(1, gz / mag))) * 180 / Math.PI;
     }
     var a = e.acceleration;
@@ -405,24 +425,30 @@
   }
 
   function vis(p, min) { return p && (p.visibility == null || p.visibility > (min || 0.5)); }
-  function analyzeFraming(lm, shotId) {
+  // ar = szerokość/wysokość obrazu. Rozmiary liczone względem wysokości kadru,
+  // więc te same reguły działają w pionie (9:16) i w poziomie (16:9).
+  function analyzeFraming(lm, shotId, ar) {
     if (!lm) return { issue: 'not_visible', m: null };
+    ar = ar || 0.5625;
+    var land = ar > 1;
     var nose = lm[0], le = lm[2], re = lm[5], ls = lm[11], rs = lm[12];
     if (!vis(nose, 0.4) || !(vis(ls, 0.3) || vis(rs, 0.3))) return { issue: 'not_visible', m: null };
     var eyeY = (le.y + re.y) / 2;
     var shY = (ls.y + rs.y) / 2, shX = (ls.x + rs.x) / 2;
     var headH = Math.max(0.02, shY - eyeY);
     var m = {
-      eyeY: eyeY, shY: shY, shW: Math.abs(ls.x - rs.x),
+      eyeY: eyeY, shY: shY, shW: Math.abs(ls.x - rs.x), shWh: Math.abs(ls.x - rs.x) * ar,
       headTop: eyeY - 0.75 * headH, chin: eyeY + 0.6 * headH,
       cx: (nose.x + shX) / 2, noseX: nose.x, noseY: nose.y
     };
+    // W poziomie osoba musi stać bliżej środka, żeby dało się potem przyciąć do pionu.
+    var tol = land ? 0.07 : 0.10;
     if (shotId === 'closeup') {
-      if (m.shW > 0.92 || (m.headTop < 0 && m.shW > 0.8)) return { issue: m.headTop < 0 ? 'head_cut' : 'step_back', m: m };
+      if (m.shWh > 0.52 || (m.headTop < 0 && m.shWh > 0.45)) return { issue: m.headTop < 0 ? 'head_cut' : 'step_back', m: m };
       if (m.shY > 0.97) return { issue: 'step_back', m: m };
-      if (m.shW < 0.42) return { issue: 'come_closer', m: m };
-      if (m.cx < 0.40) return { issue: 'step_left', m: m };
-      if (m.cx > 0.60) return { issue: 'step_right', m: m };
+      if (m.shWh < 0.24) return { issue: 'come_closer', m: m };
+      if (m.cx < 0.5 - tol) return { issue: 'step_left', m: m };
+      if (m.cx > 0.5 + tol) return { issue: 'step_right', m: m };
       if (m.headTop < 0.01 || m.eyeY < 0.20) return { issue: 'raise_phone', m: m };
       if (m.eyeY > 0.46) return { issue: 'lower_phone', m: m };
       return { issue: null, m: m };
@@ -439,9 +465,17 @@
     if (m.headTop < 0.0) return { issue: (1 - feetY) > 0.12 ? 'raise_phone' : 'head_cut', m: m };
     if (m.bodyH > 0.96) return { issue: 'step_back', m: m };
     if (m.bodyH < 0.55) return { issue: 'come_closer', m: m };
-    if (m.cx < 0.38) return { issue: 'step_left', m: m };
-    if (m.cx > 0.62) return { issue: 'step_right', m: m };
+    var tolB = land ? 0.08 : 0.12;
+    if (m.cx < 0.5 - tolB) return { issue: 'step_left', m: m };
+    if (m.cx > 0.5 + tolB) return { issue: 'step_right', m: m };
     return { issue: null, m: m };
+  }
+  // Czy telefon jest ustawiony tak, jak wymaga ustawienie (pion/poziom)?
+  function orientationIssue() {
+    if (!S.vAR) return null;
+    if (LANDSCAPE && S.vAR < 1) return 'turn_sideways';
+    if (!LANDSCAPE && S.vAR > 1) return 'turn_upright';
+    return null;
   }
 
   /* ---------- światło, poziom, dźwięk ---------- */
@@ -538,10 +572,14 @@
   function evalTick() {
     var t = now();
     var lm = S.lm && t - S.lmAt < 1000 ? S.lm : null;
-    var fr = S.pose ? analyzeFraming(lm, shot().id) : { issue: S.poseError ? null : 'loading', m: null };
+    var v = $('preview');
+    if (v.videoWidth) S.vAR = v.videoWidth / v.videoHeight;
+    var fr = S.pose ? analyzeFraming(lm, shot().id, S.vAR) : { issue: S.poseError ? null : 'loading', m: null };
     S.fr = fr;
     var frameIssue = fr.issue;
-    var issue = frameIssue || (S.tilt.issue ? 'straighten' : null) || S.light.issue || null;
+    var orient = orientationIssue();
+    var issue = orient || frameIssue || (S.tilt.issue ? 'straighten' : null) || S.light.issue || null;
+    if (orient && S.phase === 'recording') abortRecording('telefon obrócony');
     setChip('frame', S.pose ? (frameIssue ? 'bad' : 'ok') : 'na');
     setChip('light', S.light.all == null ? 'na' : (S.light.issue ? 'bad' : 'ok'));
     setChip('level', S.tilt.known ? (S.tilt.issue ? 'bad' : 'ok') : 'na');
@@ -577,9 +615,11 @@
     svg.setAttribute('class', 'guide ' + (state || ''));
     var parts = [];
     if (shot().id === 'closeup') {
-      parts.push('<ellipse class="g-shape" cx="' + 0.5 * W + '" cy="' + 0.3 * H + '" rx="' + 0.17 * W + '" ry="' + 0.105 * H + '"/>');
-      parts.push('<path class="g-shape" d="M' + 0.02 * W + ' ' + H + 'C' + 0.02 * W + ' ' + 0.62 * H + ' ' + 0.2 * W + ' ' + 0.53 * H + ' ' + 0.5 * W + ' ' + 0.53 * H +
-        'C' + 0.8 * W + ' ' + 0.53 * H + ' ' + 0.98 * W + ' ' + 0.62 * H + ' ' + 0.98 * W + ' ' + H + '"/>');
+      // Wymiary względem wysokości kadru: w pionie wypełnia szerokość, w poziomie stoi na środku.
+      var cx = 0.5 * W, sw = 0.27 * H;
+      parts.push('<ellipse class="g-shape" cx="' + cx + '" cy="' + 0.3 * H + '" rx="' + 0.0956 * H + '" ry="' + 0.105 * H + '"/>');
+      parts.push('<path class="g-shape" d="M' + (cx - sw) + ' ' + H + 'C' + (cx - sw) + ' ' + 0.62 * H + ' ' + (cx - 0.169 * H) + ' ' + 0.53 * H + ' ' + cx + ' ' + 0.53 * H +
+        'C' + (cx + 0.169 * H) + ' ' + 0.53 * H + ' ' + (cx + sw) + ' ' + 0.62 * H + ' ' + (cx + sw) + ' ' + H + '"/>');
       parts.push('<line class="g-eye" x1="0" y1="' + 0.31 * H + '" x2="' + 0.04 * W + '" y2="' + 0.31 * H + '"/><line class="g-eye" x1="' + 0.96 * W + '" y1="' + 0.31 * H + '" x2="' + W + '" y2="' + 0.31 * H + '"/>');
     } else {
       var s = 0.86 * H / 637;
@@ -610,7 +650,7 @@
     caption('Recording starts when you say “Start”.');
     setBanner('info', 'Looking for you…', 'One moment.');
     if (first) {
-      var line = S.shotIndex === 0 ? 'welcome' : 'next_full_body';
+      var line = S.shotIndex === 0 ? (LANDSCAPE ? 'welcome_landscape' : 'welcome') : 'next_full_body';
       bannerFor(line, 'info');
       say(line);
     }
@@ -774,26 +814,50 @@
     return '';
   }
 
+  function pickAudioMime() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    for (var i = 0; i < AUDIO_MIME_CANDIDATES.length; i++) {
+      try { if (MediaRecorder.isTypeSupported(AUDIO_MIME_CANDIDATES[i])) return AUDIO_MIME_CANDIDATES[i]; } catch (e) { /* pomiń */ }
+    }
+    return '';
+  }
+
   function startRecording() {
     var vt = S.stream.getVideoTracks()[0];
-    var recStream = new MediaStream([vt, S.dest.stream.getAudioTracks()[0]]);
+    var at = S.dest.stream.getAudioTracks()[0];
+    var recStream = new MediaStream([vt, at]);
     S.mime = pickMime();
     var opts = { audioBitsPerSecond: 128000, videoBitsPerSecond: 10000000 };
     if (S.mime) opts.mimeType = S.mime;
     var recorder;
     try { recorder = new MediaRecorder(recStream, opts); }
     catch (e) { log('MediaRecorder z ustawieniami: ' + errText(e), true); recorder = new MediaRecorder(recStream); }
+    // Osobny, lekki plik z samym dźwiękiem – do transkrypcji odpowiedzi.
+    var audioRec = null, amime = pickAudioMime();
+    if (amime) {
+      try { audioRec = new MediaRecorder(new MediaStream([at]), { mimeType: amime, audioBitsPerSecond: 96000 }); }
+      catch (e) { log('Osobny dźwięk niedostępny: ' + errText(e), true); audioRec = null; }
+    }
     S.rec = {
-      recorder: recorder, chunks: [], start: now(), end: 0, mutes: [], qIdx: 0, muted: false, asking: false,
+      recorder: recorder, chunks: [], audioRec: audioRec, audioChunks: [], audioStopped: !audioRec, videoStopped: false,
+      start: now(), end: 0, mutes: [], qStart: S.qNext, asked: [], lastSaid: false, muted: false, asking: false,
       minSaid: false, outSince: 0, outWarned: false, outEvents: [], handSince: 0, levels: [], lastLevelAt: 0,
       darkTicks: 0, ticks: 0, aborted: false, stopReason: '', shot: shot().id
     };
     var rec = S.rec;
     recorder.ondataavailable = function (ev) { if (ev.data && ev.data.size) rec.chunks.push(ev.data); };
     recorder.onerror = function (ev) { log('Błąd nagrywania: ' + errText(ev.error || ev), true); };
-    recorder.onstop = function () { finishRecording(rec); };
+    recorder.onstop = function () { rec.videoStopped = true; if (rec.audioStopped) finishRecording(rec); };
+    if (audioRec) {
+      audioRec.ondataavailable = function (ev) { if (ev.data && ev.data.size) rec.audioChunks.push(ev.data); };
+      audioRec.onerror = function (ev) { log('Błąd nagrywania dźwięku: ' + errText(ev.error || ev), true); };
+      audioRec.onstop = function () { rec.audioStopped = true; if (rec.videoStopped) finishRecording(rec); };
+    }
     S.recGain.gain.value = 1;
     try { recorder.start(1000); } catch (e) { log('Nagrywanie nie ruszyło: ' + errText(e), true); fail('Recording didn’t start', 'Please reload the page and try again.'); return; }
+    if (audioRec) {
+      try { audioRec.start(1000); } catch (e) { log('Osobny dźwięk nie ruszył: ' + errText(e), true); rec.audioRec = null; rec.audioStopped = true; }
+    }
     S.phase = 'recording';
     S.lastVoice = now();
     $('rec-row').hidden = false;
@@ -802,8 +866,15 @@
     $('btn-main').className = 'round recording locked';
     $('btn-main').setAttribute('aria-label', 'Stop recording');
     setBanner('info', 'Recording', 'Look into the lens and answer naturally.');
-    log('Nagrywanie: ' + (recorder.mimeType || S.mime || 'format domyślny') + ', start: ' + S.startReason);
-    setTimeout(function () { if (S.rec === rec && S.phase === 'recording') askQuestion('pierwsze pytanie'); }, T.firstQuestion);
+    log('Nagrywanie: ' + (recorder.mimeType || S.mime || 'format domyślny') + (rec.audioRec ? ' + dźwięk ' + rec.audioRec.mimeType : '') + ', start: ' + S.startReason);
+    setTimeout(function () {
+      if (S.rec !== rec || S.phase !== 'recording') return;
+      var intro = rec.qStart === 0 ? 'interview_intro' : 'interview_continue';
+      bannerFor(intro, 'info');
+      speakMuted(intro, 'question').then(function () {
+        if (S.rec === rec && S.phase === 'recording') askQuestion('pierwsze pytanie');
+      });
+    }, T.firstQuestion);
   }
 
   function setRecMute(on) {
@@ -832,14 +903,23 @@
   }
   function askQuestion(reason) {
     var rec = S.rec;
-    var list = shot().questions;
-    var id = list[rec.qIdx % list.length];
-    rec.qIdx++;
-    $('rec-q').textContent = 'Question ' + rec.qIdx;
+    if (!rec || rec.asking) return Promise.resolve();
+    if (S.qNext >= QUESTIONS.length) {
+      if (rec.lastSaid) return Promise.resolve();
+      rec.lastSaid = true;
+      bannerFor('last_question_done', 'ok');
+      log('Koniec pytań');
+      return speakMuted('last_question_done', 'info');
+    }
+    var q = QUESTIONS[S.qNext];
+    S.qNext++;
+    var n = S.qNext;
+    rec.asked.push({ n: n, id: q.id, text: q.text, from: recT() });
+    $('rec-q').textContent = 'Question ' + n + ' of ' + QUESTIONS.length;
     $('rec-q').hidden = false;
-    setBanner('info', 'Question ' + rec.qIdx, TEXT[id]);
-    log('Pytanie ' + rec.qIdx + ' (' + reason + '): ' + id);
-    return speakMuted(id, 'question');
+    setBanner('info', 'Question ' + n, q.text);
+    log('Pytanie ' + n + ' (' + reason + '): ' + q.id);
+    return speakMuted(q.id, 'question');
   }
 
   function recordingWatch(fr, t) {
@@ -901,6 +981,7 @@
     caption('');
     $('btn-main').className = 'round';
     try { rec.recorder.stop(); } catch (e) { log('Zatrzymanie: ' + errText(e), true); }
+    try { if (rec.audioRec && rec.audioRec.state !== 'inactive') rec.audioRec.stop(); } catch (e) { rec.audioStopped = true; }
   }
   function abortRecording(reason, silent) {
     var rec = S.rec;
@@ -910,6 +991,8 @@
     log('Przerwane: ' + reason, true);
     stopVoice();
     try { rec.recorder.stop(); } catch (e) { /* pomiń */ }
+    try { if (rec.audioRec && rec.audioRec.state !== 'inactive') rec.audioRec.stop(); } catch (e) { /* pomiń */ }
+    S.qNext = rec.qStart; // pytania z przerwanego nagrania padną jeszcze raz
     S.rec = null;
     S.recGain.gain.value = 1;
     enterAdjust(false);
@@ -917,16 +1000,48 @@
   }
 
   function finishRecording(rec) {
-    if (rec.aborted) return;
+    if (rec.aborted || rec.finished) return;
+    rec.finished = true;
     var type = rec.recorder.mimeType || S.mime || 'video/mp4';
     var blob = new Blob(rec.chunks, { type: type });
+    var audio = null;
+    if (rec.audioChunks.length) {
+      var atype = (rec.audioRec && rec.audioRec.mimeType) || 'audio/mp4';
+      audio = { blob: new Blob(rec.audioChunks, { type: atype }), type: atype };
+    }
     var stats = recordingStats(rec);
-    S.current = { shot: shot(), blob: blob, type: type, stats: stats, rec: rec, url: URL.createObjectURL(blob) };
+    S.current = { shot: shot(), blob: blob, type: type, audio: audio, stats: stats, rec: rec, url: URL.createObjectURL(blob), answers: answersIndex(rec) };
     log('Plik: ' + (blob.size / 1048576).toFixed(1) + ' MB, ' + rec.chunks.length + ' kawałków');
     S.rec = null;
     S.phase = 'review';
     stopListening();
     renderReview();
+  }
+
+  // Spis pytań i odpowiedzi z czasami w nagraniu – podstawa do transkrypcji i treści.
+  function answersIndex(rec) {
+    var dur = (rec.end - rec.start) / 1000;
+    var qm = rec.mutes.filter(function (x) { return /^q\d+$/.test(x.id); });
+    var items = rec.asked.map(function (a) {
+      var w = qm.filter(function (x) { return x.id === a.id; })[0];
+      var answerFrom = w ? w.to : a.from;
+      var nextQ = rec.asked.filter(function (b) { return b.from > a.from; })[0];
+      var answerTo = nextQ ? nextQ.from : dur;
+      return {
+        n: a.n, id: a.id, question: a.text, ref: (QUESTIONS[a.n - 1] || {}).ref,
+        asked_at: Math.round(a.from * 10) / 10,
+        answer_from: Math.round(answerFrom * 10) / 10,
+        answer_to: Math.round(answerTo * 10) / 10,
+        answer_seconds: Math.round((answerTo - answerFrom) * 10) / 10
+      };
+    });
+    return {
+      client: S.name, shot: rec.shot, recorded_at: new Date().toISOString(), app_version: CFG.version,
+      duration: Math.round(dur * 10) / 10, orientation: LANDSCAPE ? 'landscape' : 'portrait',
+      note: 'Times are seconds from the start of the video. The app voice is muted in the recording, so question moments are silent.',
+      muted_moments: rec.mutes.map(function (x) { return { id: x.id, from: Math.round(x.from * 10) / 10, to: Math.round(x.to * 10) / 10 }; }),
+      answers: items
+    };
   }
 
   function recordingStats(rec) {
@@ -941,11 +1056,12 @@
     var mutedMax = muted.length ? Math.max.apply(null, muted.map(function (l) { return l.db; })) : null;
     var vdb = voiced.map(function (l) { return l.db; }).sort(function (a, b) { return a - b; });
     var voiceMedian = vdb.length ? vdb[Math.floor(vdb.length / 2)] : null;
-    var v = S.diag.video || {};
+    var v = S.diag.video || {}, pv = $('preview');
     return {
       duration: dur, outTotal: outTotal, outEvents: rec.outEvents, coverage: coverage, clip: clip,
-      mutedMax: mutedMax, voiceMedian: voiceMedian, thrDb: thrDb, questions: rec.mutes.filter(function (x) { return x.kind === 'question'; }).length,
-      darkShare: rec.ticks ? rec.darkTicks / rec.ticks : 0, width: v.width, height: v.height, fps: v.frameRate
+      mutedMax: mutedMax, voiceMedian: voiceMedian, thrDb: thrDb, questions: rec.asked.length,
+      darkShare: rec.ticks ? rec.darkTicks / rec.ticks : 0,
+      width: pv.videoWidth || v.width, height: pv.videoHeight || v.height, fps: v.frameRate
     };
   }
 
@@ -961,8 +1077,10 @@
     checks.push({ ok: !S.pose || st.outTotal < 1, text: S.pose ? 'In frame the whole time' : 'Framing check unavailable', val: st.outTotal >= 1 ? 'out for ' + st.outTotal.toFixed(1) + ' s' : '', hard: true });
     checks.push({ ok: st.coverage >= 0.3 && st.clip < 0.02, text: st.coverage < 0.3 ? 'We barely heard you' : (st.clip >= 0.02 ? 'Sound is distorted – too loud' : 'Clear audio'), val: '', hard: st.coverage < 0.1 });
     checks.push({ ok: st.darkShare < 0.15, text: st.darkShare < 0.15 ? 'Good lighting' : 'Too dark at times', val: '', hard: false });
-    var portrait = st.height > st.width;
-    checks.push({ ok: Math.min(st.width, st.height) >= 1080 && portrait, text: 'Quality', val: (Math.min(st.width, st.height) || '?') + 'p · ' + Math.round(st.fps || 0) + ' fps · ' + (portrait ? 'vertical' : 'horizontal'), hard: false });
+    var horizontal = st.width > st.height;
+    var orientOk = LANDSCAPE ? horizontal : !horizontal;
+    checks.push({ ok: Math.min(st.width, st.height) >= 1080 && orientOk, text: 'Quality', val: (Math.min(st.width, st.height) || '?') + 'p · ' + Math.round(st.fps || 0) + ' fps · ' + (horizontal ? 'horizontal' : 'vertical'), hard: false });
+    checks.push({ ok: st.questions > 0, text: 'Questions answered', val: String(st.questions), hard: false });
     var hardFail = checks.some(function (x) { return x.hard && !x.ok; });
     var anyFail = checks.some(function (x) { return !x.ok; });
     var list = $('review-checks');
@@ -1009,6 +1127,48 @@
     $('ring-fg').style.strokeDasharray = (528 * p).toFixed(1) + ' 528';
   }
 
+  function extOf(type) {
+    if (type.indexOf('webm') >= 0) return 'webm';
+    if (type.indexOf('mp4') >= 0) return type.indexOf('audio') === 0 ? 'm4a' : 'mp4';
+    return 'bin';
+  }
+
+  // Wysyła jeden plik na Dysk w kawałkach po 8 MB, z wznawianiem po zerwaniu połączenia.
+  async function sendFile(item, onProgress) {
+    var size = item.blob.size;
+    if (!item.session) {
+      var st = await api({ action: 'start', folder: S.folder, fileName: item.name, mimeType: item.mime, size: size, description: item.description || '' }, 60000);
+      if (!st.ok) throw new Error(st.error || 'start failed');
+      item.session = st.session; item.offset = 0; S.folderUrl = st.folderUrl;
+      log('Dysk: sesja wysyłania ' + item.name);
+    }
+    var attempts = 0;
+    while (true) {
+      var end = Math.min(size, item.offset + CHUNK);
+      var res;
+      try {
+        var data = await blobToBase64(item.blob.slice(item.offset, end));
+        res = await api({
+          action: 'chunk', session: item.session, offset: item.offset, total: size, data: data,
+          notify: !!item.notify && end === size, folder: S.folder, summary: item.summary || ''
+        });
+        if (!res.ok) throw new Error(res.error || ('kod ' + res.code));
+        attempts = 0;
+      } catch (e) {
+        attempts++;
+        log('Wysyłka ' + item.name + ': błąd (' + attempts + '): ' + errText(e), true);
+        if (attempts > 5) throw e;
+        $('upload-sub').textContent = 'Connection problem – retrying…';
+        await sleep(1500 * attempts);
+        var s2 = await api({ action: 'status', session: item.session, total: size }, 60000).catch(function () { return null; });
+        if (s2 && s2.ok && s2.done) { res = s2; } else { if (s2 && s2.ok) item.offset = s2.next; continue; }
+      }
+      if (res.done) { item.offset = size; item.link = res.link; onProgress(size); return; }
+      item.offset = res.next;
+      onProgress(item.offset);
+    }
+  }
+
   async function upload() {
     var c = S.current;
     show('upload');
@@ -1018,8 +1178,7 @@
     $('btn-upload-download').hidden = true;
     $('upload-title').textContent = 'Sending your ' + c.shot.label.toLowerCase();
     setProgress(0);
-    var ext = c.type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
-    var fileName = c.shot.file + '.' + ext;
+    var fileName = c.shot.file + '.' + extOf(c.type);
     $('btn-upload-download').href = c.url;
     $('btn-upload-download').setAttribute('download', fileName);
     if (!CFG.scriptUrl) {
@@ -1031,50 +1190,37 @@
       c.uploaded = 'brak Dysku';
       return;
     }
-    var size = c.blob.size;
+    var summary = c.shot.label + ' · ' + clock(c.stats.duration) + ' · ' + c.stats.questions + ' questions · ' + c.verdict;
+    if (!c.items) {
+      c.items = [{ blob: c.blob, name: fileName, mime: c.type.split(';')[0], notify: true, summary: summary,
+        description: 'AI Models Partners app v' + CFG.version + ' · ' + summary }];
+      if (c.audio) c.items.push({ blob: c.audio.blob, name: c.shot.file + '-audio.' + extOf(c.audio.type), mime: c.audio.type.split(';')[0] });
+    }
+    var total = c.items.reduce(function (a, it) { return a + it.blob.size; }, 0);
     var mb = function (b) { return (b / 1048576).toFixed(0); };
-    $('upload-sub').textContent = '0 of ' + mb(size) + ' MB · keep this page open';
+    $('upload-sub').textContent = '0 of ' + mb(total) + ' MB · keep this page open';
     var t0 = now();
     try {
-      if (!c.session) {
-        var st = await api({
-          action: 'start', folder: S.folder, fileName: fileName, mimeType: c.type.split(';')[0], size: size,
-          description: 'AI Models Partners app v' + CFG.version + ' · ' + c.shot.label + ' · ' + clock(c.stats.duration) + ' · ' + c.verdict
-        }, 60000);
-        if (!st.ok) throw new Error(st.error || 'start failed');
-        c.session = st.session; c.folderUrl = st.folderUrl; c.offset = 0;
-        log('Dysk: sesja wysyłania utworzona');
+      for (var i = 0; i < c.items.length; i++) {
+        var item = c.items[i];
+        if (item.link) continue;
+        var before = c.items.slice(0, i).reduce(function (a, it) { return a + it.blob.size; }, 0);
+        await sendFile(item, function (done) {
+          var sent = before + done;
+          setProgress(sent / total);
+          var rate = Math.max(1, sent / Math.max(1, (now() - t0) / 1000));
+          $('upload-sub').textContent = mb(sent) + ' of ' + mb(total) + ' MB · about ' + Math.max(1, Math.round((total - sent) / rate)) + ' s left';
+        });
       }
-      var attempts = 0;
-      while (true) {
-        var end = Math.min(size, c.offset + CHUNK);
-        var res;
-        try {
-          var data = await blobToBase64(c.blob.slice(c.offset, end));
-          res = await api({
-            action: 'chunk', session: c.session, offset: c.offset, total: size, data: data,
-            notify: end === size, folder: S.folder, summary: c.shot.label + ' · ' + clock(c.stats.duration) + ' · ' + c.verdict
-          });
-          if (!res.ok) throw new Error(res.error || ('kod ' + res.code));
-          attempts = 0;
-        } catch (e) {
-          attempts++;
-          log('Wysyłka: błąd kawałka (' + attempts + '): ' + errText(e), true);
-          if (attempts > 5) throw e;
-          $('upload-sub').textContent = 'Connection problem – retrying…';
-          await sleep(1500 * attempts);
-          var s2 = await api({ action: 'status', session: c.session, total: size }, 60000).catch(function () { return null; });
-          if (s2 && s2.ok && s2.done) { res = s2; } else { if (s2 && s2.ok) c.offset = s2.next; continue; }
-        }
-        if (res.done) { c.link = res.link; break; }
-        c.offset = res.next;
-        setProgress(c.offset / size);
-        var rate = c.offset / Math.max(1, (now() - t0) / 1000);
-        $('upload-sub').textContent = mb(c.offset) + ' of ' + mb(size) + ' MB · about ' + Math.max(1, Math.round((size - c.offset) / rate)) + ' s left';
+      c.link = c.items[0].link;
+      if (!c.answersSaved) {
+        var a = await api({ action: 'note', folder: S.folder, fileName: 'answers-' + c.shot.file + '.json', text: JSON.stringify(c.answers, null, 2) }, 60000);
+        if (!a.ok) throw new Error(a.error || 'answers not saved');
+        c.answersSaved = true;
       }
       setProgress(1);
       c.uploaded = 'tak';
-      log('Dysk: wysłano ' + fileName + ' (' + mb(size) + ' MB, ' + Math.round((now() - t0) / 1000) + ' s)');
+      log('Dysk: wysłano ' + c.items.map(function (it) { return it.name; }).join(', ') + ' + spis odpowiedzi (' + mb(total) + ' MB, ' + Math.round((now() - t0) / 1000) + ' s)');
       if (DEBUG) {
         api({ action: 'note', folder: S.folder, fileName: 'report-' + c.shot.file + '.txt', text: buildReport() }, 60000)
           .then(function () { log('Dysk: raport zapisany'); })
@@ -1100,9 +1246,63 @@
       S.shotIndex = 1;
       S.current = null;
       openSetup();
+    } else if (CFG.scriptUrl) {
+      openDetails();
     } else {
       finishAll();
     }
+  }
+
+  /* ---------- formularz „A few quick details” (można pominąć) ---------- */
+
+  var DETAIL_FIELDS = [
+    ['d-brokerage', 'Brokerage and license number'],
+    ['d-website', 'Website'],
+    ['d-socials', 'Social media profiles'],
+    ['d-contact', 'Where interested people should go'],
+    ['d-results', 'Recent results'],
+    ['d-leads', 'Where clients come from today'],
+    ['d-creators', 'Agents or creators they like'],
+    ['d-avoid', 'Topics and words to avoid'],
+    ['d-disclaimers', 'Required disclaimers'],
+    ['d-approval', 'Who approves videos, and how quickly']
+  ];
+  function openDetails() {
+    stopLoops();
+    stopListening();
+    $('details-error').hidden = true;
+    show('details');
+  }
+  function checkedValues(name) {
+    return Array.prototype.slice.call(document.querySelectorAll('input[name="' + name + '"]:checked')).map(function (x) { return x.value; });
+  }
+  async function saveDetails() {
+    var data = { client: S.name, saved_at: new Date().toISOString() };
+    var lines = ['A FEW QUICK DETAILS – ' + S.name, ''];
+    DETAIL_FIELDS.forEach(function (f) {
+      var v = $(f[0]).value.trim();
+      data[f[0].slice(2)] = v;
+      lines.push(f[1] + ':', v || '–', '');
+    });
+    data.grow = checkedValues('d-grow');
+    data.tone = checkedValues('d-tone');
+    lines.push('Profiles to grow:', data.grow.join(', ') || '–', '', 'Tone of videos:', data.tone.join(', ') || '–');
+    var btn = $('btn-details-save');
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      var r1 = await api({ action: 'note', folder: S.folder, fileName: 'details.txt', text: lines.join('\n') }, 60000);
+      var r2 = await api({ action: 'note', folder: S.folder, fileName: 'details.json', text: JSON.stringify(data, null, 2) }, 60000);
+      if (!r1.ok || !r2.ok) throw new Error((r1.error || r2.error) || 'not saved');
+      log('Dysk: formularz zapisany');
+      finishAll();
+    } catch (e) {
+      log('Formularz nie zapisany: ' + errText(e), true);
+      $('details-error').textContent = 'We couldn’t save this. Check your connection and try again – or skip it.';
+      $('details-error').hidden = false;
+    }
+    btn.disabled = false;
+    btn.textContent = 'Save and finish';
   }
   function finishAll() {
     stopLoops();
@@ -1131,8 +1331,9 @@
     $('bar2').className = S.shotIndex === 1 ? 'on' : '';
     $('setup-title').textContent = sh.title;
     $('setup-sub').textContent = sh.sub;
-    $('illu-closeup').hidden = sh.id !== 'closeup';
-    $('illu-fullbody').hidden = sh.id !== 'fullbody';
+    // Elementy SVG nie mają właściwości .hidden – przełączamy atrybut.
+    [['illu-closeup', 'closeup', false], ['illu-fullbody', 'fullbody', false], ['illu-closeup-l', 'closeup', true], ['illu-fullbody-l', 'fullbody', true]]
+      .forEach(function (x) { $(x[0]).toggleAttribute('hidden', !(sh.id === x[1] && LANDSCAPE === x[2])); });
     $('illu-distance').textContent = sh.distance;
     $('illu-height').textContent = sh.height;
     var ul = $('setup-tips');
@@ -1199,6 +1400,7 @@
       L.push('Pytania: ' + st.questions + ' | najgłośniej w czasie wyciszenia: ' + (st.mutedMax != null ? st.mutedMax.toFixed(1) + ' dB' : '-') + ' (powinno być poniżej -60)');
       L.push('Poza kadrem: ' + st.outTotal.toFixed(1) + ' s ' + st.outEvents.map(function (e) { return fmt(e.from) + '–' + fmt(e.to); }).join(', ') + ' | za ciemno: ' + Math.round(st.darkShare * 100) + '%');
       L.push('Wyciszenia: ' + c.rec.mutes.map(function (m) { return m.id + ' ' + fmt(m.from) + '–' + fmt(m.to); }).join(', '));
+      L.push('Odpowiedzi: ' + c.answers.answers.map(function (x) { return 'P' + x.n + ' ' + fmt(x.answer_from) + '–' + fmt(x.answer_to) + ' (' + Math.round(x.answer_seconds) + ' s)'; }).join(', ') + ' | osobny dźwięk: ' + (c.audio ? c.audio.type + ' ' + (c.audio.blob.size / 1048576).toFixed(1) + ' MB' : 'brak'));
       L.push('Poziom dźwięku co 1 s (dB, * = wyciszone): ' + levelTimeline(c.rec.levels));
       L.push('Wysyłka: ' + (c.uploaded || 'nie') + (c.link ? ' ' + c.link : ''));
     }
@@ -1263,10 +1465,15 @@
   });
   $('btn-send').addEventListener('click', upload);
   $('btn-again').addEventListener('click', function () {
-    if (S.current && S.current.url) URL.revokeObjectURL(S.current.url);
+    if (S.current) {
+      S.qNext = S.current.rec.qStart; // te same pytania padną jeszcze raz
+      if (S.current.url) URL.revokeObjectURL(S.current.url);
+    }
     S.current = null;
     openCamera();
   });
+  $('btn-details-save').addEventListener('click', saveDetails);
+  $('btn-details-skip').addEventListener('click', function () { log('Formularz pominięty'); finishAll(); });
   $('btn-upload-retry').addEventListener('click', function () {
     if (S.current && S.current.uploaded === 'brak Dysku') { afterUpload(); return; }
     upload();
@@ -1284,7 +1491,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { window.prompt('Skopiuj raport:', text); });
       else window.prompt('Skopiuj raport:', text);
     });
-    window.__ampac = { S: S, analyzeFraming: analyzeFraming, buildReport: buildReport, triggerStart: triggerStart, stopRecording: stopRecording };
+    window.__ampac = { S: S, analyzeFraming: analyzeFraming, buildReport: buildReport, triggerStart: triggerStart, stopRecording: stopRecording, QUESTIONS: QUESTIONS, askQuestion: askQuestion };
   }
   if (/FBAN|FBAV|Instagram|Line\/|Messenger|TikTok/i.test(navigator.userAgent)) {
     $('name-error').textContent = 'For best results, open this link in Safari or Chrome.';

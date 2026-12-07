@@ -21,6 +21,9 @@ foreach ( array( 'crypto', 'security', 'db', 'settings', 'stripe', 'products', '
 }
 unset( $lejek_part );
 
+// Przekierowania starych adresów: zanim załadują się OptimizePress, WooCommerce i motyw (krótsze czekanie).
+Lejek_Redirects::maybe_redirect();
+
 register_activation_hook( __FILE__, array( 'Lejek_DB', 'install' ) );
 register_deactivation_hook(
 	__FILE__,

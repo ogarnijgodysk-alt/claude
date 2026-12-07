@@ -1,8 +1,9 @@
 <?php
 /**
  * Redirects: old address (e.g. an OptimizePress funnel page) → new page on the same site.
- * They run on `init`, before WordPress and other plugins pick a page, so they also cover
- * addresses that are not ordinary WordPress pages.
+ * The check runs as soon as Lejek is loaded (lejek.php), before OptimizePress, WooCommerce and the
+ * theme load, so a visitor on an old address waits as little as possible and addresses that are not
+ * ordinary WordPress pages (OptimizePress funnels) are covered too.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -13,7 +14,6 @@ class Lejek_Redirects {
 	const MAX    = 200;
 
 	public static function init() {
-		add_action( 'init', array( __CLASS__, 'maybe_redirect' ), 0 );
 		add_action( 'admin_post_lejek_redirect_add', array( __CLASS__, 'handle_add' ) );
 		add_action( 'admin_post_lejek_redirect_remove', array( __CLASS__, 'handle_remove' ) );
 	}
@@ -155,7 +155,10 @@ class Lejek_Redirects {
 		return true;
 	}
 
-	/** Visitor on an old address → temporary redirect (302) to the new one, with parameters (UTM, fbclid) kept. */
+	/**
+	 * Visitor on an old address → temporary redirect (302) to the new one, with parameters (UTM, fbclid) kept.
+	 * Called from lejek.php while plugins load: only functions loaded before plugins are used here.
+	 */
 	public static function maybe_redirect() {
 		if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 			return;
@@ -178,8 +181,14 @@ class Lejek_Redirects {
 		if ( '' !== $query && ! preg_match( '/[\x00-\x1f\x7f\s]/', $query ) ) {
 			$target .= ( false === strpos( $target, '?' ) ? '?' : '&' ) . $query;
 		}
+		// wp_safe_redirect() (pluggable.php) is not loaded yet at this point. The target was checked on save
+		// (same domain, esc_url_raw) and the parameters have no control characters, so the header is safe.
+		if ( headers_sent() || preg_match( '/[\x00-\x1f\x7f]/', $target ) ) {
+			return;
+		}
 		nocache_headers();
-		wp_safe_redirect( $target, 302, 'Lejek' );
+		header( 'X-Redirect-By: Lejek' );
+		header( 'Location: ' . $target, true, 302 );
 		exit;
 	}
 

@@ -290,6 +290,8 @@ class Lejek_Agent {
 			array( '/calendar', 'GET', 'calendar', 'read' ),
 			array( '/orders', 'GET', 'orders', 'orders' ),
 			array( '/log', 'GET', 'log_list', 'read' ),
+			array( '/redirects', 'GET', 'redirects_list', 'read' ),
+			array( '/redirects', 'POST', 'redirect_set', 'publish' ),
 		);
 		foreach ( $list as $r ) {
 			$perm = $r[3];
@@ -905,6 +907,35 @@ class Lejek_Agent {
 		}
 		self::log( 'Zmieniono produkt', sprintf( '„%s” (#%d): %s', $out['title'], $post->ID, $changes ? implode( ', ', $changes ) : 'bez zmian' ) );
 		return self::respond( $out );
+	}
+
+	/* ---------- Przekierowania ---------- */
+
+	public static function redirects_list() {
+		return self::respond( array( 'redirects' => Lejek_Redirects::rows() ) );
+	}
+
+	/** Dodanie lub zmiana: from + to. Usunięcie: from + remove=true. */
+	public static function redirect_set( WP_REST_Request $req ) {
+		$from = (string) $req->get_param( 'from' );
+		if ( rest_sanitize_boolean( $req->get_param( 'remove' ) ) ) {
+			if ( ! Lejek_Redirects::remove( $from ) ) {
+				return self::error( 'lejek_not_found', 'Nie ma przekierowania z tego adresu.', 404 );
+			}
+			self::log( 'Usunięto przekierowanie', Lejek_Redirects::normalize_from( $from ) );
+			return self::respond( array( 'redirects' => Lejek_Redirects::rows() ) );
+		}
+		$r = Lejek_Redirects::set( $from, (string) $req->get_param( 'to' ), 'Claude' );
+		if ( is_wp_error( $r ) ) {
+			return self::error( 'lejek_redirect', $r->get_error_message() );
+		}
+		self::log( 'Dodano przekierowanie', $r['from'] . ' → ' . $r['to'] );
+		return self::respond(
+			array(
+				'saved'     => $r,
+				'redirects' => Lejek_Redirects::rows(),
+			)
+		);
 	}
 
 	/* ---------- Statystyki i zamówienia ---------- */

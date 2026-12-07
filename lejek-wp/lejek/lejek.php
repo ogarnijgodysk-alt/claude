@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Lejek
  * Description:       Produkty z płatnością Stripe (jednorazowo i subskrypcje), ankiety jak Fillout, kalendarz rozmów, zamówienia i leady na żywo, statystyki lejka i połączenie z Claude.
- * Version:           0.4.5
+ * Version:           0.4.6
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Text Domain:       lejek
@@ -11,12 +11,12 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LEJEK_VERSION', '0.4.5' );
+define( 'LEJEK_VERSION', '0.4.6' );
 define( 'LEJEK_FILE', __FILE__ );
 define( 'LEJEK_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LEJEK_URL', plugin_dir_url( __FILE__ ) );
 
-foreach ( array( 'crypto', 'security', 'db', 'settings', 'stripe', 'products', 'orders', 'events', 'checkout', 'webhook', 'frontend', 'forms', 'leads', 'calendar', 'admin', 'agent' ) as $lejek_part ) {
+foreach ( array( 'crypto', 'security', 'db', 'settings', 'stripe', 'products', 'orders', 'events', 'checkout', 'webhook', 'frontend', 'forms', 'leads', 'calendar', 'admin', 'agent', 'redirects' ) as $lejek_part ) {
 	require_once LEJEK_DIR . 'includes/class-lejek-' . $lejek_part . '.php';
 }
 unset( $lejek_part );
@@ -47,5 +47,6 @@ add_action(
 		Lejek_Calendar::init();
 		Lejek_Admin::init();
 		Lejek_Agent::init();
+		Lejek_Redirects::init();
 	}
 );

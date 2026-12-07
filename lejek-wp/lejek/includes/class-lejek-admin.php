@@ -67,6 +67,7 @@ class Lejek_Admin {
 
 	public static function menu_settings() {
 		add_submenu_page( 'lejek', 'Kalendarz rozmów', 'Kalendarz', 'manage_options', 'lejek-calendar', array( 'Lejek_Calendar', 'render_admin' ) );
+		add_submenu_page( 'lejek', 'Przekierowania', 'Przekierowania', 'manage_options', 'lejek-redirects', array( 'Lejek_Redirects', 'render_page' ) );
 		add_submenu_page( 'lejek', 'Ustawienia', 'Ustawienia', 'manage_options', 'lejek-settings', array( 'Lejek_Settings', 'render' ) );
 	}
 

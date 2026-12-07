@@ -77,6 +77,11 @@ na stronie podziękowania (zmienne `{first_name}`, `{amount}`, `{product}`, `{em
 
 **Strona główna**: `lejek.py post front-page page_id=<id>` – tylko na wyraźną prośbę (zmiana na żywo).
 
+**Przekierowanie starego adresu** (od Lejka 0.4.6; też strony OptimizePress):
+`lejek.py get redirects` · `lejek.py post redirects from=/stary-adres/ to=/nowa-strona/` · usunięcie:
+`lejek.py post redirects from=/stary-adres/ remove=true`. Sprawdź potem: `curl -sI https://aimodelspartners.com/stary-adres/?utm_source=test`
+(ma być 302 i `Location` z nowym adresem i parametrami).
+
 ## Mapa strony (stan na 6.12.2026)
 
 | Co | ID | Adres |
@@ -86,7 +91,9 @@ na stronie podziękowania (zmienne `{first_name}`, `{amount}`, `{product}`, `{em
 | Kalendarz + film po umówieniu | 3388 | `/book-your-call/` |
 | Podziękowanie po płatności (piksel Purchase) | 3410 | `/payment-received/` |
 | Ken Buchmann – wersja B (noindex) | 3373 | `/ken-buchmann/` |
+| Strona z Klarą (Tavus) → ankieta | 3385 | `/ai-clone-agent-application/` |
 | Ankieta real-estate-application (live, reklamy) | 3393 | `/?lejek_form=real-estate-application` |
+| Stara strona OptimizePress z Klarą i Fillout (lejek OP 3292) | – | `/ai/ai-clone-agent/application/` → przekierowanie na `/ai-clone-agent-application/` |
 | Produkt testowy $1 (zużyty, nie ruszać) | 3409 | `test-1-usd` |
 
 Leady z ankiety 3393 idą do Make (scenariusz CRM + Telegram). OptimizePress jest jeszcze włączony i wstawia piksel

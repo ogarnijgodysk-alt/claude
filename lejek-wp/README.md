@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.4.5)
+# Lejek – wtyczka WordPress (wersja 0.4.6)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -216,6 +216,18 @@ przycisk „Call me as soon as possible”, e-mail z powiadomieniami.
   blokowanie godzin i całych dni, dodawanie zajętego czasu, odwoływanie rozmów. Bez logowania do WordPressa –
   traktuj link jak hasło; „Utwórz nowy link” unieważnia stary.
 
+## Przekierowania (od 0.4.6)
+
+**Lejek → Przekierowania**: stary adres → nowa strona na tej samej domenie, np. stara strona lejka OptimizePress
+`/ai/ai-clone-agent/application/` → `/ai-clone-agent-application/`.
+
+- Działa zanim WordPress i inne wtyczki wybiorą stronę, więc obsługuje też adresy lejków OptimizePress.
+- Parametry z reklam (UTM, fbclid) przechodzą na nowy adres.
+- Przekierowanie jest tymczasowe (302): po usunięciu przeglądarki od razu wracają do starego adresu.
+- Nie da się przekierować strony głównej ani adresów panelu WordPressa, a cel musi być w tej samej domenie
+  (żadnych przekierowań na obce strony). Pętle i łańcuchy przekierowań są odrzucane.
+- Po zapisie wtyczka czyści pamięć podręczną stron.
+
 ## Bezpieczeństwo
 
 1. **Logowanie dwuetapowe do WordPressa** – najważniejsze. Wtyczka *Two Factor* (Wtyczki → Dodaj nową →
@@ -346,6 +358,7 @@ Adresy (dla Claude), nagłówek `X-Lejek-Token: lejek_…`:
 | POST | `/?rest_route=/lejek/v1/agent/forms/{id}/hooks` | adresy Make: `submit`, `booking` (wymaga zgody „Gdzie trafiają leady”) |
 | GET | `/?rest_route=/lejek/v1/agent/leads&days=30` | leady z odpowiedziami (wymaga zgody „Zamówienia i leady”) |
 | GET | `/?rest_route=/lejek/v1/agent/calendar` | ustawienia kalendarza i najbliższe rozmowy |
+| GET / POST | `/?rest_route=/lejek/v1/agent/redirects` | lista przekierowań / dodanie (`from`, `to`) albo usunięcie (`from`, `remove: true`); zapis wymaga zgody na publikowanie |
 
 Definicja ankiety (`definition`): `cover` (`title`, `subtitle`, `button`), `questions[]` (`id`, `type`
 choice/text/email/phone/textarea, `label`, `caption`, `placeholder`, `required`, `options` dla choice,

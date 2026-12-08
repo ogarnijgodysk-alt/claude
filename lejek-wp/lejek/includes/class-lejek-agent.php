@@ -1286,6 +1286,10 @@ class Lejek_Agent {
 					'hook'  => $c['zoom_hook'] ? Lejek_Forms::mask_url( $c['zoom_hook'] ) : '',
 				),
 				'hooks'      => array_map( array( 'Lejek_Forms', 'mask_url' ), $c['hooks'] ),
+				'klara'      => array(
+					'ready' => '' !== $c['inbound_key'],
+					'url'   => rest_url( 'lejek/v1/inbound/klara' ),
+				),
 				'telegram'   => Lejek_Telegram::status( true ),
 				'panel_link' => '' !== Lejek_Calendar::team_link(),
 			)
@@ -1295,7 +1299,7 @@ class Lejek_Agent {
 	/** Zoom przez scenariusz Make (adres + klucz) i adresy Make dla zmian w kalendarzu (np. CRM). */
 	public static function team_set( WP_REST_Request $req ) {
 		$in = array();
-		foreach ( array( 'zoom_hook', 'zoom_key', 'hooks' ) as $k ) {
+		foreach ( array( 'zoom_hook', 'zoom_key', 'inbound_key', 'hooks' ) as $k ) {
 			if ( null !== $req->get_param( $k ) ) {
 				$in[ $k ] = $req->get_param( $k );
 			}

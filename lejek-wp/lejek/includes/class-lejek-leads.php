@@ -93,7 +93,15 @@ class Lejek_Leads {
 			'last_step'  => max( (int) $lead->last_step, (int) $step ),
 			'status'     => $merged ? 'partial' : 'started',
 		) + self::fields( $def, $merged );
-		$wpdb->update( Lejek_DB::leads(), $data, array( 'id' => $lead->id ) );
+		// Warunek na status: zapis kroku, który dotrze już po wysłaniu ankiety, nie cofa jej do „niedokończonej”.
+		$wpdb->update(
+			Lejek_DB::leads(),
+			$data,
+			array(
+				'id'     => $lead->id,
+				'status' => $lead->status,
+			)
+		);
 	}
 
 	public static function complete( $lead, array $def, array $answers, $spam ) {

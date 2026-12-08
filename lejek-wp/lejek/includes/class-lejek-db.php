@@ -6,7 +6,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Lejek_DB {
 
-	const VERSION = '5';
+	const VERSION = '6';
 
 	public static function orders() {
 		global $wpdb;
@@ -172,6 +172,9 @@ class Lejek_DB {
   KEY lead_id (lead_id)
 ) {$charset};"
 		);
+
+		// 0.6.1: ankiety wysłane, a cofnięte do „niedokończonych” przez spóźniony zapis kroku – wracają do „wysłanych”.
+		$wpdb->query( "UPDATE {$leads} SET status = 'complete' WHERE status = 'partial' AND submitted_at IS NOT NULL" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		update_option( 'lejek_db_version', self::VERSION, false );
 	}

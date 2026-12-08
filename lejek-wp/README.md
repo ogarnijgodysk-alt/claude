@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.6.0)
+# Lejek – wtyczka WordPress (wersja 0.6.1)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -281,9 +281,23 @@ Przełożenie przesuwa to samo spotkanie Zoom (link się nie zmienia), odwołani
 (Telegram, kalendarz, ICS) – nie trafia do klienta ani do Make z danymi leada. Nieudane utworzenie Lejek ponawia
 po 3, 10 i 30 minutach, potem pisze do Michała na Telegram. Adres i klucz ustawia Claude (`POST agent/team`).
 
+**Leady od Klary (Tavus)** (od 0.6.1): scenariusz Make Klary wysyła dane na `POST /wp-json/lejek/v1/inbound/klara`
+(nagłówek `X-Lejek-Key` – klucz ustawia Claude w `agent/team` jako `inbound_key`). Lejek odczytuje termin z tekstu
+(„Sunday at 10am Eastern”, „tomorrow 3 PM EST”, „Dec 10th at 2pm Pacific”, „10 o'clock in the morning”, osobne pole
+`timezone`) i wpisuje spotkanie do kalendarza Michała **na dokładnie tę godzinę** (także w dzień wolny i ponad limit
+miejsc), z linkiem Zoom i wiadomością „🤖 KLARA umówiła rozmowę” na Telegram. Kolor w kalendarzu: zielony.
+Bez rozpoznanej godziny osoba trafia do kalendarza bez terminu, a Michał dostaje „termin do ustalenia” z przyciskiem
+„Umów”. Te same dane wysłane drugi raz nie tworzą dubla; nowy termin od tej samej osoby przekłada spotkanie.
+
 **Zmiany w kalendarzu do Make** (opcjonalnie, `hooks` w `agent/team`): zdarzenia `meeting` (nowe spotkanie Michała),
 `reschedule` i `cancel` w tym samym formacie co z ankiety (`lejek.manual`, `lejek.note`) – np. do aktualizacji CRM.
 Do klienta nic z tego nie wychodzi.
+
+### Poprawka 0.6.1: wysłana ankieta nie cofa się do „niedokończonej”
+
+Gdy zapis kroku z przeglądarki dotarł do serwera już po wysłaniu ankiety, cofał zgłoszenie do „niedokończonych” –
+strona z kalendarzem nie rozpoznawała wtedy klienta, a przypomnienie „brak terminu” nie szło. Od 0.6.1 zapis kroku
+nie zmienia wysłanej ankiety, a po aktualizacji takie zgłoszenia same wracają do „wysłanych”.
 
 ## Przekierowania (od 0.4.6)
 

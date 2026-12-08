@@ -421,6 +421,11 @@ class Lejek_Team_Panel {
 		return $h . '</select>';
 	}
 
+	/** Klasa koloru: z ankiety (niebieski), dodane przez Michała (fioletowy), od Klary (zielony). */
+	private static function kind( $l ) {
+		return Lejek_Team::is_klara( $l ) ? ' klara' : ( Lejek_Team::is_manual( $l ) ? ' manual' : '' );
+	}
+
 	private static function at( $ts, $zone ) {
 		return ( new DateTimeImmutable( '@' . (int) $ts ) )->setTimezone( new DateTimeZone( $zone ) );
 	}
@@ -611,7 +616,7 @@ class Lejek_Team_Panel {
 	<?php if ( ! $upcoming ) : ?><p class="muted small">Brak zaplanowanych spotkań.</p><?php endif; ?>
 	<ul class="up">
 	<?php foreach ( $upcoming as $l ) : $ts = Lejek_Team::start_of( $l ); $a = self::at( $ts, $zone ); $diff = (int) round( ( $a->setTime( 0, 0 )->getTimestamp() - $today->getTimestamp() ) / DAY_IN_SECONDS ); ?>
-		<li><button type="button" data-ev="<?php echo (int) $l->id; ?>" class="<?php echo Lejek_Team::is_manual( $l ) ? 'manual' : ''; ?>">
+		<li><button type="button" data-ev="<?php echo (int) $l->id; ?>" class="<?php echo esc_attr( trim( self::kind( $l ) ) ); ?>">
 			<span class="when"><?php echo esc_html( ( 0 === $diff ? 'Dziś' : ( 1 === $diff ? 'Jutro' : Lejek_Team::DAYS[ (int) $a->format( 'N' ) ] . ' ' . $a->format( 'j.m' ) ) ) . ' · ' . $a->format( 'G:i' ) ); ?></span>
 			<span class="who"><?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></span>
 		</button></li>
@@ -629,7 +634,7 @@ class Lejek_Team_Panel {
 		<button type="button" class="link" data-open="m-block">🚫 Zablokuj czas</button>
 		<button type="button" class="link" data-open="m-ics">📲 Kalendarz w telefonie</button>
 	</div>
-	<p class="legend"><i class="c-form"></i> z ankiety <i class="c-manual"></i> dodane przez Ciebie <i class="c-block"></i> zajęte</p>
+	<p class="legend"><i class="c-form"></i> z ankiety <i class="c-klara"></i> od Klary <i class="c-manual"></i> dodane przez Ciebie <i class="c-block"></i> zajęte</p>
 </aside>
 
 <main class="main">
@@ -670,7 +675,7 @@ class Lejek_Team_Panel {
 						<button type="button" class="blk" data-blk="<?php echo esc_attr( $b['id'] ); ?>" style="top:<?php echo (int) ( ( $a - $d0 ) / 60 * self::HOUR / 60 ); ?>px;height:<?php echo (int) max( 14, ( $z - $a ) / 60 * self::HOUR / 60 - 1 ); ?>px"><span><?php echo esc_html( '' !== (string) $b['note'] ? $b['note'] : 'zablokowane' ); ?></span></button>
 					<?php endforeach; ?>
 					<?php foreach ( self::lanes( $items ) as $it ) : $l = $it['l']; $ts = Lejek_Team::start_of( $l ); $w = 100 / $it['n']; $hgt = max( 18, ( $it['e'] - $it['s'] ) * self::HOUR / 60 - 2 ); ?>
-						<button type="button" data-ev="<?php echo (int) $l->id; ?>" class="ev<?php echo Lejek_Team::is_manual( $l ) ? ' manual' : ''; ?><?php echo $ts + $dur < $now ? ' past' : ''; ?><?php echo $hgt < 40 ? ' short' : ''; ?>" style="top:<?php echo (int) ( $it['s'] * self::HOUR / 60 ); ?>px;height:<?php echo (int) $hgt; ?>px;left:calc(<?php echo esc_attr( round( $it['lane'] * $w, 3 ) ); ?>% + 1px);width:calc(<?php echo esc_attr( round( $w, 3 ) ); ?>% - 4px)">
+						<button type="button" data-ev="<?php echo (int) $l->id; ?>" class="ev<?php echo self::kind( $l ); ?><?php echo $ts + $dur < $now ? ' past' : ''; ?><?php echo $hgt < 40 ? ' short' : ''; ?>" style="top:<?php echo (int) ( $it['s'] * self::HOUR / 60 ); ?>px;height:<?php echo (int) $hgt; ?>px;left:calc(<?php echo esc_attr( round( $it['lane'] * $w, 3 ) ); ?>% + 1px);width:calc(<?php echo esc_attr( round( $w, 3 ) ); ?>% - 4px)">
 							<b><?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></b>
 							<span><?php echo esc_html( $t2( $ts ) . '–' . $t2( $ts + $dur ) ); ?><?php echo ! empty( $l->zoom_url ) ? ' · 🎥' : ''; ?></span>
 						</button>
@@ -849,7 +854,7 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 		$manual = Lejek_Team::is_manual( $l );
 		?>
 		<div class="evd" id="ev-<?php echo (int) $l->id; ?>" hidden>
-			<div class="ev-title"><i class="sq <?php echo $manual ? 'c-manual' : 'c-form'; ?>"></i><div><h2><?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></h2>
+			<div class="ev-title"><i class="sq <?php echo esc_attr( Lejek_Team::is_klara( $l ) ? 'c-klara' : ( $manual ? 'c-manual' : 'c-form' ) ); ?>"></i><div><h2><?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></h2>
 				<p class="muted"><?php echo esc_html( self::DAY_FULL[ (int) $a->format( 'N' ) ] . ', ' . $a->format( 'j' ) . ' ' . self::MONTHS_G[ (int) $a->format( 'n' ) ] . ' · ' . $a->format( 'G:i' ) . '–' . self::at( $ts + $dur, $zone )->format( 'G:i' ) . ' ' . $zc ); ?> <span class="small">(<?php echo esc_html( $lbl_other( $ts ) ); ?>)</span></p></div></div>
 			<?php if ( ! empty( $l->zoom_url ) ) : ?>
 				<a class="btn pri zoom" href="<?php echo esc_url( $l->zoom_url ); ?>" target="_blank" rel="noopener noreferrer">🎥 Dołącz do Zoom</a>
@@ -860,7 +865,7 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 			<ul class="facts">
 				<?php if ( $l->phone ) : ?><li><span>📞</span><a href="tel:<?php echo esc_attr( $l->phone ); ?>"><?php echo esc_html( $l->phone ); ?></a></li><?php endif; ?>
 				<?php if ( $l->email ) : ?><li><span>✉️</span><a href="mailto:<?php echo esc_attr( $l->email ); ?>"><?php echo esc_html( $l->email ); ?></a></li><?php endif; ?>
-				<li><span>🏷️</span><?php echo $manual ? 'Dodane przez Ciebie' : 'Z ankiety – klient sam wybrał godzinę'; ?></li>
+				<li><span>🏷️</span><?php echo Lejek_Team::is_klara( $l ) ? 'Od Klary (Tavus) – termin z rozmowy' : ( $manual ? 'Dodane przez Ciebie' : 'Z ankiety – klient sam wybrał godzinę' ); ?></li>
 				<?php if ( ! empty( $l->note ) ) : ?><li><span>📝</span><?php echo esc_html( $l->note ); ?></li><?php endif; ?>
 				<?php foreach ( Lejek_Team::answer_lines( $l ) as $ans ) : ?><li><span>•</span><?php echo esc_html( $ans ); ?></li><?php endforeach; ?>
 			</ul>
@@ -955,7 +960,7 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 			}
 			foreach ( $list as $l ) {
 				$ts      = Lejek_Team::start_of( $l );
-				$items[] = array( $ts, '<button type="button" class="ai' . ( Lejek_Team::is_manual( $l ) ? ' manual' : '' ) . ( $ts + $dur < time() ? ' past' : '' ) . '" data-ev="' . (int) $l->id . '"><span class="t">' . esc_html( self::at( $ts, $zone )->format( 'G:i' ) . '–' . self::at( $ts + $dur, $zone )->format( 'G:i' ) ) . '<small>' . esc_html( $lbl_other( $ts ) ) . '</small></span><span class="n"><i></i>' . esc_html( Lejek_Leads::full_name( $l ) ) . ( ! empty( $l->zoom_url ) ? ' · 🎥' : '' ) . '<small>' . esc_html( $l->phone ) . '</small></span></button>' );
+				$items[] = array( $ts, '<button type="button" class="ai' . ( self::kind( $l ) ) . ( $ts + $dur < time() ? ' past' : '' ) . '" data-ev="' . (int) $l->id . '"><span class="t">' . esc_html( self::at( $ts, $zone )->format( 'G:i' ) . '–' . self::at( $ts + $dur, $zone )->format( 'G:i' ) ) . '<small>' . esc_html( $lbl_other( $ts ) ) . '</small></span><span class="n"><i></i>' . esc_html( Lejek_Leads::full_name( $l ) ) . ( ! empty( $l->zoom_url ) ? ' · 🎥' : '' ) . '<small>' . esc_html( $l->phone ) . '</small></span></button>' );
 			}
 			usort(
 				$items,
@@ -976,7 +981,7 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 
 	private static function css() {
 		return <<<'CSS'
-:root{--blue:#1a73e8;--ink:#3c4043;--ink2:#70757a;--line:#dadce0;--bg:#fff;--soft:#f1f3f4;--form:#039be5;--manual:#8e24aa;--red:#d93025;--h:48px}
+:root{--klara:#0b8043;--blue:#1a73e8;--ink:#3c4043;--ink2:#70757a;--line:#dadce0;--bg:#fff;--soft:#f1f3f4;--form:#039be5;--manual:#8e24aa;--red:#d93025;--h:48px}
 *{box-sizing:border-box}html,body{margin:0;height:100%}body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
 a{color:var(--blue);text-decoration:none}button{font:inherit;color:inherit}
 .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 14px;cursor:pointer;color:var(--ink);font-weight:500}
@@ -1011,11 +1016,11 @@ body.app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:
 .mini-g a.sel{background:#e8f0fe}.mini-g a.today{background:var(--blue);color:#fff}.mini-g a.dot:after{content:"";position:absolute;left:50%;bottom:1px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--form)}
 .side h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);font-weight:600;margin:18px 6px 6px}
 .up{list-style:none;margin:0;padding:0}.up button,.up a.asap{width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:7px 8px;cursor:pointer;display:flex;flex-direction:column;border-left:3px solid var(--form)}
-.up button.manual{border-left-color:var(--manual)}.up a.asap{border-left-color:var(--red);color:var(--ink)}.up button:hover,.up a.asap:hover{background:var(--soft)}
+.up button.manual{border-left-color:var(--manual)}.up button.klara{border-left-color:var(--klara)}.up a.asap{border-left-color:var(--red);color:var(--ink)}.up button:hover,.up a.asap:hover{background:var(--soft)}
 .up .when{font-size:12px;color:var(--ink2)}.up .who{font-weight:500}
 .side-actions{display:flex;flex-direction:column;align-items:flex-start;margin-top:14px}.link{border:0;background:none;color:var(--ink);padding:8px 6px;cursor:pointer;border-radius:6px}.link:hover{background:var(--soft)}
 .legend{font-size:12px;color:var(--ink2);margin:12px 6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 8px;vertical-align:-1px}.legend i:first-child{margin-left:0}
-.c-form{background:var(--form)}.c-manual{background:var(--manual)}.c-block{background:repeating-linear-gradient(45deg,#e8eaed,#e8eaed 3px,#cfd3d7 3px,#cfd3d7 6px)}
+.c-form{background:var(--form)}.c-manual{background:var(--manual)}.c-klara{background:var(--klara)}.c-block{background:repeating-linear-gradient(45deg,#e8eaed,#e8eaed 3px,#cfd3d7 3px,#cfd3d7 6px)}
 .main{flex:1;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--line)}
 .grid-head{display:grid;grid-template-columns:56px repeat(var(--n),1fr);border-bottom:1px solid var(--line);padding-right:var(--sb,0)}
 .gutter-h{font-size:10px;color:var(--ink2);display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px}
@@ -1029,7 +1034,7 @@ body.app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:
 .col.today .work{background:#fbfdff}
 .ev{position:absolute;z-index:2;border:0;border-radius:6px;background:var(--form);color:#fff;text-align:left;padding:3px 6px;overflow:hidden;cursor:pointer;box-shadow:0 0 0 1px #fff;display:flex;flex-direction:column;line-height:1.25}
 .ev b{font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ev span{font-size:11px;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ev.short{flex-direction:row;gap:4px;align-items:center}.ev.manual{background:var(--manual)}.ev.past{opacity:.55}.ev:hover{filter:brightness(1.07);box-shadow:0 0 0 1px #fff,0 2px 6px rgba(0,0,0,.25)}
+.ev.short{flex-direction:row;gap:4px;align-items:center}.ev.manual{background:var(--manual)}.ev.klara{background:var(--klara)}.ev.past{opacity:.55}.ev:hover{filter:brightness(1.07);box-shadow:0 0 0 1px #fff,0 2px 6px rgba(0,0,0,.25)}
 .blk{position:absolute;left:0;right:0;z-index:1;border:0;border-radius:4px;background:repeating-linear-gradient(45deg,#eceff1,#eceff1 5px,#dde1e4 5px,#dde1e4 10px);text-align:left;padding:2px 6px;font-size:11px;color:var(--ink2);cursor:pointer;overflow:hidden}
 .now{position:absolute;left:-1px;right:0;height:2px;background:var(--red);z-index:3;pointer-events:none}.now:before{content:"";position:absolute;left:-6px;top:-5px;width:12px;height:12px;border-radius:50%;background:var(--red)}
 .agenda{overflow-y:auto;padding:8px 16px 96px}
@@ -1039,7 +1044,7 @@ body.app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:
 .ad-items{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0;padding-top:6px}.ad-empty{margin:8px 0}
 .ai{display:flex;gap:12px;align-items:flex-start;border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;width:100%}.ai:hover{background:var(--soft)}
 .ai .t{width:96px;flex:none;font-size:13px}.ai .t small{display:block;color:var(--ink2);font-size:11px}
-.ai .n{font-weight:500;min-width:0}.ai .n i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--form);margin-right:8px}.ai.manual .n i{background:var(--manual)}.ai .n small{display:block;color:var(--ink2);font-weight:400;margin-left:18px}
+.ai .n{font-weight:500;min-width:0}.ai .n i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--form);margin-right:8px}.ai.manual .n i{background:var(--manual)}.ai.klara .n i{background:var(--klara)}.ai .n small{display:block;color:var(--ink2);font-weight:400;margin-left:18px}
 .ai.past{opacity:.6}.ai.blk-i{color:var(--ink2)}
 .fab{display:none;position:fixed;right:18px;bottom:22px;width:58px;height:58px;border-radius:18px;border:0;background:#fff;color:var(--blue);font-size:32px;box-shadow:0 1px 3px rgba(60,64,67,.3),0 4px 8px 3px rgba(60,64,67,.15);z-index:20;cursor:pointer}
 /* okienka */

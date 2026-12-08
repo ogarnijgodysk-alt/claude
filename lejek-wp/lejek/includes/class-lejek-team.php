@@ -40,6 +40,7 @@ class Lejek_Team {
 
 	public static function init() {
 		add_action( 'lejek_zoom_retry', array( __CLASS__, 'zoom_retry' ), 10, 2 );
+		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
 	}
 
 	/* ---------- Ustawienia: Zoom (scenariusz Make) i webhooki zmian w kalendarzu ---------- */
@@ -50,8 +51,9 @@ class Lejek_Team {
 			is_array( $c ) ? $c : array(),
 			array(
 				'zoom_hook' => '',
-				'zoom_key'  => '',
-				'hooks'     => array(),
+				'zoom_key'    => '',
+				'inbound_key' => '',
+				'hooks'       => array(),
 			)
 		);
 		$c['hooks'] = array_values( array_filter( (array) $c['hooks'], array( 'Lejek_Forms', 'valid_hook_url' ) ) );
@@ -93,6 +95,14 @@ class Lejek_Team {
 			}
 			$new['zoom_key'] = Lejek_Crypto::encrypt( $k );
 			$lines[]         = 'Zoom: nowy klucz scenariusza';
+		}
+		if ( array_key_exists( 'inbound_key', $in ) && '' !== (string) $in['inbound_key'] ) {
+			$k = (string) $in['inbound_key'];
+			if ( ! preg_match( '/^[A-Za-z0-9_-]{24,128}$/', $k ) ) {
+				return new WP_Error( 'lejek_team', 'Klucz dla Klary: 24–128 znaków (litery, cyfry, _ i -).' );
+			}
+			$new['inbound_key'] = Lejek_Crypto::encrypt( $k );
+			$lines[]            = 'Klara (Tavus → Make → kalendarz): nowy klucz';
 		}
 		if ( array_key_exists( 'hooks', $in ) ) {
 			$list = $in['hooks'];
@@ -259,7 +269,7 @@ class Lejek_Team {
 				$h = 0;
 			}
 			$p = remove_accents( mb_strtolower( (string) $part ) );
-			if ( ( false !== strpos( $p, 'wiecz' ) || false !== strpos( $p, 'poludn' ) ) && $h < 12 ) {
+			if ( ( false !== strpos( $p, 'wiecz' ) || false !== strpos( $p, 'poludn' ) || false !== strpos( $p, 'afternoon' ) || false !== strpos( $p, 'evening' ) || false !== strpos( $p, 'night' ) ) && $h < 12 ) {
 				$h += 12;
 			}
 			return ( $h <= 23 && $m <= 59 ) ? sprintf( '%02d:%02d', $h, $m ) : null;
@@ -293,9 +303,9 @@ class Lejek_Team {
 
 		// Godzina z minutami, am/pm albo strefą: „15:00”, „15.30”, „3pm”, „9 ET”, „10 rano”, „7 wieczorem”, „15:00pl”.
 		$s = preg_replace_callback(
-			'/' . $b1 . '(?:o\s+|godz\.?\s+|at\s+)?(\d{1,2})(?:[:.](\d{2})(?![.\/]\d))?\s*(a\.?m\.?|p\.?m\.?)?(?:\s*(rano|wieczorem|po\s+po[lł]udniu|w\s+nocy))?(?:\s*(' . $zc . '))?' . $b2 . '/iu',
+			'/' . $b1 . '(?:o\s+|godz\.?\s+|at\s+)?(\d{1,2})(?:[:.](\d{2})(?![.\/]\d))?(?:\s*o[\'’]?\s?clock)?\s*(a\.?m\.?|p\.?m\.?)?(?:\s*(rano|wieczorem|po\s+po[lł]udniu|w\s+nocy|in\s+the\s+morning|in\s+the\s+afternoon|in\s+the\s+evening|at\s+night|tonight))?(?:\s*(' . $zc . '))?' . $b2 . '/iu',
 			function ( $m ) use ( &$out, $hm, $zone_of ) {
-				$strong = ( isset( $m[2] ) && '' !== $m[2] ) || ! empty( $m[3] ) || ! empty( $m[4] ) || ! empty( $m[5] );
+				$strong = ( isset( $m[2] ) && '' !== $m[2] ) || ! empty( $m[3] ) || ! empty( $m[4] ) || ! empty( $m[5] ) || false !== stripos( $m[0], 'clock' );
 				if ( $out['time'] || ! $strong ) {
 					return $m[0];
 				}
@@ -365,7 +375,7 @@ class Lejek_Team {
 			$k = substr( remove_accents( mb_strtolower( $word ) ), 0, 3 );
 			return isset( $months[ $k ] ) ? $months[ $k ] : 0;
 		};
-		foreach ( array( '/' . $b1 . '(\d{1,2})\s+' . $mon_re . $b2 . '/iu', '/' . $b1 . $mon_re . '\s+(\d{1,2})' . $b2 . '/iu' ) as $i => $re ) {
+		foreach ( array( '/' . $b1 . '(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?' . $mon_re . $b2 . '/iu', '/' . $b1 . $mon_re . '\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?' . $b2 . '/iu' ) as $i => $re ) {
 			$s = preg_replace_callback(
 				$re,
 				function ( $m ) use ( &$out, $i, $month_of ) {
@@ -686,6 +696,11 @@ class Lejek_Team {
 		return 'manual' === $lead->status;
 	}
 
+	/** Lead z rozmowy z Klarą (Tavus). */
+	public static function is_klara( $lead ) {
+		return 'klara' === $lead->utm_source;
+	}
+
 	/** Odpowiedzi z ankiety (bez imienia, telefonu, e-maila) jako „Pytanie: odpowiedź”. */
 	public static function answer_lines( $lead ) {
 		$def = Lejek_Forms::def( $lead->form_id );
@@ -804,10 +819,13 @@ class Lejek_Team {
 		if ( '' === $first ) {
 			return new WP_Error( 'name', 'Podaj imię osoby.' );
 		}
-		$check = self::check( (int) $ts );
-		if ( is_wp_error( $check ) && ( ! $force || in_array( $check->get_error_code(), array( 'past', 'far' ), true ) ) ) {
-			return $check;
+		if ( null !== $ts ) {
+			$check = self::check( (int) $ts );
+			if ( is_wp_error( $check ) && ( ! $force || in_array( $check->get_error_code(), array( 'past', 'far' ), true ) ) ) {
+				return $check;
+			}
 		}
+		$klara = isset( $p['source'] ) && 'klara' === $p['source'];
 		$email = isset( $p['email'] ) && is_email( trim( $p['email'] ) ) ? sanitize_email( $p['email'] ) : '';
 		$now   = current_time( 'mysql', true );
 		$ok    = $wpdb->insert(
@@ -824,6 +842,8 @@ class Lejek_Team {
 				'email'        => $email,
 				'phone'        => self::phone( isset( $p['phone'] ) ? $p['phone'] : '' ),
 				'note'         => mb_substr( sanitize_text_field( isset( $p['note'] ) ? $p['note'] : '' ), 0, 250 ),
+				'utm_source'   => $klara ? 'klara' : '',
+				'utm_medium'   => $klara ? 'tavus' : '',
 				'answers'      => '{}',
 			)
 		);
@@ -831,7 +851,11 @@ class Lejek_Team {
 			return new WP_Error( 'db', 'Baza nie zapisała spotkania. Spróbuj ponownie.' );
 		}
 		$lead = Lejek_Leads::get( (int) $wpdb->insert_id );
-		$r    = self::place( $lead, (int) $ts, $force );
+		if ( null === $ts ) {
+			Lejek_Agent::log( 'Nowa osoba bez terminu', Lejek_Leads::full_name( $lead ), $who );
+			return $lead;
+		}
+		$r = self::place( $lead, (int) $ts, $force );
 		if ( is_wp_error( $r ) ) {
 			$wpdb->delete( Lejek_DB::leads(), array( 'id' => $lead->id ) );
 			return $r;
@@ -904,6 +928,144 @@ class Lejek_Team {
 		foreach ( $urls as $u ) {
 			Lejek_Leads::post( $lead, $event, $u );
 		}
+	}
+
+	/* ---------- Leady od Klary (Tavus → Make → Lejek) ---------- */
+
+	public static function routes() {
+		register_rest_route(
+			'lejek/v1',
+			'/inbound/klara',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'rest_klara' ),
+				'permission_callback' => array( __CLASS__, 'inbound_ok' ),
+			)
+		);
+	}
+
+	/** Tylko scenariusz Make z kluczem (nagłówek X-Lejek-Key). */
+	public static function inbound_ok( WP_REST_Request $req ) {
+		$key = Lejek_Crypto::decrypt( self::cfg()['inbound_key'] );
+		$got = (string) $req->get_header( 'X-Lejek-Key' );
+		$ok  = '' !== $key && '' !== $got && hash_equals( $key, $got );
+		if ( ! $ok && Lejek_Security::over_limit( 'inbound_fail', 30, HOUR_IN_SECONDS ) ) {
+			return new WP_Error( 'lejek_limit', 'Too many requests.', array( 'status' => 429 ) );
+		}
+		return $ok;
+	}
+
+	private static function clean_in( $v, $max = 190 ) {
+		$v = trim( sanitize_text_field( is_scalar( $v ) ? (string) $v : '' ) );
+		return in_array( strtolower( $v ), array( '', 'brak', 'notfound', 'unknown', 'none', 'null', 'n/a', 'undefined' ), true ) ? '' : mb_substr( $v, 0, $max );
+	}
+
+	/** Strefa z osobnego pola: „Eastern”, „EST”, „Pacific Time”, „America/Chicago”, „PL”. */
+	private static function zone_from_text( $t ) {
+		$t = trim( (string) $t );
+		if ( '' === $t ) {
+			return null;
+		}
+		if ( in_array( $t, timezone_identifiers_list(), true ) ) {
+			return $t;
+		}
+		foreach ( preg_split( '/[\s,()\/]+/', $t ) as $w ) {
+			$c = self::zone_alias( $w );
+			if ( $c ) {
+				return self::zone_tz( $c );
+			}
+		}
+		return null;
+	}
+
+	/** Ta sama osoba od Klary w ostatnich 14 dniach (Klara czasem wysyła dane dwa razy). */
+	private static function klara_lead( $phone, $email ) {
+		global $wpdb;
+		if ( '' === $phone && '' === $email ) {
+			return null;
+		}
+		$t = Lejek_DB::leads();
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE status = 'manual' AND utm_source = 'klara' AND created_at >= %s AND ( ( phone <> '' AND phone = %s ) OR ( email <> '' AND email = %s ) ) ORDER BY id DESC LIMIT 1", gmdate( 'Y-m-d H:i:s', time() - 14 * DAY_IN_SECONDS ), $phone, $email ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * Lead od Klary: termin z tekstu („Sunday at 10am Eastern”) trafia do kalendarza Michała na dokładnie tę godzinę
+	 * (także poza godzinami pracy i ponad limit miejsc), z linkiem Zoom i wiadomością na Telegram.
+	 * Bez rozpoznanego terminu – osoba w kalendarzu bez godziny i prośba do Michała o umówienie.
+	 */
+	public static function rest_klara( WP_REST_Request $req ) {
+		$p     = (array) $req->get_json_params();
+		$get   = function ( $keys, $max = 190 ) use ( $p ) {
+			foreach ( (array) $keys as $k ) {
+				if ( isset( $p[ $k ] ) && '' !== self::clean_in( $p[ $k ], $max ) ) {
+					return self::clean_in( $p[ $k ], $max );
+				}
+			}
+			return '';
+		};
+		$name  = $get( array( 'full_name', 'first_name', 'name' ), 120 );
+		$phone = self::phone( $get( array( 'phone', 'phone_number' ), 40 ) );
+		$email = $get( array( 'email' ) );
+		$email = is_email( $email ) ? sanitize_email( $email ) : '';
+		if ( '' === $phone && '' === $email ) {
+			return new WP_REST_Response( array( 'ok' => false, 'error' => 'brak telefonu i e-maila' ), 400 );
+		}
+		$when   = trim( $get( array( 'preferred_date' ), 80 ) . ' ' . $get( array( 'preferred_time' ), 120 ) );
+		$hint   = self::zone_from_text( $get( array( 'timezone' ), 60 ) );
+		$parsed = self::parse( $when );
+		$zone   = $parsed['zone'] ? self::zone_tz( $parsed['zone'] ) : ( $hint ? $hint : self::cal_tz() );
+		$ts     = $parsed['time'] ? self::resolve( $parsed, $zone ) : null;
+		if ( $ts && ( $ts < time() || $ts > time() + 180 * DAY_IN_SECONDS ) ) {
+			$ts = null;
+		}
+		$budget = $get( array( 'investment_budget', 'budget' ), 60 );
+		$note   = 'Klara (Tavus): „' . ( '' !== $when ? $when : 'bez terminu' ) . '”' . ( '' !== $budget ? ', budżet: ' . $budget : '' );
+		$words  = '' !== $name ? preg_split( '/\s+/u', $name ) : array( 'Klient', 'Klary' );
+		$lead   = self::klara_lead( $phone, $email );
+		$news   = true;
+		if ( $lead ) {
+			$upd = array( 'note' => mb_substr( $note, 0, 250 ) );
+			if ( '' !== $name ) {
+				$upd['first_name'] = mb_substr( array_shift( $words ), 0, 100 );
+				$upd['last_name']  = mb_substr( implode( ' ', $words ), 0, 100 );
+			}
+			if ( '' !== $email ) {
+				$upd['email'] = $email;
+			}
+			Lejek_Leads::update( $lead->id, $upd );
+			$same = $ts && self::start_of( $lead ) === $ts;
+			$news = $ts && ! $same;
+			$r    = $news ? self::move( Lejek_Leads::get( $lead->id ), $ts, true, 'Klara' ) : Lejek_Leads::get( $lead->id );
+		} else {
+			$r = self::create(
+				array(
+					'first_name' => array_shift( $words ),
+					'last_name'  => implode( ' ', $words ),
+					'phone'      => $phone,
+					'email'      => $email,
+					'note'       => $note,
+					'source'     => 'klara',
+				),
+				$ts,
+				true,
+				'Klara'
+			);
+		}
+		if ( is_wp_error( $r ) ) {
+			return new WP_REST_Response( array( 'ok' => false, 'error' => $r->get_error_message() ), 200 );
+		}
+		if ( $news ) {
+			Lejek_Telegram::notify_klara( $r, $when );
+		}
+		return new WP_REST_Response(
+			array(
+				'ok'     => true,
+				'booked' => ! empty( $r->booking_start ),
+				'when'   => $r->booking_start ? self::label( self::start_of( $r ) ) : '',
+				'zoom'   => ! empty( $r->zoom_url ),
+			),
+			200
+		);
 	}
 
 	/* ---------- Zoom (scenariusz Make z odpowiedzią) ---------- */
@@ -1085,7 +1247,7 @@ class Lejek_Team {
 			$lines[] = 'DTSTAMP:' . gmdate( 'Ymd\THis\Z', strtotime( $l->updated_at . ' UTC' ) );
 			$lines[] = 'DTSTART:' . gmdate( 'Ymd\THis\Z', $ts );
 			$lines[] = 'DTEND:' . gmdate( 'Ymd\THis\Z', $ts + self::duration() );
-			$lines[] = 'SUMMARY:' . $esc( '📞 ' . Lejek_Leads::full_name( $l ) . ( self::is_manual( $l ) ? '' : ' (ankieta)' ) );
+			$lines[] = 'SUMMARY:' . $esc( '📞 ' . Lejek_Leads::full_name( $l ) . ( self::is_klara( $l ) ? ' (Klara)' : ( self::is_manual( $l ) ? '' : ' (ankieta)' ) ) );
 			$lines[] = 'LOCATION:' . $esc( ! empty( $l->zoom_url ) ? $l->zoom_url : $l->phone );
 			$lines[] = 'DESCRIPTION:' . $esc( implode( "\n", $desc ) );
 			if ( ! empty( $l->zoom_url ) ) {

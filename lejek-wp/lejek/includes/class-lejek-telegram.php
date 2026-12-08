@@ -188,6 +188,21 @@ class Lejek_Telegram {
 		self::notify_all( self::card( $lead, $title ), self::lead_kb( $lead ) );
 	}
 
+	/** Lead od Klary (Tavus): spotkanie w kalendarzu albo prośba o umówienie, gdy terminu nie dało się odczytać. */
+	public static function notify_klara( $lead, $when ) {
+		if ( ! $lead || ! self::ready() ) {
+			return;
+		}
+		if ( $lead->booking_start ) {
+			$title = '🤖 <b>KLARA umówiła rozmowę</b> (Tavus)' . ( '' !== $when ? ' – klient powiedział: „' . self::esc( $when ) . '”' : '' );
+			self::notify_all( self::card( $lead, $title ), self::lead_kb( $lead ) );
+			return;
+		}
+		$title = '🤖 <b>KLARA – termin do ustalenia</b>' . ( '' !== $when ? "\nKlient powiedział: „" . self::esc( $when ) . '” – nie rozpoznałem godziny.' : '' )
+			. "\nUmów przyciskiem albo napisz np.: <b>umów " . self::esc( $lead->first_name ) . ' jutro 10am ET</b>';
+		self::notify_all( self::card( $lead, $title ), array( array( self::btn( '📅 Umów termin', 'm:' . (int) $lead->id ) ) ) );
+	}
+
 	/** Zmiana z panelu w przeglądarce: ta sama wiadomość z linkiem Zoom na Telegram. */
 	public static function notify_team_change( $lead, $what ) {
 		if ( ! $lead || ! self::ready() ) {
@@ -436,7 +451,7 @@ class Lejek_Telegram {
 		return $i . '. <b>' . $a->format( 'G:i' ) . ' ' . Lejek_Team::zone_code( $zone ) . '</b> (' . $b->format( 'G:i' ) . ' ' . Lejek_Team::zone_code( $o ) . ') – '
 			. self::esc( Lejek_Leads::full_name( $l ) ) . ( $l->phone ? ' · ' . self::esc( $l->phone ) : '' )
 			. ( ! empty( $l->zoom_url ) ? ' · <a href="' . self::esc( $l->zoom_url ) . '">Zoom</a>' : '' )
-			. ( Lejek_Team::is_manual( $l ) ? ( ! empty( $l->note ) ? "\n    📝 " . self::esc( $l->note ) : '' ) : "\n    <i>z ankiety</i>" );
+			. ( Lejek_Team::is_klara( $l ) ? "\n    <i>🤖 od Klary</i>" : ( Lejek_Team::is_manual( $l ) ? ( ! empty( $l->note ) ? "\n    📝 " . self::esc( $l->note ) : '' ) : "\n    <i>z ankiety</i>" ) );
 	}
 
 	private static function list_kb( array $rows ) {

@@ -2,7 +2,7 @@
 
 Wtyczka WordPress do nagrywania ujęć klientów pod avatary AI (HeyGen).
 
-## Stan: v0.4.0
+## Stan: v0.4.1
 
 - **/record** – aplikacja dla klientów (po angielsku), **/record-test** – to samo z panelem diagnostyki.
 - Klient wpisuje imię i nazwisko → instrukcja → kamera (główny tylny obiektyw, pion).

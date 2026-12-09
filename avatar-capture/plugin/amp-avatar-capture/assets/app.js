@@ -102,7 +102,8 @@
   var MIME_CANDIDATES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4',
     'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   var AUDIO_MIME_CANDIDATES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
-  var CHUNK = 8 * 1024 * 1024;
+  var MB = 1024 * 1024;
+  var CHUNK_MIN = 1 * MB, CHUNK_START = 2 * MB, CHUNK_MAX = 8 * MB; // wielokrotności 256 KB
 
   /* ---------- stan ---------- */
 
@@ -1170,34 +1171,47 @@
     return 'bin';
   }
 
-  // Wysyła jeden plik na Dysk w kawałkach po 8 MB, z wznawianiem po zerwaniu połączenia.
+  // Wysyła jeden plik na Dysk w kawałkach, z wznawianiem po zerwaniu połączenia.
+  // Rozmiar kawałka dopasowuje się do łącza: zaczyna od 2 MB, rośnie do 8 MB na szybkim, maleje na wolnym.
   async function sendFile(item, onProgress) {
     var size = item.blob.size;
     if (!item.session) {
-      var st = await api({ action: 'start', folder: S.folder, fileName: item.name, mimeType: item.mime, size: size, description: item.description || '' }, 60000);
+      var st = await api({ action: 'start', folder: S.folder, fileName: item.name, mimeType: item.mime, size: size, description: item.description || '' }, 90000);
       if (!st.ok) throw new Error(st.error || 'start failed');
       item.session = st.session; item.offset = 0; S.folderUrl = st.folderUrl;
       log('Dysk: sesja wysyłania ' + item.name);
     }
+    var chunk = item.chunk || CHUNK_START;
     var attempts = 0;
     while (true) {
-      var end = Math.min(size, item.offset + CHUNK);
+      var end = Math.min(size, item.offset + chunk);
       var res;
       try {
         var data = await blobToBase64(item.blob.slice(item.offset, end));
+        var t0c = now();
+        S.upBusy = { since: t0c, bytes: end - item.offset };
+        // Limit czasu liczony od rozmiaru: zakładamy łącze nie wolniejsze niż ~40 kB/s.
         res = await api({
           action: 'chunk', session: item.session, offset: item.offset, total: size, data: data,
           notify: !!item.notify && end === size, folder: S.folder, summary: item.summary || ''
-        });
+        }, 60000 + data.length / 40);
+        S.upBusy = null;
         if (!res.ok) throw new Error(res.error || ('kod ' + res.code));
         attempts = 0;
+        var dt = (now() - t0c) / 1000;
+        S.upRate = (end - item.offset) / Math.max(0.5, dt);
+        if (dt < 10 && chunk < CHUNK_MAX) chunk *= 2;
+        else if (dt > 45 && chunk > CHUNK_MIN) chunk /= 2;
+        item.chunk = chunk;
       } catch (e) {
+        S.upBusy = null;
         attempts++;
         log('Wysyłka ' + item.name + ': błąd (' + attempts + '): ' + errText(e), true);
-        if (attempts > 5) throw e;
-        $('upload-sub').textContent = 'Connection problem – retrying…';
+        if (chunk > CHUNK_MIN) { chunk /= 2; item.chunk = chunk; }
+        if (attempts > 6) throw e;
+        $('upload-sub').textContent = 'Connection is slow – retrying…';
         await sleep(1500 * attempts);
-        var s2 = await api({ action: 'status', session: item.session, total: size }, 60000).catch(function () { return null; });
+        var s2 = await api({ action: 'status', session: item.session, total: size }, 90000).catch(function () { return null; });
         if (s2 && s2.ok && s2.done) { res = s2; } else { if (s2 && s2.ok) item.offset = s2.next; continue; }
       }
       if (res.done) { item.offset = size; item.link = res.link; onProgress(size); return; }
@@ -1234,9 +1248,16 @@
       if (c.audio) c.items.push({ blob: c.audio.blob, name: c.shot.file + '-audio ' + S.stamp + '.' + extOf(c.audio.type), mime: c.audio.type.split(';')[0] });
     }
     var total = c.items.reduce(function (a, it) { return a + it.blob.size; }, 0);
-    var mb = function (b) { return (b / 1048576).toFixed(0); };
+    var mb = function (b) { return (b / 1048576).toFixed(b < 10 * MB ? 1 : 0); };
+    var sentSoFar = 0;
     $('upload-sub').textContent = '0 of ' + mb(total) + ' MB · keep this page open';
     var t0 = now();
+    // Co sekundę pokazuj, że wysyłka trwa – pasek rośnie dopiero po każdej paczce.
+    var live = setInterval(function () {
+      if (!S.upBusy) return;
+      var secs = Math.round((now() - S.upBusy.since) / 1000);
+      $('upload-sub').textContent = 'Sending ' + mb(sentSoFar) + '–' + mb(Math.min(total, sentSoFar + S.upBusy.bytes)) + ' of ' + mb(total) + ' MB · ' + secs + ' s';
+    }, 1000);
     try {
       for (var i = 0; i < c.items.length; i++) {
         var item = c.items[i];
@@ -1244,6 +1265,7 @@
         var before = c.items.slice(0, i).reduce(function (a, it) { return a + it.blob.size; }, 0);
         await sendFile(item, function (done) {
           var sent = before + done;
+          sentSoFar = sent;
           setProgress(sent / total);
           var rate = Math.max(1, sent / Math.max(1, (now() - t0) / 1000));
           $('upload-sub').textContent = mb(sent) + ' of ' + mb(total) + ' MB · about ' + Math.max(1, Math.round((total - sent) / rate)) + ' s left';
@@ -1255,6 +1277,7 @@
         if (!a.ok) throw new Error(a.error || 'answers not saved');
         c.answersSaved = true;
       }
+      clearInterval(live);
       setProgress(1);
       c.uploaded = 'tak';
       log('Dysk: wysłano ' + c.items.map(function (it) { return it.name; }).join(', ') + ' + spis odpowiedzi (' + mb(total) + ' MB, ' + Math.round((now() - t0) / 1000) + ' s)');
@@ -1265,6 +1288,7 @@
       }
       afterUpload();
     } catch (e) {
+      clearInterval(live);
       c.uploaded = 'błąd: ' + errText(e);
       $('upload-title').textContent = 'Upload didn’t finish';
       $('upload-sub').textContent = 'Check your internet connection and try again.';
@@ -1432,7 +1456,7 @@
     if (c) {
       var st = c.stats;
       L.push('--- Nagranie: ' + c.shot.label + ' ---');
-      L.push('Plik: ' + c.type + ' | ' + (c.blob.size / 1048576).toFixed(1) + ' MB | długość ' + fmt(st.duration) + ' | stop: ' + c.rec.stopReason + ' | werdykt: ' + c.verdict);
+      L.push('Plik: ' + c.type + ' | ' + (c.blob.size / 1048576).toFixed(1) + ' MB | obraz ' + (st.width || '?') + '×' + (st.height || '?') + ' | długość ' + fmt(st.duration) + ' | stop: ' + c.rec.stopReason + ' | werdykt: ' + c.verdict);
       L.push('Głos klienta: słychać przez ' + Math.round(st.coverage * 100) + '% czasu (poza pytaniami) | mediana ' + (st.voiceMedian != null ? st.voiceMedian.toFixed(1) : '?') + ' dB | przester ' + (st.clip * 100).toFixed(1) + '%');
       L.push('Pytania: ' + st.questions + ' | najgłośniej w czasie wyciszenia: ' + (st.mutedMax != null ? st.mutedMax.toFixed(1) + ' dB' : '-') + ' (powinno być poniżej -60)');
       L.push('Poza kadrem: ' + st.outTotal.toFixed(1) + ' s ' + st.outEvents.map(function (e) { return fmt(e.from) + '–' + fmt(e.to); }).join(', ') + ' | za ciemno: ' + Math.round(st.darkShare * 100) + '%');

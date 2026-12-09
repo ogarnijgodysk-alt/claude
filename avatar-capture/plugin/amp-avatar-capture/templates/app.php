@@ -151,6 +151,7 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 		<div class="ring-pct" id="upload-pct">0%</div>
 		<h1 id="upload-title">Sending your video</h1>
 		<p class="lead" id="upload-sub">Keep this page open.</p>
+		<p class="muted">Tip: Wi-Fi makes this much faster.</p>
 		<p class="error" id="upload-error" hidden></p>
 		<button type="button" id="btn-upload-retry" class="btn primary" hidden>Try again</button>
 		<a id="btn-upload-download" class="btn secondary" href="#" download hidden>Save video to this phone</a>

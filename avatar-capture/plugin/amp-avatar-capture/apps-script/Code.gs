@@ -23,6 +23,8 @@ var VERSION = 3;
  * Zakłada folder „Client Uploads” i sprawdza dostęp do Dysku i poczty.
  */
 function setup() {
+  // Wymusza okno zgód Google, jeśli któreś uprawnienie nie zostało przyznane.
+  if (ScriptApp.requireAllScopes) ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   var root = folderIn_(DriveApp.getRootFolder(), ROOT_FOLDER_NAME);
   MailApp.getRemainingDailyQuota();
   ScriptApp.getOAuthToken();

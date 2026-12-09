@@ -18,6 +18,17 @@ var MAX_FILE_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB
 var NOTIFY_BY_EMAIL = true;                  // mail do właściciela po każdym nagraniu
 var VERSION = 3;
 
+/**
+ * Uruchom RAZ w edytorze (wybierz „setup” → Uruchom) i zezwól na WSZYSTKIE uprawnienia.
+ * Zakłada folder „Client Uploads” i sprawdza dostęp do Dysku i poczty.
+ */
+function setup() {
+  var root = folderIn_(DriveApp.getRootFolder(), ROOT_FOLDER_NAME);
+  MailApp.getRemainingDailyQuota();
+  ScriptApp.getOAuthToken();
+  Logger.log('OK – folder: ' + root.getName() + ' (' + root.getUrl() + ')');
+}
+
 function doGet() {
   return json_({ ok: true, app: 'amp-avatar-capture-drive', version: VERSION });
 }

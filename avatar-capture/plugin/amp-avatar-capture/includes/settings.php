@@ -109,7 +109,8 @@ function ampac_render_settings() {
 		<h2>Jak podłączyć Dysk Google (jednorazowo, ok. 3 minuty)</h2>
 		<ol>
 			<li>Na komputerze, zalogowany na konto Google, na którym mają być nagrania, otwórz <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → Nowy projekt</a>.</li>
-			<li>Usuń całą zawartość pliku <code>Code.gs</code> i wklej kod z pola poniżej (przycisk „Kopiuj kod”). Zapisz (ikona dyskietki).</li>
+			<li>Usuń całą zawartość pliku <code>Kod.gs</code> i wklej kod z pola poniżej (przycisk „Kopiuj kod”). Zapisz (ikona dyskietki).</li>
+			<li>Na pasku nad kodem wybierz funkcję <b>setup</b> i kliknij <b>Uruchom</b>. Przy zgodach Google kliknij <b>Zaawansowane → Przejdź do projektu</b> i <b>zaznacz wszystkie uprawnienia</b> (Dysk, poczta, połączenia zewnętrzne) → <b>Zezwól</b>. Bez dostępu do Dysku nagrania się nie zapiszą.</li>
 			<li>Kliknij <b>Wdróż → Nowe wdrożenie</b>, przy „Wybierz typ” kliknij ikonę koła zębatego → <b>Aplikacja internetowa</b>.</li>
 			<li>Ustaw: <b>Wykonaj jako: Ja</b> oraz <b>Kto ma dostęp: Każdy</b>. Kliknij <b>Wdróż</b>.</li>
 			<li>Google poprosi o zgody: <b>Autoryzuj dostęp</b> → wybierz konto → przy „Google nie zweryfikował tej aplikacji” kliknij <b>Zaawansowane → Przejdź do projektu</b> → <b>Zezwól</b>. To Twój własny skrypt, więc to normalne.</li>

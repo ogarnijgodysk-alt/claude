@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.6.1)
+# Lejek – wtyczka WordPress (wersja 0.6.2)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -47,7 +47,8 @@ serwera (instrukcja w sekcji „Bezpieczeństwo”).
 | Products | Write |
 | Prices | Write |
 | Balance | Read |
-| Payment Intents | Write – dopiero z upsellem |
+| Payment Intents | Write – z upsellem albo do opisu płatności abonamentu (od 0.6.2) |
+| Invoices | Read – do opisu płatności abonamentu (od 0.6.2, opcjonalnie) |
 | Customers | Read – dopiero z upsellem |
 | Payment Methods | Read – dopiero z upsellem |
 
@@ -164,6 +165,18 @@ Ważne:
 - Stripe pobiera za subskrypcje dodatkową prowizję (Stripe Billing) – sprawdź aktualną stawkę w cenniku Stripe.
 - Przed startem zrób testową subskrypcję kartą `4242 4242 4242 4242` – szczególnie wariant
   „opłata startowa + start po X dniach”.
+
+## Opis płatności w Stripe (od 0.6.2)
+
+Każda płatność z kasy Lejka ma w Stripe (Płatności → kolumna „Description”) nazwę produktu, np.
+„AI Marketing Growth – Starter – Royce Howard”. Przy produktach dla jednego klienta od razu widać, czyj link
+został otwarty i opłacony (albo czyja płatność się nie udała). Nazwa trafia też do metadanych (`lejek_name`).
+
+- **Płatność jednorazowa**: opis ustawia sama kasa, bez dodatkowych uprawnień klucza.
+- **Abonament**: kasa Stripe nie pozwala ustawić opisu płatności faktury, więc wtyczka dopisuje go po zdarzeniu
+  `invoice.paid` albo `invoice.payment_failed` (także przy odnowieniach). Potrzebne uprawnienia klucza: Payment Intents
+  Write i Invoices Read. Bez nich abonament działa normalnie, tylko wiersz płatności zostaje bez opisu
+  (opis ma wtedy sama subskrypcja).
 
 ## Link jednorazowy (oferta dla jednego klienta)
 

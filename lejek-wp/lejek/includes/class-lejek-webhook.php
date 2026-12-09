@@ -67,10 +67,12 @@ class Lejek_Webhook {
 
 			case 'invoice.paid':
 				Lejek_Orders::invoice_paid( $object, $mode, $created );
+				Lejek_Checkout::describe_invoice_payment( $object, $mode );
 				break;
 
 			case 'invoice.payment_failed':
 				Lejek_Orders::invoice_failed( $object, $mode, $created );
+				Lejek_Checkout::describe_invoice_payment( $object, $mode );
 				break;
 
 			case 'customer.subscription.updated':

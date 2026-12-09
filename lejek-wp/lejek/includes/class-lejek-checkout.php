@@ -126,9 +126,11 @@ class Lejek_Checkout {
 		$thanks = Lejek_Products::thankyou_url( $product_id );
 		$utm    = Lejek_Frontend::utm();
 		$site   = Lejek_Orders::site_host();
+		$desc   = self::stripe_description( $product_id );
 		$tags   = array(
 			'lejek_product' => $product_id,
 			'lejek_site'    => $site,
+			'lejek_name'    => mb_substr( $desc, 0, 450 ),
 		);
 
 		$items = array(
@@ -154,6 +156,7 @@ class Lejek_Checkout {
 			'client_reference_id'        => 'lejek-' . $product_id,
 			'metadata'                   => array(
 				'lejek_product' => $product_id,
+				'lejek_name'    => mb_substr( $desc, 0, 450 ),
 				'lejek_slot'    => $slot,
 				'lejek_site'    => $site,
 				'lejek_vid'     => Lejek_Frontend::visitor(),
@@ -165,7 +168,10 @@ class Lejek_Checkout {
 		if ( Lejek_Products::is_subscription( $product_id ) ) {
 			// Subskrypcja: Stripe sam zakłada klienta, zapisuje kartę i pobiera kolejne płatności.
 			$params['mode']              = 'subscription';
-			$params['subscription_data'] = array( 'metadata' => $tags );
+			$params['subscription_data'] = array(
+				'description' => $desc,
+				'metadata'    => $tags,
+			);
 			$trial                       = Lejek_Products::trial_days( $product_id );
 			if ( $trial ) {
 				$params['subscription_data']['trial_period_days'] = $trial;
@@ -176,6 +182,7 @@ class Lejek_Checkout {
 			// Zapisana karta pozwoli na upsell jednym kliknięciem zaraz po zakupie.
 			$params['payment_intent_data'] = array(
 				'setup_future_usage' => 'off_session',
+				'description'        => $desc,
 				'metadata'           => $tags,
 			);
 		}
@@ -191,5 +198,64 @@ class Lejek_Checkout {
 			return new WP_Error( 'lejek_stripe', 'Stripe nie zwrócił adresu płatności.' );
 		}
 		return $session;
+	}
+
+	/**
+	 * Opis płatności w Stripe (kolumna „Description” w Płatnościach): nazwa produktu,
+	 * np. „AI Marketing Growth – Starter – Royce Howard”, żeby od razu było widać, czyj to link.
+	 */
+	public static function stripe_description( $product_id ) {
+		$name = trim( wp_strip_all_tags( html_entity_decode( (string) get_post_field( 'post_title', $product_id, 'raw' ), ENT_QUOTES, 'UTF-8' ) ) );
+		if ( '' === $name ) {
+			$name = 'Lejek #' . (int) $product_id;
+		}
+		return mb_substr( $name, 0, 300 );
+	}
+
+	/**
+	 * Abonament: kasa Stripe nie pozwala ustawić opisu płatności faktury, więc dopisujemy go po zdarzeniu faktury
+	 * (opłaconej albo nieudanej próby). Dotyczy tylko subskrypcji z tej wtyczki i tej domeny; błąd niczego nie psuje.
+	 */
+	public static function describe_invoice_payment( array $inv, $mode ) {
+		$meta = array();
+		if ( isset( $inv['parent']['subscription_details']['metadata'] ) && is_array( $inv['parent']['subscription_details']['metadata'] ) ) {
+			$meta = $inv['parent']['subscription_details']['metadata'];
+		} elseif ( isset( $inv['subscription_details']['metadata'] ) && is_array( $inv['subscription_details']['metadata'] ) ) {
+			$meta = $inv['subscription_details']['metadata'];
+		}
+		if ( empty( $meta['lejek_product'] ) || empty( $inv['id'] ) ) {
+			return;
+		}
+		if ( isset( $meta['lejek_site'] ) && Lejek_Orders::site_host() !== (string) $meta['lejek_site'] ) {
+			return;
+		}
+		$product_id = (int) $meta['lejek_product'];
+		if ( Lejek_Products::CPT !== get_post_type( $product_id ) ) {
+			return;
+		}
+		$desc = ! empty( $meta['lejek_name'] ) ? sanitize_text_field( (string) $meta['lejek_name'] ) : self::stripe_description( $product_id );
+
+		$intents = array();
+		if ( ! empty( $inv['payment_intent'] ) && is_string( $inv['payment_intent'] ) ) {
+			$intents[] = $inv['payment_intent']; // Starsze wersje API Stripe.
+		} else {
+			$list = Lejek_Stripe::request( 'GET', 'invoice_payments', array( 'invoice' => (string) $inv['id'], 'limit' => 5 ), $mode, null, false );
+			if ( ! is_wp_error( $list ) && isset( $list['data'] ) && is_array( $list['data'] ) ) {
+				foreach ( $list['data'] as $row ) {
+					if ( isset( $row['payment']['payment_intent'] ) && is_string( $row['payment']['payment_intent'] ) ) {
+						$intents[] = $row['payment']['payment_intent'];
+					}
+				}
+			}
+		}
+		foreach ( array_unique( $intents ) as $pi ) {
+			if ( ! preg_match( '/^pi_[A-Za-z0-9]+$/', $pi ) ) {
+				continue;
+			}
+			$res = Lejek_Stripe::request( 'POST', 'payment_intents/' . $pi, array( 'description' => $desc ), $mode, null, false );
+			if ( is_wp_error( $res ) ) {
+				error_log( 'Lejek: nie udało się dopisać opisu płatności ' . $pi . ': ' . $res->get_error_message() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+			}
+		}
 	}
 }

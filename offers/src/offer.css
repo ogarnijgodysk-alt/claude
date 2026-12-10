@@ -118,3 +118,8 @@ td:first-child{color:var(--ink);font-weight:600}
 .end .logo{display:block}
 .cols{break-inside:avoid}
 .tier .name{min-height:2.4em}
+.sched{padding:2.2mm 3.5mm;margin-bottom:1.8mm}
+.sched .hd{margin-bottom:1.4mm}
+.step{padding:1.7mm 3mm}.step.m{padding:1.7mm 1mm}
+.callout{padding:4mm 5mm}
+.callout{margin:2mm 0 3mm}

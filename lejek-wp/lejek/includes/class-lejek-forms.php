@@ -303,7 +303,39 @@ class Lejek_Forms {
 			'complete'  => self::amount( isset( $ev['complete'] ) ? $ev['complete'] : 0 ),
 			'qualified' => self::amount( isset( $ev['qualified'] ) ? $ev['qualified'] : 0 ),
 			'booking'   => self::amount( isset( $ev['booking'] ) ? $ev['booking'] : 0 ),
+			'block'     => array(),
 		);
+		// Odpowiedzi, przy których nie wysyłamy zdarzeń do Meta (np. „nie mam budżetu”), żeby reklamy nie uczyły się
+		// szukać takich osób. Lead i tak trafia do Make, CRM i kalendarza.
+		foreach ( isset( $ev['block'] ) && is_array( $ev['block'] ) ? $ev['block'] : array() as $rule ) {
+			if ( ! is_array( $rule ) ) {
+				continue;
+			}
+			$bid = isset( $rule['question'] ) && is_scalar( $rule['question'] ) ? (string) $rule['question'] : '';
+			$bq  = null;
+			foreach ( $def['questions'] as $item ) {
+				if ( $item['id'] === $bid ) {
+					$bq = $item;
+				}
+			}
+			if ( ! $bq || 'choice' !== $bq['type'] ) {
+				return new WP_Error( 'lejek_def', 'events.block: question musi wskazywać id pytania wyboru.' );
+			}
+			$opts = array();
+			foreach ( isset( $rule['options'] ) && is_array( $rule['options'] ) ? $rule['options'] : array() as $o ) {
+				$o = self::text( $o, 200 );
+				if ( ! in_array( $o, $bq['options'], true ) ) {
+					return new WP_Error( 'lejek_def', 'events.block.options: „' . $o . '” nie jest odpowiedzią w tym pytaniu.' );
+				}
+				$opts[] = $o;
+			}
+			if ( $opts ) {
+				$def['events']['block'][] = array(
+					'question' => $bid,
+					'options'  => array_values( array_unique( $opts ) ),
+				);
+			}
+		}
 
 		$def['booking']       = ! empty( $raw['booking'] );
 		$def['thankyou_page'] = isset( $raw['thankyou_page'] ) ? absint( $raw['thankyou_page'] ) : 0;
@@ -775,9 +807,27 @@ class Lejek_Forms {
 			array(
 				'ok'        => true,
 				'qualified' => (bool) $lead->qualified,
+				'pixel'     => self::pixel_ok( $def, Lejek_Leads::answers( $lead ) ),
 				'redirect'  => $redirect,
 			)
 		);
+	}
+
+	/** Czy wysyłać zdarzenia piksela Meta dla tych odpowiedzi (false, gdy pasuje reguła events.block). */
+	public static function pixel_ok( $def, $answers ) {
+		if ( empty( $def['events']['block'] ) || ! is_array( $def['events']['block'] ) || ! is_array( $answers ) ) {
+			return true;
+		}
+		foreach ( $def['events']['block'] as $rule ) {
+			if ( empty( $rule['question'] ) || ! isset( $answers[ $rule['question'] ] ) ) {
+				continue;
+			}
+			$given = (array) $answers[ $rule['question'] ];
+			if ( array_intersect( array_map( 'strval', $given ), (array) $rule['options'] ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/* ---------- Panel ---------- */
@@ -815,6 +865,9 @@ class Lejek_Forms {
 				wysłanie <?php echo esc_html( (string) ( isset( $def['events']['complete'] ) ? $def['events']['complete'] : 0 ) ); ?> ·
 				kwalifikacja <?php echo esc_html( (string) $def['events']['qualified'] ); ?> ·
 				spotkanie <?php echo esc_html( (string) $def['events']['booking'] ); ?>.
+				<?php if ( ! empty( $def['events']['block'] ) ) : ?>
+					Bez zdarzeń w Meta przy odpowiedziach: <?php echo esc_html( implode( ' · ', array_merge( ...array_map( function ( $r ) { return (array) $r['options']; }, $def['events']['block'] ) ) ) ); ?>.
+				<?php endif; ?>
 				Kalendarz po ankiecie: <?php echo $def['booking'] ? 'tak' : 'nie'; ?>.
 			</p>
 		<?php endif; ?>

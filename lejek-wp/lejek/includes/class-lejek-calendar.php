@@ -511,8 +511,17 @@ class Lejek_Calendar {
 			'booked'     => self::describe( $lead ),
 			'asap'       => (bool) $lead->asap_at,
 			// Szkic ankiety (podgląd): bez zdarzeń piksela, żeby testy nie trafiały do Meta.
-			'events'     => $def && 'publish' === get_post_status( $lead->form_id ) ? $def['events'] : null,
+			'events'     => $def && 'publish' === get_post_status( $lead->form_id ) ? self::lead_events( $def, $lead ) : null,
 		);
+	}
+
+	/** Zdarzenia piksela dla strony z kalendarzem; pixel=false, gdy odpowiedzi pasują do reguły „bez piksela”. */
+	private static function lead_events( array $def, $lead ) {
+		$ev = $def['events'];
+		if ( ! Lejek_Forms::pixel_ok( $def, Lejek_Leads::answers( $lead ) ) ) {
+			$ev['pixel'] = false;
+		}
+		return $ev;
 	}
 
 	public static function rest_slots( WP_REST_Request $req ) {

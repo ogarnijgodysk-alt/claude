@@ -92,6 +92,15 @@
 	}
 
 	/** Zdarzenie piksela Meta i Clarity: raz na leada w tej przeglądarce. */
+	// events.pixel === false: lead z odpowiedzią z listy „bez piksela” (np. brak budżetu) – Clarity tak, Meta nie.
+	function withoutPixel(events) {
+		if (!events) { return events; }
+		var out = {};
+		for (var k in events) { if (Object.prototype.hasOwnProperty.call(events, k)) { out[k] = events[k]; } }
+		out.pixel = false;
+		return out;
+	}
+
 	function track(key, events, token) {
 		if (!events || !token) { return; }
 		var v = parseFloat(events[key]) || 0;
@@ -101,7 +110,7 @@
 			localStorage.setItem(k, '1');
 		} catch (e) {}
 		try { if (window.clarity) { window.clarity('event', 'lejek_' + key); window.clarity('set', 'lejek_' + key, 'yes'); } } catch (e) {}
-		if (v <= 0) { return; }
+		if (v <= 0 || events.pixel === false) { return; }
 		try {
 			if (window.fbq) {
 				window.fbq('track', events.name || 'Purchase', { value: v, currency: events.currency || 'USD', content_name: 'lejek_' + key }, { eventID: 'lejek-' + key + '-' + token });
@@ -295,8 +304,9 @@
 					return;
 				}
 				var token = st.token;
-				track('complete', def.events, token);
-				if (r.data.qualified) { track('qualified', def.events, token); }
+				if (r.data.pixel === false) { st.events = withoutPixel(def.events); }
+				track('complete', st.events || def.events, token);
+				if (r.data.qualified) { track('qualified', st.events || def.events, token); }
 				store(key, null);
 				rememberLead(token);
 				if (r.data.redirect) { location.href = r.data.redirect; return; }
@@ -314,7 +324,7 @@
 			if (def.booking && cfg.booking) {
 				var box = h('div', { 'class': 'lf-booking' });
 				stage.firstChild.appendChild(box);
-				Booking(box, { api: cfg.api, labels: cfg.booking }, token, def.events);
+				Booking(box, { api: cfg.api, labels: cfg.booking }, token, st.events || def.events);
 			}
 		}
 

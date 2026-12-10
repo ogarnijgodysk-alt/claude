@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.6.2)
+# Lejek – wtyczka WordPress (wersja 0.6.3)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -200,6 +200,20 @@ publikuje po Twoim OK. W panelu: **Lejek → Ankiety** (podgląd pytań, wyniki 
 - **Clarity** nie nagrywa wpisywanych danych (imię, e-mail, telefon są maskowane).
 - **Ochrona przed botami**: ukryte pole-pułapka, minimalny czas wypełniania, limity prób z jednego adresu IP.
   Boty widać w Lejek → Leady → Boty; nie idą do Make.
+
+### Bez piksela Meta dla wybranych odpowiedzi (od 0.6.3)
+
+Zdarzenia z `events` (np. Purchase za wysłanie i umówienie) uczą reklamy, kogo szukać. Żeby nie uczyły się szukać osób
+bez budżetu albo spoza branży, w `events.block` podaj odpowiedzi, przy których wtyczka **nie wysyła** zdarzeń do Meta:
+
+```json
+"events": { "name": "Purchase", "complete": 200, "booking": 400,
+  "block": [ { "question": "6vuMtdXVQpUS9tqe8goN3a", "options": ["Nothing right now - I'd need to save up first"] } ] }
+```
+
+Taki lead normalnie trafia do Make, CRM i kalendarza, a w Clarity widać jego kroki; tylko piksel Meta milczy
+(wysłanie i umówienie rozmowy). Reguły są sprawdzane przy zapisie (pytanie musi być pytaniem wyboru, odpowiedzi muszą
+w nim istnieć). Panel ankiety pokazuje je pod „Zdarzenia piksela”.
 
 ### Gdzie trafiają leady (Make)
 

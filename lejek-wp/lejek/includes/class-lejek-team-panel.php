@@ -655,7 +655,7 @@ class Lejek_Team_Panel {
 	<?php foreach ( $upcoming as $l ) : $ts = Lejek_Team::start_of( $l ); $a = self::at( $ts, $zone ); $diff = (int) round( ( $a->setTime( 0, 0 )->getTimestamp() - $today->getTimestamp() ) / DAY_IN_SECONDS ); ?>
 		<li><button type="button" data-ev="<?php echo (int) $l->id; ?>" class="<?php echo esc_attr( trim( self::kind( $l ) ) ); ?>">
 			<span class="when"><?php echo esc_html( ( 0 === $diff ? 'Dziś' : ( 1 === $diff ? 'Jutro' : Lejek_Team::DAYS[ (int) $a->format( 'N' ) ] . ' ' . $a->format( 'j.m' ) ) ) . ' · ' . $a->format( 'G:i' ) ); ?></span>
-			<span class="who"><?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></span>
+			<span class="who"><?php echo esc_html( ( '' !== Lejek_Leads::tag_label( $l ) ? '🏠 ' : '' ) . Lejek_Leads::full_name( $l ) ); ?></span>
 		</button></li>
 	<?php endforeach; ?>
 	</ul>
@@ -940,6 +940,7 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 			<ul class="facts">
 				<?php if ( $l->phone ) : ?><li><span>📞</span><a href="tel:<?php echo esc_attr( $l->phone ); ?>"><?php echo esc_html( $l->phone ); ?></a></li><?php endif; ?>
 				<?php if ( $l->email ) : ?><li><span>✉️</span><a href="mailto:<?php echo esc_attr( $l->email ); ?>"><?php echo esc_html( $l->email ); ?></a></li><?php endif; ?>
+				<?php if ( '' !== Lejek_Leads::tag_label( $l ) ) : ?><li><span>🏷️</span><b><?php echo esc_html( Lejek_Leads::tag_label( $l ) ); ?></b></li><?php endif; ?>
 				<li><span>🏷️</span><?php echo Lejek_Team::is_followup( $l ) ? 'Follow-up po ofercie' : ( Lejek_Team::is_klara( $l ) ? 'Od Klary (Tavus) – termin z rozmowy' : ( $manual ? 'Dodane przez Ciebie' : 'Z ankiety – klient sam wybrał godzinę' ) ); ?></li>
 				<?php if ( ! empty( $l->note ) ) : ?><li><span>📝</span><?php echo esc_html( $l->note ); ?></li><?php endif; ?>
 				<?php foreach ( Lejek_Team::answer_lines( $l ) as $ans ) : ?><li><span>•</span><?php echo esc_html( $ans ); ?></li><?php endforeach; ?>
@@ -1122,7 +1123,7 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 			}
 			foreach ( $list as $l ) {
 				$ts      = Lejek_Team::start_of( $l );
-				$items[] = array( $ts, '<button type="button" class="ai' . ( self::kind( $l ) ) . ( $ts + $dur < time() ? ' past' : '' ) . '" data-ev="' . (int) $l->id . '"><span class="t">' . esc_html( self::at( $ts, $zone )->format( 'G:i' ) . '–' . self::at( $ts + $dur, $zone )->format( 'G:i' ) ) . '<small>' . esc_html( $lbl_other( $ts ) ) . '</small></span><span class="n"><i></i>' . esc_html( Lejek_Leads::full_name( $l ) ) . ( ! empty( $l->zoom_url ) ? ' · 🎥' : '' ) . '<small>' . esc_html( $l->phone ) . '</small></span></button>' );
+				$items[] = array( $ts, '<button type="button" class="ai' . ( self::kind( $l ) ) . ( $ts + $dur < time() ? ' past' : '' ) . '" data-ev="' . (int) $l->id . '"><span class="t">' . esc_html( self::at( $ts, $zone )->format( 'G:i' ) . '–' . self::at( $ts + $dur, $zone )->format( 'G:i' ) ) . '<small>' . esc_html( $lbl_other( $ts ) ) . '</small></span><span class="n"><i></i>' . esc_html( ( '' !== Lejek_Leads::tag_label( $l ) ? '🏠 ' : '' ) . Lejek_Leads::full_name( $l ) ) . ( ! empty( $l->zoom_url ) ? ' · 🎥' : '' ) . '<small>' . esc_html( $l->phone ) . '</small></span></button>' );
 			}
 			usort(
 				$items,

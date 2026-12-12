@@ -53,6 +53,7 @@ class Lejek_Leads {
 				'utm_medium'   => isset( $data['utm_medium'] ) ? (string) $data['utm_medium'] : '',
 				'utm_campaign' => isset( $data['utm_campaign'] ) ? (string) $data['utm_campaign'] : '',
 				'page_url'     => isset( $data['page_url'] ) ? (string) $data['page_url'] : '',
+				'tag'          => isset( $data['tag'] ) ? self::clean_tag( $data['tag'] ) : '',
 				'answers'      => '{}',
 			)
 		);
@@ -134,6 +135,21 @@ class Lejek_Leads {
 
 	public static function full_name( $lead ) {
 		return trim( $lead->first_name . ' ' . $lead->last_name );
+	}
+
+	/** Tag leada (np. „home-services”): z ankiety albo z leada od Klary. Małe litery, cyfry i myślniki, do 40 znaków. */
+	public static function clean_tag( $tag ) {
+		return is_scalar( $tag ) ? substr( sanitize_title( (string) $tag ), 0, 40 ) : '';
+	}
+
+	/** Etykieta tagu dla Michała, np. „🏠 Home services”. Pusty tag = pusty tekst. */
+	public static function tag_label( $lead ) {
+		$tag = isset( $lead->tag ) ? (string) $lead->tag : '';
+		if ( '' === $tag ) {
+			return '';
+		}
+		$known = array( 'home-services' => '🏠 Home services' );
+		return isset( $known[ $tag ] ) ? $known[ $tag ] : '🏷️ ' . ucfirst( str_replace( '-', ' ', $tag ) );
 	}
 
 	/* ---------- Wysyłka do Make ---------- */
@@ -224,6 +240,7 @@ class Lejek_Leads {
 				'asap_at'    => self::iso( $lead->asap_at ),
 				'source'     => $lead->utm_source,
 				'campaign'   => $lead->utm_campaign,
+				'tag'        => isset( $lead->tag ) ? (string) $lead->tag : '',
 				'site'       => wp_parse_url( home_url(), PHP_URL_HOST ),
 				'lead_url'   => admin_url( 'admin.php?page=lejek-leads&lead=' . (int) $lead->id ),
 			),
@@ -545,7 +562,8 @@ class Lejek_Leads {
 						Kwalifikacja: <?php echo $l->qualified ? '<span class="lejek-ok">tak</span>' : 'nie'; ?><br>
 						Spotkanie: <?php echo $b ? esc_html( $b['label_et'] . ' / ' . $b['label_pl'] ) : '—'; ?><br>
 						Prośba o telefon od razu: <?php echo $l->asap_at ? esc_html( get_date_from_gmt( $l->asap_at, 'd.m.Y H:i' ) ) : '—'; ?><br>
-						Źródło: <?php echo esc_html( $l->utm_source ? $l->utm_source . ( $l->utm_campaign ? ' / ' . $l->utm_campaign : '' ) : 'bezpośrednie' ); ?></p>
+						Źródło: <?php echo esc_html( $l->utm_source ? $l->utm_source . ( $l->utm_campaign ? ' / ' . $l->utm_campaign : '' ) : 'bezpośrednie' ); ?><br>
+						Tag: <?php echo esc_html( ! empty( $l->tag ) ? $l->tag : '—' ); ?></p>
 					<h2>Make</h2>
 					<pre class="lejek-box"><?php echo esc_html( $l->hook_log ? $l->hook_log : 'Jeszcze nic nie wysłano.' ); ?></pre>
 					<?php if ( 'complete' === $l->status && ! $l->spam ) : ?>

@@ -6,7 +6,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Lejek_DB {
 
-	const VERSION = '7';
+	const VERSION = '8';
 
 	public static function orders() {
 		global $wpdb;
@@ -155,6 +155,7 @@ class Lejek_DB {
   kind varchar(20) NOT NULL DEFAULT '',
   asap_done_at datetime NULL,
   fu_asked_at datetime NULL,
+  tag varchar(40) NOT NULL DEFAULT '',
   PRIMARY KEY  (id),
   UNIQUE KEY token (token),
   KEY created_at (created_at),

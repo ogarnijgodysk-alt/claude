@@ -962,6 +962,7 @@ class Lejek_Team {
 				'utm_source'   => $klara ? 'klara' : '',
 				'utm_medium'   => $klara ? 'tavus' : '',
 				'kind'         => isset( $p['kind'] ) && 'followup' === $p['kind'] ? 'followup' : '',
+				'tag'          => isset( $p['tag'] ) ? Lejek_Leads::clean_tag( $p['tag'] ) : '',
 				'answers'      => '{}',
 			)
 		);
@@ -1168,12 +1169,16 @@ class Lejek_Team {
 			$ts = null;
 		}
 		$budget = $get( array( 'investment_budget', 'budget' ), 60 );
+		$tag    = Lejek_Leads::clean_tag( $get( array( 'tag' ), 40 ) );
 		$note   = 'Klara (Tavus): „' . ( '' !== $when ? $when : 'bez terminu' ) . '”' . ( '' !== $budget ? ', budżet: ' . $budget : '' );
 		$words  = '' !== $name ? preg_split( '/\s+/u', $name ) : array( 'Klient', 'Klary' );
 		$lead   = self::klara_lead( $phone, $email );
 		$news   = true;
 		if ( $lead ) {
 			$upd = array( 'note' => mb_substr( $note, 0, 250 ) );
+			if ( '' !== $tag ) {
+				$upd['tag'] = $tag;
+			}
 			if ( '' !== $name ) {
 				$upd['first_name'] = mb_substr( array_shift( $words ), 0, 100 );
 				$upd['last_name']  = mb_substr( implode( ' ', $words ), 0, 100 );
@@ -1194,6 +1199,7 @@ class Lejek_Team {
 					'email'      => $email,
 					'note'       => $note,
 					'source'     => 'klara',
+					'tag'        => $tag,
 				),
 				$ts,
 				true,

@@ -166,6 +166,9 @@ class Lejek_Telegram {
 		if ( $ts ) {
 			$lines[] = '🕐 <b>' . self::esc( Lejek_Team::label( $ts, $zone ) ) . '</b>';
 		}
+		if ( '' !== Lejek_Leads::tag_label( $lead ) ) {
+			$lines[] = self::esc( Lejek_Leads::tag_label( $lead ) );
+		}
 		if ( Lejek_Team::is_followup( $lead ) ) {
 			$lines[] = '🟢 Follow-up po ofercie (dopinanie)';
 		}
@@ -502,7 +505,7 @@ class Lejek_Telegram {
 		$o  = 'Europe/Warsaw' === $zone ? Lejek_Team::cal_tz() : 'Europe/Warsaw';
 		$b  = ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( new DateTimeZone( $o ) );
 		return $i . '. ' . ( Lejek_Team::is_followup( $l ) ? '🟢 ' : '' ) . '<b>' . $a->format( 'G:i' ) . ' ' . Lejek_Team::zone_code( $zone ) . '</b> (' . $b->format( 'G:i' ) . ' ' . Lejek_Team::zone_code( $o ) . ') – '
-			. self::esc( Lejek_Leads::full_name( $l ) ) . ( $l->phone ? ' · ' . self::esc( $l->phone ) : '' )
+			. self::esc( Lejek_Leads::full_name( $l ) ) . ( '' !== Lejek_Leads::tag_label( $l ) ? ' · ' . self::esc( Lejek_Leads::tag_label( $l ) ) : '' ) . ( $l->phone ? ' · ' . self::esc( $l->phone ) : '' )
 			. ( ! empty( $l->zoom_url ) ? ' · <a href="' . self::esc( $l->zoom_url ) . '">Zoom</a>' : '' )
 			. ( Lejek_Team::is_klara( $l ) ? "\n    <i>🤖 od Klary</i>" : ( Lejek_Team::is_manual( $l ) ? ( ! empty( $l->note ) ? "\n    📝 " . self::esc( $l->note ) : '' ) : "\n    <i>z ankiety</i>" ) );
 	}

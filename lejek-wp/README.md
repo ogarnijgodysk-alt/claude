@@ -215,6 +215,16 @@ Taki lead normalnie trafia do Make, CRM i kalendarza, a w Clarity widać jego kr
 (wysłanie i umówienie rozmowy). Reguły są sprawdzane przy zapisie (pytanie musi być pytaniem wyboru, odpowiedzi muszą
 w nim istnieć). Panel ankiety pokazuje je pod „Zdarzenia piksela”.
 
+### Tag leada (od 0.6.5)
+
+Pole `"tag"` w definicji ankiety (np. `"tag": "home-services"`) oznacza każdego leada z tej ankiety. Tag:
+
+- jest w kolumnie `tag` tabeli leadów (baza w wersji 8);
+- trafia do Make w `lejek.tag` (obok `formId`, np. `lejek-home-services-application`);
+- pokazuje się Michałowi: na Telegramie („🏠 Home services”), w kalendarzu (🏠 przed nazwiskiem i w karcie spotkania) i w szczegółach leada w panelu.
+
+Leady od Klary: `POST /inbound/klara` przyjmuje opcjonalne pole `tag` (scenariusz Klary dla home services wysyła `home-services`).
+
 ### Gdzie trafiają leady (Make)
 
 W ankiecie (sekcja „Gdzie trafiają leady”) wpisujesz adresy webhooków Make – osobno „po wysłaniu ankiety”

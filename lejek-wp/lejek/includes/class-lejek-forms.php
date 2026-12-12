@@ -345,6 +345,8 @@ class Lejek_Forms {
 			}
 			$def['thankyou_page'] = 0; // Strona została usunięta: kalendarz pokaże się w ankiecie.
 		}
+		// 0.6.5: tag każdego leada z tej ankiety (np. „home-services”) – trafia do Make, kalendarza i Telegramu.
+		$def['tag']    = isset( $raw['tag'] ) ? Lejek_Leads::clean_tag( $raw['tag'] ) : '';
 		$accent        = isset( $raw['accent'] ) && is_string( $raw['accent'] ) ? $raw['accent'] : '';
 		$def['accent'] = preg_match( '/^#[0-9a-fA-F]{6}$/', $accent ) ? strtolower( $accent ) : '#2563eb';
 
@@ -650,6 +652,7 @@ class Lejek_Forms {
 				'utm_medium'   => $utm['medium'],
 				'utm_campaign' => $utm['campaign'],
 				'page_url'     => $page && 0 === strpos( $page, home_url() ) ? $page : '',
+				'tag'          => self::def( $post->ID )['tag'],
 			)
 		);
 		if ( ! $token ) {
@@ -869,6 +872,7 @@ class Lejek_Forms {
 					Bez zdarzeń w Meta przy odpowiedziach: <?php echo esc_html( implode( ' · ', array_merge( ...array_map( function ( $r ) { return (array) $r['options']; }, $def['events']['block'] ) ) ) ); ?>.
 				<?php endif; ?>
 				Kalendarz po ankiecie: <?php echo $def['booking'] ? 'tak' : 'nie'; ?>.
+				<?php if ( ! empty( $def['tag'] ) ) : ?>Tag leadów: <?php echo esc_html( $def['tag'] ); ?>.<?php endif; ?>
 			</p>
 		<?php endif; ?>
 		<p class="description">Najprościej zmieniać ankietę przez Claude w czacie. Poniżej pełna definicja dla zaawansowanych.</p>

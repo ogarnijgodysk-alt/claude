@@ -271,7 +271,8 @@ class Lejek_Team_Panel {
 			foreach ( array( 'first_name', 'last_name', 'phone', 'email', 'note' ) as $k ) {
 				$p[ $k ] = isset( $_POST[ $k ] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST[ $k ] ) ), 0, 250 ) : '';
 			}
-			$ts = self::posted_ts();
+			$p['kind'] = isset( $_POST['kind'] ) && 'followup' === $_POST['kind'] ? 'followup' : '';
+			$ts        = self::posted_ts();
 			if ( ! $ts ) {
 				self::flash( array( 'err' => 'Podaj datę, godzinę i strefę.' ) );
 				return true;
@@ -282,7 +283,34 @@ class Lejek_Team_Panel {
 				return true;
 			}
 			Lejek_Telegram::notify_team_change( $r, 'new' );
-			self::flash( array( 'ok' => 'Dodano: ' . Lejek_Leads::full_name( $r ) . ' – ' . Lejek_Team::label( $ts, $zone ) . self::zoom_note( $r ), 'open' => (int) $r->id ) );
+			self::flash( array( 'ok' => ( Lejek_Team::is_followup( $r ) ? 'Follow-up: ' : 'Dodano: ' ) . Lejek_Leads::full_name( $r ) . ' – ' . Lejek_Team::label( $ts, $zone ) . self::zoom_note( $r ), 'open' => (int) $r->id ) );
+			return true;
+		}
+		if ( 'followup' === $act ) {
+			$lead = Lejek_Leads::get( isset( $_POST['lead'] ) ? absint( $_POST['lead'] ) : 0 );
+			$ts   = self::posted_ts();
+			if ( ! $lead || ! $ts ) {
+				self::flash( array( 'err' => 'Podaj datę, godzinę i strefę follow-upu.' ) );
+				return true;
+			}
+			$r = Lejek_Team::followup( $lead, $ts, $force, 'kalendarz' );
+			if ( is_wp_error( $r ) ) {
+				self::flash( self::conflict( $r, 'followup', $ts, $zone, array(), (int) $lead->id ) );
+				return true;
+			}
+			Lejek_Telegram::notify_team_change( $r, 'followup' );
+			self::flash( array( 'ok' => 'Follow-up: ' . Lejek_Leads::full_name( $r ) . ' – ' . Lejek_Team::label( $ts, $zone ) . '. Klient nie dostał SMS-a.' . self::zoom_note( $r ), 'open' => (int) $r->id ) );
+			return true;
+		}
+		if ( 'stage' === $act ) {
+			$r = Lejek_Team::mark_followup( Lejek_Leads::get( isset( $_POST['lead'] ) ? absint( $_POST['lead'] ) : 0 ), 'kalendarz' );
+			self::flash( is_wp_error( $r ) ? array( 'err' => $r->get_error_message() ) : array( 'ok' => Lejek_Leads::full_name( $r ) . ' – w dopinaniu (zielony). Umów follow-up z listy „Do dopięcia”.' ) );
+			return true;
+		}
+		if ( 'asapdone' === $act ) {
+			$lead = Lejek_Leads::get( isset( $_POST['lead'] ) ? absint( $_POST['lead'] ) : 0 );
+			$r    = Lejek_Team::asap_done( $lead, 'kalendarz' );
+			self::flash( is_wp_error( $r ) ? array( 'err' => $r->get_error_message() ) : array( 'ok' => 'Prośba o telefon od ' . Lejek_Leads::full_name( $lead ) . ' oznaczona jako załatwiona.' ) );
 			return true;
 		}
 		if ( 'move' === $act ) {
@@ -421,9 +449,17 @@ class Lejek_Team_Panel {
 		return $h . '</select>';
 	}
 
-	/** Klasa koloru: z ankiety (niebieski), dodane przez Michała (fioletowy), od Klary (zielony). */
+	/** Klasa koloru: z ankiety (niebieski), dodane przez Michała (fioletowy), od Klary (pomarańczowy), follow-up (zielony). */
 	private static function kind( $l ) {
+		if ( Lejek_Team::is_followup( $l ) ) {
+			return ' followup';
+		}
 		return Lejek_Team::is_klara( $l ) ? ' klara' : ( Lejek_Team::is_manual( $l ) ? ' manual' : '' );
+	}
+
+	/** Pozycja prośby o telefon w kalendarzu (czas prośby). */
+	private static function asap_ts( $a ) {
+		return strtotime( $a->asap_at . ' UTC' );
 	}
 
 	private static function at( $ts, $zone ) {
@@ -568,7 +604,8 @@ class Lejek_Team_Panel {
 				}
 			)
 		);
-		$asap = Lejek_Calendar::upcoming( 3 )['asap'];
+		$asap = Lejek_Team::asap_open( 7 );
+		$todo = Lejek_Team::followup_open( 45 );
 
 		// Tytuł jak w Kalendarzu Google.
 		if ( 'day' === $v ) {
@@ -626,7 +663,7 @@ class Lejek_Team_Panel {
 		<h3>📞 Prośby o telefon</h3>
 		<ul class="up">
 		<?php foreach ( $asap as $a ) : ?>
-			<li><a class="asap" href="tel:<?php echo esc_attr( $a->phone ); ?>"><span class="when"><?php echo esc_html( self::at( strtotime( $a->asap_at . ' UTC' ), $zone )->format( 'j.m G:i' ) ); ?></span><span class="who"><?php echo esc_html( Lejek_Leads::full_name( $a ) . ' · ' . $a->phone ); ?></span></a></li>
+			<li><button type="button" class="asap" data-ev="a<?php echo (int) $a->id; ?>"><span class="when"><?php echo esc_html( 'Zadzwoń · od ' . self::at( self::asap_ts( $a ), $zone )->format( 'j.m G:i' ) ); ?></span><span class="who"><?php echo esc_html( Lejek_Leads::full_name( $a ) . ' · ' . $a->phone ); ?></span></button></li>
 		<?php endforeach; ?>
 		</ul>
 	<?php endif; ?>
@@ -634,12 +671,26 @@ class Lejek_Team_Panel {
 		<button type="button" class="link" data-open="m-block">🚫 Zablokuj czas</button>
 		<button type="button" class="link" data-open="m-ics">📲 Kalendarz w telefonie</button>
 	</div>
-	<p class="legend"><i class="c-form"></i> z ankiety <i class="c-klara"></i> od Klary <i class="c-manual"></i> dodane przez Ciebie <i class="c-block"></i> zajęte</p>
+	<p class="legend"><i class="c-form"></i> z ankiety <i class="c-followup"></i> follow-up po ofercie <i class="c-manual"></i> dodane przez Ciebie <i class="c-klara"></i> od Klary <i class="c-asap"></i> zadzwoń teraz <i class="c-block"></i> zajęte</p>
 </aside>
 
 <main class="main">
+<?php if ( $asap ) : ?>
+	<div class="asapbar"><b>📞 Zadzwoń – prośby o telefon:</b>
+	<?php foreach ( $asap as $a ) : ?>
+		<button type="button" data-ev="a<?php echo (int) $a->id; ?>"><?php echo esc_html( Lejek_Leads::full_name( $a ) . ' · od ' . self::at( self::asap_ts( $a ), $zone )->format( 'j.m G:i' ) ); ?></button>
+	<?php endforeach; ?>
+	</div>
+<?php endif; ?>
+<?php if ( $todo ) : ?>
+	<div class="asapbar todobar"><b>🟢 Do dopięcia – umów follow-up:</b>
+	<?php foreach ( $todo as $a ) : ?>
+		<button type="button" data-ev="t<?php echo (int) $a->id; ?>"><?php echo esc_html( Lejek_Leads::full_name( $a ) ); ?></button>
+	<?php endforeach; ?>
+	</div>
+<?php endif; ?>
 <?php if ( 'list' === $v ) : ?>
-	<?php self::render_list( $rows, $blocks, $start, $ndays, $today, $zone, $dur, $lbl_other ); ?>
+	<?php self::render_list( $rows, $blocks, $start, $ndays, $today, $zone, $dur, $lbl_other, $asap ); ?>
 <?php else : ?>
 	<div class="grid-head" style="--n:<?php echo (int) $ndays; ?>">
 		<div class="gutter-h"><?php echo esc_html( Lejek_Team::zone_code( $zone ) ); ?></div>
@@ -666,6 +717,17 @@ class Lejek_Team_Panel {
 						);
 					}
 				}
+				foreach ( $asap as $l ) {
+					$ts = self::asap_ts( $l );
+					if ( $ts >= $d0 && $ts < $d1 ) {
+						$items[] = array(
+							's'    => (int) ( ( $ts - $d0 ) / 60 ),
+							'e'    => (int) min( 1440, ( $ts + 30 * MINUTE_IN_SECONDS - $d0 ) / 60 ),
+							'l'    => $l,
+							'asap' => true,
+						);
+					}
+				}
 				?>
 				<div class="col<?php echo $day->format( 'Y-m-d' ) === $today->format( 'Y-m-d' ) ? ' today' : ''; ?>" data-date="<?php echo esc_attr( $day->format( 'Y-m-d' ) ); ?>">
 					<?php foreach ( self::work_bands( $day, $zone ) as $band ) : ?>
@@ -674,7 +736,13 @@ class Lejek_Team_Panel {
 					<?php foreach ( $blocks as $b ) : $a = max( $d0, (int) $b['from'] ); $z = min( $d1, (int) $b['to'] ); if ( $z <= $a ) { continue; } ?>
 						<button type="button" class="blk" data-blk="<?php echo esc_attr( $b['id'] ); ?>" style="top:<?php echo (int) ( ( $a - $d0 ) / 60 * self::HOUR / 60 ); ?>px;height:<?php echo (int) max( 14, ( $z - $a ) / 60 * self::HOUR / 60 - 1 ); ?>px"><span><?php echo esc_html( '' !== (string) $b['note'] ? $b['note'] : 'zablokowane' ); ?></span></button>
 					<?php endforeach; ?>
-					<?php foreach ( self::lanes( $items ) as $it ) : $l = $it['l']; $ts = Lejek_Team::start_of( $l ); $w = 100 / $it['n']; $hgt = max( 18, ( $it['e'] - $it['s'] ) * self::HOUR / 60 - 2 ); ?>
+					<?php foreach ( self::lanes( $items ) as $it ) : $l = $it['l']; $w = 100 / $it['n']; $hgt = max( 18, ( $it['e'] - $it['s'] ) * self::HOUR / 60 - 2 ); ?>
+						<?php if ( ! empty( $it['asap'] ) ) : $ts = self::asap_ts( $l ); ?>
+						<button type="button" data-ev="a<?php echo (int) $l->id; ?>" class="ev asap<?php echo $hgt < 40 ? ' short' : ''; ?>" style="top:<?php echo (int) ( $it['s'] * self::HOUR / 60 ); ?>px;height:<?php echo (int) $hgt; ?>px;left:calc(<?php echo esc_attr( round( $it['lane'] * $w, 3 ) ); ?>% + 1px);width:calc(<?php echo esc_attr( round( $w, 3 ) ); ?>% - 4px)">
+							<b>📞 <?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></b>
+							<span><?php echo esc_html( 'Zadzwoń · od ' . $t2( $ts ) ); ?></span>
+						</button>
+						<?php continue; endif; $ts = Lejek_Team::start_of( $l ); ?>
 						<button type="button" data-ev="<?php echo (int) $l->id; ?>" class="ev<?php echo self::kind( $l ); ?><?php echo $ts + $dur < $now ? ' past' : ''; ?><?php echo $hgt < 40 ? ' short' : ''; ?>" style="top:<?php echo (int) ( $it['s'] * self::HOUR / 60 ); ?>px;height:<?php echo (int) $hgt; ?>px;left:calc(<?php echo esc_attr( round( $it['lane'] * $w, 3 ) ); ?>% + 1px);width:calc(<?php echo esc_attr( round( $w, 3 ) ); ?>% - 4px)">
 							<b><?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></b>
 							<span><?php echo esc_html( $t2( $ts ) . '–' . $t2( $ts + $dur ) ); ?><?php echo ! empty( $l->zoom_url ) ? ' · 🎥' : ''; ?></span>
@@ -695,6 +763,12 @@ class Lejek_Team_Panel {
 self::modal_start( 'm-event', '' );
 foreach ( $events as $l ) {
 	self::event_detail( $l, $zone, $zc, $dur, $formk, $lbl_other );
+}
+foreach ( $asap as $l ) {
+	self::asap_detail( $l, $zone, $zc, $formk, $lbl_other );
+}
+foreach ( $todo as $l ) {
+	self::todo_detail( $l, $zone, $zc, $formk );
 }
 self::modal_end();
 self::modal_start( 'm-blk', 'Zablokowany czas' );
@@ -727,6 +801,7 @@ self::modal_start( 'm-new', 'Nowe spotkanie' );
 			<label class="fld"><span>Strefa</span><?php echo self::zone_select( 'zone', $zc ); // phpcs:ignore WordPress.Security.EscapeOutput ?></label>
 		</div>
 		<label class="fld"><span>Notatka</span><input name="note" maxlength="250" value="<?php echo esc_attr( isset( $fp['note'] ) ? $fp['note'] : '' ); ?>"></label>
+		<label class="fld"><span>Rodzaj</span><select name="kind"><option value="">Rozmowa (fioletowy)</option><option value="followup"<?php selected( isset( $fp['kind'] ) ? $fp['kind'] : '', 'followup' ); ?>>Follow-up po ofercie (zielony)</option></select></label>
 		<p class="muted small">Klient nie dostaje SMS-a. Link Zoom zobaczysz w spotkaniu i na Telegramie.</p>
 		<div class="actions"><button type="button" class="btn" data-close>Anuluj</button><button type="submit" class="btn pri">Zapisz</button></div>
 	</form>
@@ -768,10 +843,10 @@ if ( $flash && ! empty( $flash['err'] ) ) :
 	<?php if ( ! empty( $flash['sug'] ) || ! empty( $flash['force'] ) ) : ?>
 		<?php
 		$keepf = $formk + array( 'act' => $flash['act'], 'zone' => Lejek_Team::zone_code( $flash['zone'] ) );
-		if ( 'move' === $flash['act'] ) {
+		if ( in_array( $flash['act'], array( 'move', 'followup' ), true ) ) {
 			$keepf['lead'] = (int) $flash['lead'];
 		} else {
-			foreach ( array( 'first_name', 'last_name', 'phone', 'email', 'note' ) as $k ) {
+			foreach ( array( 'first_name', 'last_name', 'phone', 'email', 'note', 'kind' ) as $k ) {
 				$keepf[ $k ] = isset( $flash['p'][ $k ] ) ? $flash['p'][ $k ] : '';
 			}
 		}
@@ -854,7 +929,7 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 		$manual = Lejek_Team::is_manual( $l );
 		?>
 		<div class="evd" id="ev-<?php echo (int) $l->id; ?>" hidden>
-			<div class="ev-title"><i class="sq <?php echo esc_attr( Lejek_Team::is_klara( $l ) ? 'c-klara' : ( $manual ? 'c-manual' : 'c-form' ) ); ?>"></i><div><h2><?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></h2>
+			<div class="ev-title"><i class="sq <?php echo esc_attr( 'c-' . ( '' !== trim( self::kind( $l ) ) ? trim( self::kind( $l ) ) : 'form' ) ); ?>"></i><div><h2><?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></h2>
 				<p class="muted"><?php echo esc_html( self::DAY_FULL[ (int) $a->format( 'N' ) ] . ', ' . $a->format( 'j' ) . ' ' . self::MONTHS_G[ (int) $a->format( 'n' ) ] . ' · ' . $a->format( 'G:i' ) . '–' . self::at( $ts + $dur, $zone )->format( 'G:i' ) . ' ' . $zc ); ?> <span class="small">(<?php echo esc_html( $lbl_other( $ts ) ); ?>)</span></p></div></div>
 			<?php if ( ! empty( $l->zoom_url ) ) : ?>
 				<a class="btn pri zoom" href="<?php echo esc_url( $l->zoom_url ); ?>" target="_blank" rel="noopener noreferrer">🎥 Dołącz do Zoom</a>
@@ -865,7 +940,7 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 			<ul class="facts">
 				<?php if ( $l->phone ) : ?><li><span>📞</span><a href="tel:<?php echo esc_attr( $l->phone ); ?>"><?php echo esc_html( $l->phone ); ?></a></li><?php endif; ?>
 				<?php if ( $l->email ) : ?><li><span>✉️</span><a href="mailto:<?php echo esc_attr( $l->email ); ?>"><?php echo esc_html( $l->email ); ?></a></li><?php endif; ?>
-				<li><span>🏷️</span><?php echo Lejek_Team::is_klara( $l ) ? 'Od Klary (Tavus) – termin z rozmowy' : ( $manual ? 'Dodane przez Ciebie' : 'Z ankiety – klient sam wybrał godzinę' ); ?></li>
+				<li><span>🏷️</span><?php echo Lejek_Team::is_followup( $l ) ? 'Follow-up po ofercie' : ( Lejek_Team::is_klara( $l ) ? 'Od Klary (Tavus) – termin z rozmowy' : ( $manual ? 'Dodane przez Ciebie' : 'Z ankiety – klient sam wybrał godzinę' ) ); ?></li>
 				<?php if ( ! empty( $l->note ) ) : ?><li><span>📝</span><?php echo esc_html( $l->note ); ?></li><?php endif; ?>
 				<?php foreach ( Lejek_Team::answer_lines( $l ) as $ans ) : ?><li><span>•</span><?php echo esc_html( $ans ); ?></li><?php endforeach; ?>
 			</ul>
@@ -881,9 +956,85 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 					<div class="actions"><button type="submit" class="btn pri">Zapisz nowy termin</button></div>
 				</form>
 			</details>
+			<?php if ( ! Lejek_Team::is_followup( $l ) ) : ?>
+				<form method="post"><?php echo self::hidden( $formk + array( 'act' => 'stage', 'lead' => (int) $l->id ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?><button type="submit" class="btn ghost fu-stage">🟢 Przeszedł do dopinania (termin później)</button></form>
+			<?php endif; ?>
+			<?php self::followup_form( $l, $zone, $zc, $formk ); ?>
 			<form method="post" class="cancel" onsubmit="return confirm('Odwołać tę rozmowę? Klient nie dostanie wiadomości.');">
 				<?php echo self::hidden( $formk + array( 'act' => 'cancel', 'lead' => (int) $l->id ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 				<button type="submit" class="btn danger ghost">Odwołaj rozmowę</button>
+			</form>
+		</div>
+		<?php
+	}
+
+	/** „🟢 Umów follow-up” – nowy termin tej samej osoby, na zielono. */
+	private static function followup_form( $l, $zone, $zc, array $formk ) {
+		$def = self::at( max( time(), Lejek_Team::start_of( $l ) ) + 2 * DAY_IN_SECONDS, $zone );
+		?>
+		<details class="move fu"><summary class="btn">🟢 Umów follow-up</summary>
+			<form method="post" class="form">
+				<?php echo self::hidden( $formk + array( 'act' => 'followup', 'lead' => (int) $l->id ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+				<div class="row3">
+					<label class="fld"><span>Data</span><input type="date" name="date" required value="<?php echo esc_attr( $def->format( 'Y-m-d' ) ); ?>"></label>
+					<label class="fld"><span>Godzina</span><input type="time" name="time" required step="300" value="<?php echo esc_attr( $def->format( 'H' ) . ':00' ); ?>"></label>
+					<label class="fld"><span>Strefa</span><?php echo self::zone_select( 'zone', $zc ); // phpcs:ignore WordPress.Security.EscapeOutput ?></label>
+				</div>
+				<p class="muted small">Dla osób, które dostały ofertę i są zainteresowane. Spotkanie będzie zielone; klient nie dostanie SMS-a.</p>
+				<div class="actions"><button type="submit" class="btn pri">Zapisz follow-up</button></div>
+			</form>
+		</details>
+		<?php
+	}
+
+	/** Karta osoby w dopinaniu bez terminu follow-upu. */
+	private static function todo_detail( $l, $zone, $zc, array $formk ) {
+		$was = Lejek_Team::start_of( $l );
+		?>
+		<div class="evd" id="ev-t<?php echo (int) $l->id; ?>" hidden>
+			<div class="ev-title"><i class="sq c-followup"></i><div><h2><?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></h2>
+				<p class="muted"><?php echo esc_html( 'W dopinaniu – brak terminu follow-upu' . ( $was ? '. Ostatnia rozmowa: ' . Lejek_Team::label( $was, $zone ) : '' ) ); ?></p></div></div>
+			<ul class="facts">
+				<?php if ( $l->phone ) : ?><li><span>📞</span><a href="tel:<?php echo esc_attr( $l->phone ); ?>"><?php echo esc_html( $l->phone ); ?></a></li><?php endif; ?>
+				<?php if ( $l->email ) : ?><li><span>✉️</span><a href="mailto:<?php echo esc_attr( $l->email ); ?>"><?php echo esc_html( $l->email ); ?></a></li><?php endif; ?>
+				<?php if ( ! empty( $l->note ) ) : ?><li><span>📝</span><?php echo esc_html( $l->note ); ?></li><?php endif; ?>
+				<?php foreach ( Lejek_Team::answer_lines( $l ) as $ans ) : ?><li><span>•</span><?php echo esc_html( $ans ); ?></li><?php endforeach; ?>
+			</ul>
+			<?php self::followup_form( $l, $zone, $zc, $formk ); ?>
+		</div>
+		<?php
+	}
+
+	/** Karta prośby o telefon („Call me as soon as possible”). */
+	private static function asap_detail( $l, $zone, $zc, array $formk, $lbl_other ) {
+		$ts  = self::asap_ts( $l );
+		$a   = self::at( $ts, $zone );
+		$def = self::at( max( time() + HOUR_IN_SECONDS, $ts ), $zone );
+		?>
+		<div class="evd" id="ev-a<?php echo (int) $l->id; ?>" hidden>
+			<div class="ev-title"><i class="sq c-asap"></i><div><h2>📞 <?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></h2>
+				<p class="muted"><?php echo esc_html( 'Prosi o telefon jak najszybciej – od ' . self::DAY_FULL[ (int) $a->format( 'N' ) ] . ', ' . $a->format( 'j' ) . ' ' . self::MONTHS_G[ (int) $a->format( 'n' ) ] . ' · ' . $a->format( 'G:i' ) . ' ' . $zc ); ?> <span class="small">(<?php echo esc_html( $lbl_other( $ts ) ); ?>)</span></p></div></div>
+			<?php if ( $l->phone ) : ?><a class="btn pri zoom asapcall" href="tel:<?php echo esc_attr( $l->phone ); ?>">📞 Zadzwoń <?php echo esc_html( $l->phone ); ?></a><?php endif; ?>
+			<ul class="facts">
+				<?php if ( $l->email ) : ?><li><span>✉️</span><a href="mailto:<?php echo esc_attr( $l->email ); ?>"><?php echo esc_html( $l->email ); ?></a></li><?php endif; ?>
+				<li><span>🏷️</span>Z ankiety – kliknął „Call me as soon as possible”</li>
+				<?php foreach ( Lejek_Team::answer_lines( $l ) as $ans ) : ?><li><span>•</span><?php echo esc_html( $ans ); ?></li><?php endforeach; ?>
+			</ul>
+			<details class="move"><summary class="btn">📅 Umów rozmowę</summary>
+				<form method="post" class="form">
+					<?php echo self::hidden( $formk + array( 'act' => 'move', 'lead' => (int) $l->id ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+					<div class="row3">
+						<label class="fld"><span>Data</span><input type="date" name="date" required value="<?php echo esc_attr( $def->format( 'Y-m-d' ) ); ?>"></label>
+						<label class="fld"><span>Godzina</span><input type="time" name="time" required step="300" value="<?php echo esc_attr( $def->format( 'H' ) . ':00' ); ?>"></label>
+						<label class="fld"><span>Strefa</span><?php echo self::zone_select( 'zone', $zc ); // phpcs:ignore WordPress.Security.EscapeOutput ?></label>
+					</div>
+					<div class="actions"><button type="submit" class="btn pri">Zapisz rozmowę</button></div>
+				</form>
+			</details>
+			<?php self::followup_form( $l, $zone, $zc, $formk ); ?>
+			<form method="post" class="cancel">
+				<?php echo self::hidden( $formk + array( 'act' => 'asapdone', 'lead' => (int) $l->id ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+				<button type="submit" class="btn ghost">✅ Załatwione – usuń z listy</button>
 			</form>
 		</div>
 		<?php
@@ -925,7 +1076,7 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 	}
 
 	/** Lista (jak „Harmonogram” w Kalendarzu Google) – domyślnie na telefonie. */
-	private static function render_list( array $rows, array $blocks, DateTimeImmutable $start, $ndays, DateTimeImmutable $today, $zone, $dur, $lbl_other ) {
+	private static function render_list( array $rows, array $blocks, DateTimeImmutable $start, $ndays, DateTimeImmutable $today, $zone, $dur, $lbl_other, array $asap = array() ) {
 		echo '<div class="agenda">';
 		$any = false;
 		for ( $i = 0; $i < $ndays; $i++ ) {
@@ -945,16 +1096,27 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 					return (int) $b['from'] < $d1 && (int) $b['to'] > $d0;
 				}
 			);
+			$calls    = array_filter(
+				$asap,
+				function ( $a ) use ( $d0, $d1 ) {
+					$t = self::asap_ts( $a );
+					return $t >= $d0 && $t < $d1;
+				}
+			);
 			$is_today = $day->format( 'Y-m-d' ) === $today->format( 'Y-m-d' );
-			if ( ! $list && ! $blk && ! $is_today ) {
+			if ( ! $list && ! $blk && ! $calls && ! $is_today ) {
 				continue;
 			}
 			$any = true;
 			echo '<section class="ad' . ( $is_today ? ' today' : '' ) . '"><div class="ad-date"><span class="dn">' . esc_html( self::DAY_UP[ (int) $day->format( 'N' ) ] ) . '</span><span class="dd">' . esc_html( $day->format( 'j' ) ) . '</span><span class="dm">' . esc_html( self::MON_S[ (int) $day->format( 'n' ) ] ) . '</span></div><div class="ad-items">';
-			if ( ! $list && ! $blk ) {
+			if ( ! $list && ! $blk && ! $calls ) {
 				echo '<p class="muted small ad-empty">Brak spotkań</p>';
 			}
 			$items = array();
+			foreach ( $calls as $c ) {
+				$ct      = self::asap_ts( $c );
+				$items[] = array( $ct, '<button type="button" class="ai asap" data-ev="a' . (int) $c->id . '"><span class="t">' . esc_html( 'od ' . self::at( $ct, $zone )->format( 'G:i' ) ) . '<small>' . esc_html( $lbl_other( $ct ) ) . '</small></span><span class="n"><i></i>📞 Zadzwoń: ' . esc_html( Lejek_Leads::full_name( $c ) ) . '<small>' . esc_html( $c->phone ) . '</small></span></button>' );
+			}
 			foreach ( $blk as $b ) {
 				$items[] = array( max( $d0, (int) $b['from'] ), '<button type="button" class="ai blk-i" data-blk="' . esc_attr( $b['id'] ) . '"><span class="t">' . esc_html( self::at( max( $d0, (int) $b['from'] ), $zone )->format( 'G:i' ) . '–' . ( (int) $b['to'] >= $d1 ? '24:00' : self::at( (int) $b['to'], $zone )->format( 'G:i' ) ) ) . '</span><span class="n">🚫 ' . esc_html( '' !== (string) $b['note'] ? $b['note'] : 'zablokowane' ) . '</span></button>' );
 			}
@@ -981,7 +1143,7 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 
 	private static function css() {
 		return <<<'CSS'
-:root{--klara:#0b8043;--blue:#1a73e8;--ink:#3c4043;--ink2:#70757a;--line:#dadce0;--bg:#fff;--soft:#f1f3f4;--form:#039be5;--manual:#8e24aa;--red:#d93025;--h:48px}
+:root{--klara:#f4511e;--follow:#0b8043;--asap:#d50000;--blue:#1a73e8;--ink:#3c4043;--ink2:#70757a;--line:#dadce0;--bg:#fff;--soft:#f1f3f4;--form:#039be5;--manual:#8e24aa;--red:#d93025;--h:48px}
 *{box-sizing:border-box}html,body{margin:0;height:100%}body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
 a{color:var(--blue);text-decoration:none}button{font:inherit;color:inherit}
 .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 14px;cursor:pointer;color:var(--ink);font-weight:500}
@@ -1016,11 +1178,11 @@ body.app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:
 .mini-g a.sel{background:#e8f0fe}.mini-g a.today{background:var(--blue);color:#fff}.mini-g a.dot:after{content:"";position:absolute;left:50%;bottom:1px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--form)}
 .side h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);font-weight:600;margin:18px 6px 6px}
 .up{list-style:none;margin:0;padding:0}.up button,.up a.asap{width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:7px 8px;cursor:pointer;display:flex;flex-direction:column;border-left:3px solid var(--form)}
-.up button.manual{border-left-color:var(--manual)}.up button.klara{border-left-color:var(--klara)}.up a.asap{border-left-color:var(--red);color:var(--ink)}.up button:hover,.up a.asap:hover{background:var(--soft)}
+.up button.manual{border-left-color:var(--manual)}.up button.klara{border-left-color:var(--klara)}.up button.followup{border-left-color:var(--follow)}.up button.asap,.up a.asap{border-left-color:var(--asap);color:var(--ink)}.up button:hover,.up a.asap:hover{background:var(--soft)}
 .up .when{font-size:12px;color:var(--ink2)}.up .who{font-weight:500}
 .side-actions{display:flex;flex-direction:column;align-items:flex-start;margin-top:14px}.link{border:0;background:none;color:var(--ink);padding:8px 6px;cursor:pointer;border-radius:6px}.link:hover{background:var(--soft)}
 .legend{font-size:12px;color:var(--ink2);margin:12px 6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 8px;vertical-align:-1px}.legend i:first-child{margin-left:0}
-.c-form{background:var(--form)}.c-manual{background:var(--manual)}.c-klara{background:var(--klara)}.c-block{background:repeating-linear-gradient(45deg,#e8eaed,#e8eaed 3px,#cfd3d7 3px,#cfd3d7 6px)}
+.c-form{background:var(--form)}.c-manual{background:var(--manual)}.c-klara{background:var(--klara)}.c-followup{background:var(--follow)}.c-asap{background:var(--asap)}.c-block{background:repeating-linear-gradient(45deg,#e8eaed,#e8eaed 3px,#cfd3d7 3px,#cfd3d7 6px)}
 .main{flex:1;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--line)}
 .grid-head{display:grid;grid-template-columns:56px repeat(var(--n),1fr);border-bottom:1px solid var(--line);padding-right:var(--sb,0)}
 .gutter-h{font-size:10px;color:var(--ink2);display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px}
@@ -1034,7 +1196,7 @@ body.app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:
 .col.today .work{background:#fbfdff}
 .ev{position:absolute;z-index:2;border:0;border-radius:6px;background:var(--form);color:#fff;text-align:left;padding:3px 6px;overflow:hidden;cursor:pointer;box-shadow:0 0 0 1px #fff;display:flex;flex-direction:column;line-height:1.25}
 .ev b{font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ev span{font-size:11px;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ev.short{flex-direction:row;gap:4px;align-items:center}.ev.manual{background:var(--manual)}.ev.klara{background:var(--klara)}.ev.past{opacity:.55}.ev:hover{filter:brightness(1.07);box-shadow:0 0 0 1px #fff,0 2px 6px rgba(0,0,0,.25)}
+.ev.short{flex-direction:row;gap:4px;align-items:center}.ev.manual{background:var(--manual)}.ev.klara{background:var(--klara)}.ev.followup{background:var(--follow)}.ev.asap{background:#fce8e6;color:var(--asap);border:2px solid var(--asap);font-weight:600}.ev.past{opacity:.55}.ev:hover{filter:brightness(1.07);box-shadow:0 0 0 1px #fff,0 2px 6px rgba(0,0,0,.25)}
 .blk{position:absolute;left:0;right:0;z-index:1;border:0;border-radius:4px;background:repeating-linear-gradient(45deg,#eceff1,#eceff1 5px,#dde1e4 5px,#dde1e4 10px);text-align:left;padding:2px 6px;font-size:11px;color:var(--ink2);cursor:pointer;overflow:hidden}
 .now{position:absolute;left:-1px;right:0;height:2px;background:var(--red);z-index:3;pointer-events:none}.now:before{content:"";position:absolute;left:-6px;top:-5px;width:12px;height:12px;border-radius:50%;background:var(--red)}
 .agenda{overflow-y:auto;padding:8px 16px 96px}
@@ -1044,7 +1206,7 @@ body.app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:
 .ad-items{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0;padding-top:6px}.ad-empty{margin:8px 0}
 .ai{display:flex;gap:12px;align-items:flex-start;border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;width:100%}.ai:hover{background:var(--soft)}
 .ai .t{width:96px;flex:none;font-size:13px}.ai .t small{display:block;color:var(--ink2);font-size:11px}
-.ai .n{font-weight:500;min-width:0}.ai .n i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--form);margin-right:8px}.ai.manual .n i{background:var(--manual)}.ai.klara .n i{background:var(--klara)}.ai .n small{display:block;color:var(--ink2);font-weight:400;margin-left:18px}
+.ai .n{font-weight:500;min-width:0}.ai .n i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--form);margin-right:8px}.ai.manual .n i{background:var(--manual)}.ai.klara .n i{background:var(--klara)}.ai.followup .n i{background:var(--follow)}.ai.asap .n i{background:var(--asap)}.ai.asap{background:#fce8e6}.asapbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 10px;padding:8px 10px;border-radius:10px;background:#fce8e6;color:var(--asap);font-size:14px}.asapbar button{border:1px solid var(--asap);background:#fff;color:var(--asap);border-radius:16px;padding:4px 10px;font:inherit;cursor:pointer}.btn.asapcall{background:var(--asap);border-color:var(--asap)}.move.fu summary{color:var(--follow)}.todobar{background:#e6f4ea;color:var(--follow)}.todobar button{border-color:var(--follow);color:var(--follow)}.fu-stage{color:var(--follow)}.ai .n small{display:block;color:var(--ink2);font-weight:400;margin-left:18px}
 .ai.past{opacity:.6}.ai.blk-i{color:var(--ink2)}
 .fab{display:none;position:fixed;right:18px;bottom:22px;width:58px;height:58px;border-radius:18px;border:0;background:#fff;color:var(--blue);font-size:32px;box-shadow:0 1px 3px rgba(60,64,67,.3),0 4px 8px 3px rgba(60,64,67,.15);z-index:20;cursor:pointer}
 /* okienka */

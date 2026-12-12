@@ -82,7 +82,7 @@ na stronie podziękowania (zmienne `{first_name}`, `{amount}`, `{product}`, `{em
 `lejek.py post team --json plik.json` z `zoom_hook` + `zoom_key` (klucz tylko z pliku, nie w czacie). Klucz bota
 Telegram wkleja **użytkownik** w Lejek → Kalendarz → Bot Telegram – nigdy przez czat. Spotkań Michała nie zmieniasz
 przez API (robi to Michał w kalendarzu albo w bocie). Leady od Klary: scenariusz Make 7937945 → `POST /wp-json/lejek/v1/inbound/klara`
-(nagłówek X-Lejek-Key = `inbound_key` z `agent/team`); termin z tekstu trafia do kalendarza (zielony).
+(nagłówek X-Lejek-Key = `inbound_key` z `agent/team`); termin z tekstu trafia do kalendarza (pomarańczowy; od 0.6.4 zielony = follow-up po ofercie, czerwony = prośba o telefon).
 
 **Przekierowanie starego adresu** (od Lejka 0.4.6; też strony OptimizePress):
 `lejek.py get redirects` · `lejek.py post redirects from=/stary-adres/ to=/nowa-strona/` · usunięcie:

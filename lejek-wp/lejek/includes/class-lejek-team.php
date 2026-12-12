@@ -41,6 +41,75 @@ class Lejek_Team {
 	public static function init() {
 		add_action( 'lejek_zoom_retry', array( __CLASS__, 'zoom_retry' ), 10, 2 );
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
+		// Co 10 minut: pytanie do Michała po zakończonych spotkaniach („jak poszło – follow-up?”).
+		add_filter( 'cron_schedules', array( __CLASS__, 'cron_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval
+		add_action( 'lejek_after_meetings', array( __CLASS__, 'after_meetings' ) );
+		add_action(
+			'init',
+			function () {
+				if ( ! wp_next_scheduled( 'lejek_after_meetings' ) ) {
+					wp_schedule_event( time() + 5 * MINUTE_IN_SECONDS, 'lejek_10min', 'lejek_after_meetings' );
+				}
+			}
+		);
+	}
+
+	public static function cron_schedules( $s ) {
+		$s['lejek_10min'] = array(
+			'interval' => 10 * MINUTE_IN_SECONDS,
+			'display'  => 'Lejek – co 10 minut',
+		);
+		return $s;
+	}
+
+	/**
+	 * Spotkania zakończone w ostatnich 3 godzinach, o które jeszcze nie pytaliśmy: Telegram „Jak poszło? Follow-up?”.
+	 * Pomija wpisy bez telefonu i e-maila (np. „Trening”).
+	 */
+	public static function after_meetings() {
+		global $wpdb;
+		if ( ! Lejek_Telegram::ready() ) {
+			return;
+		}
+		$t    = Lejek_DB::leads();
+		$dur  = self::duration();
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE spam = 0 AND booking_start IS NOT NULL AND booking_start >= %s AND booking_start <= %s AND ( fu_asked_at IS NULL OR fu_asked_at < booking_start ) AND ( phone <> '' OR email <> '' ) ORDER BY booking_start LIMIT 10", gmdate( 'Y-m-d H:i:s', time() - 3 * HOUR_IN_SECONDS ), gmdate( 'Y-m-d H:i:s', time() - $dur - 5 * MINUTE_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		foreach ( $rows as $l ) {
+			Lejek_Leads::update( $l->id, array( 'fu_asked_at' => current_time( 'mysql', true ) ) );
+			Lejek_Telegram::ask_next_step( Lejek_Leads::get( $l->id ), 'meeting' );
+		}
+	}
+
+	/** Lead przechodzi do dopinania (follow-up po ofercie), na razie bez terminu. */
+	public static function mark_followup( $lead, $who = 'Michał' ) {
+		if ( ! $lead || $lead->spam ) {
+			return new WP_Error( 'lead', 'Nie ma takiej osoby.' );
+		}
+		Lejek_Leads::update( $lead->id, array( 'kind' => 'followup' ) );
+		Lejek_Agent::log( 'Dopinanie (follow-up)', Lejek_Leads::full_name( $lead ), $who );
+		return Lejek_Leads::get( $lead->id );
+	}
+
+	/**
+	 * Osoby w dopinaniu bez przyszłego terminu (do umówienia follow-upu).
+	 *
+	 * @return object[]
+	 */
+	public static function followup_open( $days = 45 ) {
+		global $wpdb;
+		$t = Lejek_DB::leads();
+		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE spam = 0 AND kind = 'followup' AND updated_at >= %s AND ( booking_start IS NULL OR booking_start < %s ) ORDER BY updated_at DESC LIMIT 20", gmdate( 'Y-m-d H:i:s', time() - (int) $days * DAY_IN_SECONDS ), gmdate( 'Y-m-d H:i:s', time() ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/** Lead po numerze telefonu (ostatnie 10 cyfr), najnowszy z ostatnich N dni. */
+	public static function find_by_phone( $phone, $days = 60 ) {
+		global $wpdb;
+		$d = substr( preg_replace( '/\D/', '', (string) $phone ), -10 );
+		if ( strlen( $d ) < 7 ) {
+			return null;
+		}
+		$t = Lejek_DB::leads();
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE spam = 0 AND phone <> '' AND phone LIKE %s AND created_at >= %s ORDER BY ( booking_start IS NOT NULL ) DESC, id DESC LIMIT 1", '%' . $wpdb->esc_like( $d ), gmdate( 'Y-m-d H:i:s', time() - (int) $days * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/* ---------- Ustawienia: Zoom (scenariusz Make) i webhooki zmian w kalendarzu ---------- */
@@ -701,6 +770,52 @@ class Lejek_Team {
 		return 'klara' === $lead->utm_source;
 	}
 
+	/** Follow-up po ofercie (zielony w kalendarzu). */
+	public static function is_followup( $lead ) {
+		return isset( $lead->kind ) && 'followup' === $lead->kind;
+	}
+
+	/**
+	 * Prośby „Call me as soon as possible” z ostatnich dni: bez umówionego potem terminu i nieoznaczone jako załatwione.
+	 *
+	 * @return object[]
+	 */
+	public static function asap_open( $days = 7 ) {
+		global $wpdb;
+		$t = Lejek_DB::leads();
+		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE spam = 0 AND asap_at IS NOT NULL AND asap_at >= %s AND asap_done_at IS NULL AND ( booking_start IS NULL OR booking_start < asap_at ) ORDER BY asap_at DESC", gmdate( 'Y-m-d H:i:s', time() - (int) $days * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/** Michał zadzwonił do osoby z prośbą o telefon – znika z listy. */
+	public static function asap_done( $lead, $who = 'Michał' ) {
+		if ( ! $lead || ! $lead->asap_at ) {
+			return new WP_Error( 'lead', 'Nie ma takiej prośby o telefon.' );
+		}
+		Lejek_Leads::update( $lead->id, array( 'asap_done_at' => current_time( 'mysql', true ) ) );
+		Lejek_Agent::log( 'Prośba o telefon załatwiona', Lejek_Leads::full_name( $lead ), $who );
+		return true;
+	}
+
+	/**
+	 * Follow-up po ofercie z istniejącą osobą: nowy termin tej samej osoby, oznaczony na zielono.
+	 *
+	 * @return object|WP_Error Lead.
+	 */
+	public static function followup( $lead, $ts, $force = false, $who = 'Michał' ) {
+		if ( ! $lead || $lead->spam ) {
+			return new WP_Error( 'lead', 'Nie ma takiej osoby.' );
+		}
+		$prev = isset( $lead->kind ) ? (string) $lead->kind : '';
+		Lejek_Leads::update( $lead->id, array( 'kind' => 'followup' ) );
+		$r = self::move( Lejek_Leads::get( $lead->id ), $ts, $force, $who );
+		if ( is_wp_error( $r ) ) {
+			Lejek_Leads::update( $lead->id, array( 'kind' => $prev ) );
+			return $r;
+		}
+		Lejek_Agent::log( 'Follow-up po ofercie', Lejek_Leads::full_name( $r ) . ' – ' . self::label( (int) $ts ), $who );
+		return $r;
+	}
+
 	/** Odpowiedzi z ankiety (bez imienia, telefonu, e-maila) jako „Pytanie: odpowiedź”. */
 	public static function answer_lines( $lead ) {
 		$def = Lejek_Forms::def( $lead->form_id );
@@ -733,8 +848,10 @@ class Lejek_Team {
 		$t      = Lejek_DB::leads();
 		$pool   = self::meetings( time() - DAY_IN_SECONDS, time() + 60 * DAY_IN_SECONDS );
 		$recent = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE spam = 0 AND booking_start IS NULL AND status IN ('complete','manual') AND created_at >= %s ORDER BY id DESC LIMIT 200", gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Po rozmowie (follow-up, dopinanie): także osoby ze spotkaniami z ostatnich 45 dni.
+		$older  = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE spam = 0 AND booking_start IS NOT NULL AND booking_start >= %s AND booking_start < %s ORDER BY booking_start DESC LIMIT 200", gmdate( 'Y-m-d H:i:s', time() - 45 * DAY_IN_SECONDS ), gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$hits   = array();
-		foreach ( array_merge( $pool, $recent ) as $l ) {
+		foreach ( array_merge( $pool, $recent, $older ) as $l ) {
 			$hay = self::norm( Lejek_Leads::full_name( $l ) . ' ' . $l->email );
 			$ok  = true;
 			foreach ( $words as $w ) {
@@ -844,6 +961,7 @@ class Lejek_Team {
 				'note'         => mb_substr( sanitize_text_field( isset( $p['note'] ) ? $p['note'] : '' ), 0, 250 ),
 				'utm_source'   => $klara ? 'klara' : '',
 				'utm_medium'   => $klara ? 'tavus' : '',
+				'kind'         => isset( $p['kind'] ) && 'followup' === $p['kind'] ? 'followup' : '',
 				'answers'      => '{}',
 			)
 		);
@@ -942,6 +1060,37 @@ class Lejek_Team {
 				'permission_callback' => array( __CLASS__, 'inbound_ok' ),
 			)
 		);
+		register_rest_route(
+			'lejek/v1',
+			'/inbound/call',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'rest_call' ),
+				'permission_callback' => array( __CLASS__, 'inbound_ok' ),
+			)
+		);
+	}
+
+	/**
+	 * Zakończona rozmowa telefoniczna (Quo → Make → Lejek): jeśli to znany lead i rozmowa trwała co najmniej 90 s,
+	 * Michał dostaje na Telegramie pytanie o następny krok (follow-up / dopinanie). Bez powtórzeń w ciągu 2 godzin.
+	 */
+	public static function rest_call( WP_REST_Request $req ) {
+		$p    = (array) $req->get_json_params();
+		$sec  = isset( $p['duration'] ) ? (int) $p['duration'] : 0;
+		$lead = self::find_by_phone( isset( $p['phone'] ) && is_scalar( $p['phone'] ) ? (string) $p['phone'] : '' );
+		if ( $sec < 90 ) {
+			return new WP_REST_Response( array( 'ok' => true, 'skipped' => 'short' ), 200 );
+		}
+		if ( ! $lead ) {
+			return new WP_REST_Response( array( 'ok' => true, 'skipped' => 'unknown' ), 200 );
+		}
+		if ( $lead->fu_asked_at && time() - strtotime( $lead->fu_asked_at . ' UTC' ) < 2 * HOUR_IN_SECONDS ) {
+			return new WP_REST_Response( array( 'ok' => true, 'skipped' => 'recent' ), 200 );
+		}
+		Lejek_Leads::update( $lead->id, array( 'fu_asked_at' => current_time( 'mysql', true ) ) );
+		Lejek_Telegram::ask_next_step( Lejek_Leads::get( $lead->id ), 'call', (int) round( $sec / 60 ) );
+		return new WP_REST_Response( array( 'ok' => true, 'asked' => (int) $lead->id ), 200 );
 	}
 
 	/** Tylko scenariusz Make z kluczem (nagłówek X-Lejek-Key). */

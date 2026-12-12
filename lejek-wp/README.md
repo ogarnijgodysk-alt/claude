@@ -1,4 +1,4 @@
-# Lejek – wtyczka WordPress (wersja 0.6.3)
+# Lejek – wtyczka WordPress (wersja 0.6.4)
 
 Zastępuje OptimizePress i Fillout w tym, czego potrzebujemy: produkty z płatnością Stripe, ankiety z zapisem leadów
 i wysyłką do Make, kalendarz rozmów, zamówienia na żywo, licznik miejsc liczony z prawdziwych zamówień, statystyki lejka,
@@ -325,6 +325,27 @@ Do klienta nic z tego nie wychodzi.
 Gdy zapis kroku z przeglądarki dotarł do serwera już po wysłaniu ankiety, cofał zgłoszenie do „niedokończonych” –
 strona z kalendarzem nie rozpoznawała wtedy klienta, a przypomnienie „brak terminu” nie szło. Od 0.6.1 zapis kroku
 nie zmienia wysłanej ankiety, a po aktualizacji takie zgłoszenia same wracają do „wysłanych”.
+
+### Follow-up, dopinanie i prośby o telefon (od 0.6.4)
+
+**Kolory w kalendarzu Michała:** z ankiety – niebieski, dodane przez Michała – fioletowy, od Klary – pomarańczowy,
+**follow-up po ofercie – zielony**, **prośba o telefon („Call me as soon as possible”) – czerwony**, zajęty czas – szary.
+
+- **Prośby o telefon** są w kalendarzu na czerwono w chwili kliknięcia (siatka i lista) oraz w pasku „📞 Zadzwoń” na
+  górze – także na telefonie. Karta: przycisk „Zadzwoń”, odpowiedzi z ankiety, „📅 Umów rozmowę”, „🟢 Umów follow-up”,
+  „✅ Załatwione” (znika z listy). Pokazujemy prośby z ostatnich 7 dni bez późniejszego terminu.
+- **Follow-up po ofercie:** w karcie spotkania „🟢 Umów follow-up” (nowy termin tej samej osoby, zielony) albo
+  „🟢 Przeszedł do dopinania (termin później)”. Osoby w dopinaniu bez terminu są w pasku „🟢 Do dopięcia”.
+  Nowe spotkanie („+ Utwórz”) ma pole „Rodzaj: Rozmowa / Follow-up po ofercie”.
+- **Bot Telegram:** po każdym spotkaniu z kalendarza (5 min po końcu, sprawdzane co 10 min) pyta „Jak poszło, co dalej?”
+  z przyciskami „🟢 Umów follow-up”, „🟢 Dopinanie – termin później”, „✖️ Nic nie zmieniaj” (pomija wpisy bez telefonu
+  i e-maila, np. „Trening”). Polecenia: `followup Toni wt 10:00 ET`, `dopinanie Toni`, `dopinanie` (lista).
+  Odpowiedź „jutro 15:00 PL” po „Przełóż/Umów follow-up” jest traktowana jako termin.
+- **Rozmowy z Quo:** `POST /wp-json/lejek/v1/inbound/call` (nagłówek X-Lejek-Key = `inbound_key`), body
+  `{"phone": "+1…", "duration": 300}`. Dla znanego leada i rozmowy od 90 s Michał dostaje to samo pytanie
+  („Po rozmowie telefonicznej (5 min) z …”); bez powtórek w ciągu 2 godzin. Podłączenie: webhook Quo „call completed”
+  → scenariusz Make → ten adres.
+- Baza: wersja 7 (kolumny `kind`, `asap_done_at`, `fu_asked_at` w tabeli leadów).
 
 ## Przekierowania (od 0.4.6)
 

@@ -166,6 +166,9 @@ class Lejek_Telegram {
 		if ( $ts ) {
 			$lines[] = '🕐 <b>' . self::esc( Lejek_Team::label( $ts, $zone ) ) . '</b>';
 		}
+		if ( Lejek_Team::is_followup( $lead ) ) {
+			$lines[] = '🟢 Follow-up po ofercie (dopinanie)';
+		}
 		if ( ! empty( $lead->note ) ) {
 			$lines[] = '📝 ' . self::esc( $lead->note );
 		}
@@ -209,10 +212,38 @@ class Lejek_Telegram {
 			return;
 		}
 		$titles = array(
-			'new'  => '➕ <b>Dodano spotkanie</b> (kalendarz w przeglądarce)',
-			'move' => '🔁 <b>Przełożono spotkanie</b> (kalendarz w przeglądarce)',
+			'new'      => Lejek_Team::is_followup( $lead ) ? '🟢 <b>Follow-up po ofercie</b> (kalendarz w przeglądarce)' : '➕ <b>Dodano spotkanie</b> (kalendarz w przeglądarce)',
+			'move'     => '🔁 <b>Przełożono spotkanie</b> (kalendarz w przeglądarce)',
+			'followup' => '🟢 <b>Follow-up po ofercie</b> (kalendarz w przeglądarce)',
 		);
 		self::notify_all( self::card( $lead, isset( $titles[ $what ] ) ? $titles[ $what ] : $what ), self::lead_kb( $lead ) );
+	}
+
+	/**
+	 * Po spotkaniu z kalendarza albo po rozmowie przez Quo: „Jak poszło? Co dalej?” z przyciskami follow-upu.
+	 *
+	 * @param string $src 'meeting' albo 'call'.
+	 */
+	public static function ask_next_step( $lead, $src = 'meeting', $minutes = 0 ) {
+		if ( ! $lead || ! self::ready() ) {
+			return;
+		}
+		$ts   = Lejek_Team::start_of( $lead );
+		$head = 'call' === $src
+			? '📋 <b>Po rozmowie telefonicznej</b>' . ( $minutes ? ' (' . (int) $minutes . ' min)' : '' ) . ' z <b>' . self::esc( Lejek_Leads::full_name( $lead ) ) . '</b> – co dalej?'
+			: '📋 <b>Po spotkaniu</b> z <b>' . self::esc( Lejek_Leads::full_name( $lead ) ) . '</b>' . ( $ts ? ' (' . self::esc( Lejek_Team::short( $ts ) ) . ')' : '' ) . ' – jak poszło, co dalej?';
+		$text = $head . "
+" . 'Jeśli klient dostał ofertę i jest zainteresowany, przenieś go do <b>dopinania</b> – w kalendarzu będzie na zielono.'
+			. ( Lejek_Team::is_followup( $lead ) ? "
+🟢 Już w dopinaniu." : '' );
+		self::notify_all(
+			$text,
+			array(
+				array( self::btn( '🟢 Umów follow-up', 'g:' . (int) $lead->id ) ),
+				array( self::btn( '🟢 Dopinanie – termin później', 'h:' . (int) $lead->id ) ),
+				array( self::btn( '✖️ Nic nie zmieniaj', 'n:' . (int) $lead->id ) ),
+			)
+		);
 	}
 
 	/* ---------- Webhook Telegrama ---------- */
@@ -336,6 +367,8 @@ class Lejek_Telegram {
 			. "• <b>wolne</b> jutro – wolne godziny\n"
 			. "• <b>nowe</b> Jan Kowalski +13055550100 jutro 15:00 PL, notatka – nowe spotkanie\n"
 			. "• <b>umów</b> Clodia jutro 10am ET – termin dla klienta z ankiety\n"
+			. "• <b>followup</b> Toni wt 10:00 ET – follow-up po ofercie (zielony w kalendarzu)\n"
+			. "• <b>dopinanie</b> Toni – przenieś do dopinania bez terminu; samo <b>dopinanie</b> – lista\n"
 			. "• <b>przełóż</b> Jan czw 10:00 ET – zmiana terminu\n"
 			. "• <b>odwołaj</b> Jan – odwołanie\n"
 			. "• <b>zablokuj</b> jutro 14-16 PL dentysta (albo: zablokuj sob – cały dzień), <b>odblokuj</b>\n"
@@ -352,6 +385,15 @@ class Lejek_Telegram {
 		$cmd  = preg_replace( '/@.*$/', '', remove_accents( mb_strtolower( $mm[1] ) ) );
 		$args = trim( $mm[2] );
 		$st   = get_transient( 'lejek_tg_st_' . $chat );
+		// Czekamy na termin (po „🔁 Przełóż” / „🟢 Umów follow-up”): „jutro 15:00 PL” to odpowiedź, nie lista na jutro.
+		if ( is_array( $st ) && 'move' === $st['act'] && in_array( $cmd, array( 'dzis', 'dzisiaj', 'today', 'jutro', 'tomorrow', 'pojutrze' ), true ) ) {
+			$pt   = Lejek_Team::parse( $text );
+			$lead = Lejek_Leads::get( (int) $st['lead'] );
+			if ( $pt['time'] && $lead ) {
+				self::plan_move( $chat, $lead, $pt, 0, isset( $st['kind'] ) ? (string) $st['kind'] : '' );
+				return;
+			}
+		}
 		switch ( $cmd ) {
 			case 'start':
 			case 'pomoc':
@@ -397,6 +439,17 @@ class Lejek_Telegram {
 			case 'umowic':
 				self::cmd_new( $chat, $args, true );
 				return;
+			case 'followup':
+			case 'follow':
+			case 'fu':
+			case 'oferta':
+				self::cmd_new( $chat, $args, true, 'followup' );
+				return;
+			case 'dopinanie':
+			case 'dopnij':
+			case 'dopiecie':
+				self::cmd_stage( $chat, $args );
+				return;
 			case 'przeloz':
 			case 'przesun':
 			case 'zmien':
@@ -434,7 +487,7 @@ class Lejek_Telegram {
 		if ( is_array( $st ) && 'move' === $st['act'] ) {
 			$lead = Lejek_Leads::get( (int) $st['lead'] );
 			if ( $lead ) {
-				self::plan_move( $chat, $lead, Lejek_Team::parse( $text ), 0 );
+				self::plan_move( $chat, $lead, Lejek_Team::parse( $text ), 0, isset( $st['kind'] ) ? (string) $st['kind'] : '' );
 				return;
 			}
 		}
@@ -448,7 +501,7 @@ class Lejek_Telegram {
 		$a  = ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( new DateTimeZone( $zone ) );
 		$o  = 'Europe/Warsaw' === $zone ? Lejek_Team::cal_tz() : 'Europe/Warsaw';
 		$b  = ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( new DateTimeZone( $o ) );
-		return $i . '. <b>' . $a->format( 'G:i' ) . ' ' . Lejek_Team::zone_code( $zone ) . '</b> (' . $b->format( 'G:i' ) . ' ' . Lejek_Team::zone_code( $o ) . ') – '
+		return $i . '. ' . ( Lejek_Team::is_followup( $l ) ? '🟢 ' : '' ) . '<b>' . $a->format( 'G:i' ) . ' ' . Lejek_Team::zone_code( $zone ) . '</b> (' . $b->format( 'G:i' ) . ' ' . Lejek_Team::zone_code( $o ) . ') – '
 			. self::esc( Lejek_Leads::full_name( $l ) ) . ( $l->phone ? ' · ' . self::esc( $l->phone ) : '' )
 			. ( ! empty( $l->zoom_url ) ? ' · <a href="' . self::esc( $l->zoom_url ) . '">Zoom</a>' : '' )
 			. ( Lejek_Team::is_klara( $l ) ? "\n    <i>🤖 od Klary</i>" : ( Lejek_Team::is_manual( $l ) ? ( ! empty( $l->note ) ? "\n    📝 " . self::esc( $l->note ) : '' ) : "\n    <i>z ankiety</i>" ) );
@@ -572,7 +625,7 @@ class Lejek_Telegram {
 	}
 
 	/** Nowe spotkanie: „nowe Jan Kowalski +13055550100 jan@x.com jutro 15:00 PL, notatka”. „umów” najpierw szuka klienta z ankiety. */
-	private static function cmd_new( $chat, $args, $existing_first ) {
+	private static function cmd_new( $chat, $args, $existing_first, $kind = '' ) {
 		$email = '';
 		$phone = '';
 		if ( preg_match( '/[^\s,;<>]+@[^\s,;<>]+\.[a-z]{2,}/i', $args, $m ) ) {
@@ -594,7 +647,7 @@ class Lejek_Telegram {
 		if ( $existing_first && ! $phone ) {
 			$found = Lejek_Team::find( $name );
 			if ( $found ) {
-				self::plan_move( $chat, $found, $p, 0 );
+				self::plan_move( $chat, $found, $p, 0, $kind );
 				return;
 			}
 		}
@@ -605,6 +658,7 @@ class Lejek_Telegram {
 			'phone'      => $phone,
 			'email'      => $email,
 			'note'       => $note,
+			'kind'       => $kind,
 		);
 		self::plan(
 			$chat,
@@ -616,6 +670,48 @@ class Lejek_Telegram {
 			),
 			$p
 		);
+	}
+
+	/** „dopinanie Toni” – lead do dopinania (follow-up bez terminu); samo „dopinanie” – lista. */
+	private static function cmd_stage( $chat, $args ) {
+		$args = trim( (string) $args );
+		if ( '' === $args ) {
+			$rows = Lejek_Team::followup_open();
+			if ( ! $rows ) {
+				self::send( $chat, '🟢 Nikt nie czeka na follow-up. Przenieś osobę: <b>dopinanie Toni</b> albo przyciskiem po spotkaniu.' );
+				return;
+			}
+			$kb  = array();
+			$txt = '🟢 <b>Do dopięcia – bez terminu follow-upu</b>';
+			foreach ( $rows as $i => $l ) {
+				$txt .= "\n" . ( $i + 1 ) . '. ' . self::esc( Lejek_Leads::full_name( $l ) ) . ( $l->phone ? ' · ' . self::esc( $l->phone ) : '' );
+				if ( $i < 10 ) {
+					$kb[] = array( self::btn( '🟢 Umów: ' . mb_substr( Lejek_Leads::full_name( $l ), 0, 24 ), 'g:' . (int) $l->id ) );
+				}
+			}
+			self::send( $chat, $txt, $kb );
+			return;
+		}
+		$found = Lejek_Team::find( $args );
+		if ( ! $found ) {
+			self::send( $chat, 'Nie znalazłem „' . self::esc( $args ) . '” wśród spotkań i leadów z ostatnich 30 dni.' );
+			return;
+		}
+		$lead = is_array( $found ) ? $found[0] : $found;
+		if ( is_array( $found ) && count( $found ) > 1 ) {
+			$kb = array();
+			foreach ( $found as $l ) {
+				$kb[] = array( self::btn( '🟢 ' . Lejek_Leads::full_name( $l ), 'h:' . (int) $l->id ) );
+			}
+			self::send( $chat, 'Którą osobę przenieść do dopinania?', $kb );
+			return;
+		}
+		$r = Lejek_Team::mark_followup( $lead, 'Telegram' );
+		if ( is_wp_error( $r ) ) {
+			self::send( $chat, self::esc( $r->get_error_message() ) );
+			return;
+		}
+		self::send( $chat, '🟢 <b>' . self::esc( Lejek_Leads::full_name( $r ) ) . '</b> – w dopinaniu.', array( array( self::btn( '🟢 Umów follow-up', 'g:' . (int) $r->id ) ) ) );
 	}
 
 	/** Przełożenie: „przełóż Jan czw 10:00 ET”. */
@@ -634,11 +730,14 @@ class Lejek_Telegram {
 	}
 
 	/** @param object|object[] $found Jeden lead albo lista do wyboru. */
-	private static function plan_move( $chat, $found, array $p, $mid ) {
+	private static function plan_move( $chat, $found, array $p, $mid, $kind = '' ) {
 		$pend = array(
 			'chat' => (string) $chat,
 			'act'  => 'move',
 		);
+		if ( 'followup' === $kind ) {
+			$pend['kind'] = 'followup';
+		}
 		if ( is_array( $found ) && count( $found ) > 1 ) {
 			$pend['parsed'] = $p;
 			$pid            = self::pend_put( $pend );
@@ -669,6 +768,7 @@ class Lejek_Telegram {
 					array(
 						'act'  => 'move',
 						'lead' => (int) $lead->id,
+						'kind' => isset( $pend['kind'] ) ? $pend['kind'] : '',
 					),
 					30 * MINUTE_IN_SECONDS
 				);
@@ -681,7 +781,7 @@ class Lejek_Telegram {
 					$kb[] = array( self::btn( Lejek_Team::short( $x ), 's:' . $pid . ':' . $x ) );
 				}
 				$kb[] = array( self::btn( '✖️ Anuluj', 'x:' . $pid ) );
-				self::edit( $chat, $mid, '🔁 Na kiedy przełożyć rozmowę z <b>' . self::esc( Lejek_Leads::full_name( $lead ) ) . '</b>' . ( $now ? ' (teraz: ' . self::esc( Lejek_Team::label( $now ) ) . ')' : '' ) . '?' . "\n" . 'Napisz np. „czw 10:00 ET” albo „jutro 16:00 PL”, albo wybierz wolny termin:', $kb );
+				self::edit( $chat, $mid, ( ! empty( $pend['kind'] ) ? '🟢 Na kiedy follow-up z <b>' : '🔁 Na kiedy przełożyć rozmowę z <b>' ) . self::esc( Lejek_Leads::full_name( $lead ) ) . '</b>' . ( $now ? ' (teraz: ' . self::esc( Lejek_Team::label( $now ) ) . ')' : '' ) . '?' . "\n" . 'Napisz np. „czw 10:00 ET” albo „jutro 16:00 PL”, albo wybierz wolny termin:', $kb );
 			} else {
 				self::edit( $chat, $mid, 'Podaj dzień i godzinę ze strefą, np. <b>jutro 15:00 PL</b> albo <b>czw 10am ET</b>.' );
 			}
@@ -718,7 +818,8 @@ class Lejek_Telegram {
 	private static function propose( $chat, $mid, array $pend ) {
 		$lead    = 'move' === $pend['act'] ? Lejek_Leads::get( (int) $pend['lead'] ) : null;
 		$exclude = $lead ? (int) $lead->id : 0;
-		$head    = ( $lead ? ( $lead->booking_start ? '🔁 <b>Przełożenie</b>: ' : '📅 <b>Umówienie</b>: ' ) : '➕ <b>Nowe spotkanie</b>: ' ) . self::who( $pend );
+		$fu      = ! empty( $pend['kind'] ) || ( ! empty( $pend['p']['kind'] ) && 'followup' === $pend['p']['kind'] );
+		$head    = ( $fu ? '🟢 <b>Follow-up po ofercie</b>: ' : ( $lead ? ( $lead->booking_start ? '🔁 <b>Przełożenie</b>: ' : '📅 <b>Umówienie</b>: ' ) : '➕ <b>Nowe spotkanie</b>: ' ) ) . self::who( $pend );
 		$check   = Lejek_Team::check( (int) $pend['ts'], $exclude );
 		$label   = Lejek_Team::label( (int) $pend['ts'], $pend['zone'] );
 		$pid     = self::pend_put( $pend );
@@ -751,7 +852,9 @@ class Lejek_Telegram {
 			$pend['ts'] = (int) $ts;
 		}
 		$lead = null;
-		if ( 'move' === $pend['act'] ) {
+		if ( 'move' === $pend['act'] && ! empty( $pend['kind'] ) ) {
+			$r = Lejek_Team::followup( Lejek_Leads::get( (int) $pend['lead'] ), (int) $pend['ts'], $force, 'Telegram' );
+		} elseif ( 'move' === $pend['act'] ) {
 			$r = Lejek_Team::move( Lejek_Leads::get( (int) $pend['lead'] ), (int) $pend['ts'], $force, 'Telegram' );
 		} else {
 			$r = Lejek_Team::create( $pend['p'], (int) $pend['ts'], $force, 'Telegram' );
@@ -933,6 +1036,20 @@ class Lejek_Telegram {
 				return;
 			case 'n':
 				self::edit( $chat, $mid, 'OK, bez zmian.' );
+				return;
+			case 'g':
+				$lead = Lejek_Leads::get( absint( $arg ) );
+				if ( $lead ) {
+					self::plan_move( $chat, $lead, Lejek_Team::parse( '' ), $mid, 'followup' );
+				}
+				return;
+			case 'h':
+				$r = Lejek_Team::mark_followup( Lejek_Leads::get( absint( $arg ) ), 'Telegram' );
+				if ( is_wp_error( $r ) ) {
+					self::edit( $chat, $mid, self::esc( $r->get_error_message() ) );
+					return;
+				}
+				self::edit( $chat, $mid, '🟢 <b>' . self::esc( Lejek_Leads::full_name( $r ) ) . '</b> – w dopinaniu (lista „Do dopięcia” w kalendarzu). Termin umówisz przyciskiem albo napisz np. <b>followup ' . self::esc( $r->first_name ) . ' wt 10:00 ET</b>.', array( array( self::btn( '🟢 Umów follow-up', 'g:' . (int) $r->id ) ) ) );
 				return;
 			case 'z':
 				$pend = self::pend_get( $arg, $chat );

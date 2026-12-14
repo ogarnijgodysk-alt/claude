@@ -215,6 +215,17 @@ Taki lead normalnie trafia do Make, CRM i kalendarza, a w Clarity widać jego kr
 (wysłanie i umówienie rozmowy). Reguły są sprawdzane przy zapisie (pytanie musi być pytaniem wyboru, odpowiedzi muszą
 w nim istnieć). Panel ankiety pokazuje je pod „Zdarzenia piksela”.
 
+### Telegram: kopie do automatu ofert (od 0.6.6)
+
+Ten sam bot obsługuje dwie rzeczy w jednym czacie: kalendarz (Lejek) i oferty (osobny scenariusz Make).
+
+- Webhook `/wp-json/lejek/v1/telegram` po sprawdzeniu sekretu Telegrama bierze surowe body (`$request->get_body()`) i dla aktualizacji z polem `message` z czatów z listy „kopie do Make” wysyła je **bez zmian** na webhook Make ze stałej `Lejek_Telegram::FWD_URL` (`wp_remote_post`, `blocking => false`, `timeout => 2`). Domyślnie lista to czat Michała `5272116036`; czat Marka dopisuje się w Lejek → Kalendarz → Bot Telegram.
+- Kopia idzie raz na `update_id` (Telegram czasem ponawia). Przyciski (`callback_query`) nie są kopiowane. Błąd wysyłki nie zmienia działania Lejka.
+- Adres kopii musi być `https://hook.<region>.make.com/…`, inny jest ignorowany.
+- Wiadomości o ofertach Lejek ignoruje (nie odpisuje „nie rozumiem”): odpowiedź (reply) na PDF lub brief oferty, `/oferta`, `/oferty`, `/zasady`, `/usun` (też bez ukośnika), „zrób ofertę…”, „nagranie gotowe”, „nie sprzedałem/am”, „sprzedane”. Dlatego `oferta` nie jest już skrótem follow-upu, a `usuń` skrótem odwołania (zostają `followup` i `odwołaj`).
+- Czat z listy kopii, który nie ma dostępu do kalendarza, dostaje tylko kopię do Make – kalendarz mu nie odpisuje.
+- Lejek nie zapisuje treści odebranych wiadomości (w dzienniku są tylko wykonane akcje).
+
 ### Tag leada (od 0.6.5)
 
 Pole `"tag"` w definicji ankiety (np. `"tag": "home-services"`) oznacza każdego leada z tej ankiety. Tag:

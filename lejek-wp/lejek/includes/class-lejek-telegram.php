@@ -12,6 +12,12 @@ class Lejek_Telegram {
 
 	const OPTION = 'lejek_telegram';
 
+	/** Kopie wiadomości z wybranych czatów idą do Make (osobny automat ofert na tym samym bocie). */
+	const FWD_URL = 'https://hook.eu1.make.com/wajwtb7xr8anjjcy9wv1cfl5tvrttdsx';
+
+	/** Czat Michała – domyślnie jego wiadomości idą też do automatu ofert. */
+	const FWD_CHAT = '5272116036';
+
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
 		add_action( 'admin_post_lejek_tg_save', array( __CLASS__, 'handle_save' ) );
@@ -32,16 +38,26 @@ class Lejek_Telegram {
 				'secret'  => '',
 				'bot'     => '',
 				'chats'   => array(),
-				'unknown' => array(),
-				'since'   => 0,
+				'unknown'   => array(),
+				'since'     => 0,
+				'fwd_url'   => self::FWD_URL,
+				'fwd_chats' => array( self::FWD_CHAT ),
 			)
 		);
-		$c['chats'] = array_values( array_filter( array_map( 'strval', (array) $c['chats'] ), array( __CLASS__, 'valid_chat' ) ) );
+		$c['chats']     = array_values( array_filter( array_map( 'strval', (array) $c['chats'] ), array( __CLASS__, 'valid_chat' ) ) );
+		$c['fwd_chats'] = array_values( array_filter( array_map( 'strval', (array) $c['fwd_chats'] ), array( __CLASS__, 'valid_chat' ) ) );
+		$c['fwd_url']   = self::fwd_url_ok( $c['fwd_url'] ) ? (string) $c['fwd_url'] : '';
 		return $c;
 	}
 
 	private static function save( array $c ) {
 		Lejek_DB::opt_set( self::OPTION, $c );
+	}
+
+	/** Kopie wysyłamy tylko na webhook Make (https://hook.<region>.make.com/…). */
+	public static function fwd_url_ok( $url ) {
+		$url = (string) $url;
+		return (bool) preg_match( '#^https://hook\.[a-z0-9]+\.make\.com/[A-Za-z0-9_-]{10,80}$#', $url );
 	}
 
 	public static function valid_chat( $id ) {
@@ -274,8 +290,10 @@ class Lejek_Telegram {
 	}
 
 	public static function webhook( WP_REST_Request $req ) {
-		$u = $req->get_json_params();
+		$raw = (string) $req->get_body();
+		$u   = $req->get_json_params();
 		if ( is_array( $u ) && self::fresh( isset( $u['update_id'] ) ? (int) $u['update_id'] : 0 ) ) {
+			self::forward( $raw, $u );
 			try {
 				self::dispatch( $u );
 			} catch ( Throwable $e ) {
@@ -285,6 +303,55 @@ class Lejek_Telegram {
 		$r = new WP_REST_Response( array( 'ok' => true ), 200 );
 		$r->header( 'Cache-Control', 'no-store' );
 		return $r;
+	}
+
+	/**
+	 * Kopia wiadomości (bez zmian) do automatu ofert w Make – tylko z czatów z listy.
+	 * Nie czekamy na odpowiedź, a żaden błąd nie zmienia działania Lejka.
+	 */
+	private static function forward( $raw, array $u ) {
+		try {
+			if ( '' === $raw || empty( $u['message'] ) || ! is_array( $u['message'] ) || ! isset( $u['message']['chat']['id'] ) ) {
+				return;
+			}
+			$c = self::cfg();
+			if ( '' === $c['fwd_url'] || ! in_array( (string) $u['message']['chat']['id'], $c['fwd_chats'], true ) ) {
+				return;
+			}
+			wp_remote_post(
+				$c['fwd_url'],
+				array(
+					'body'     => $raw,
+					'headers'  => array( 'Content-Type' => 'application/json' ),
+					'timeout'  => 2,
+					'blocking' => false,
+				)
+			);
+		} catch ( Throwable $e ) {
+			unset( $e );
+		}
+	}
+
+	/**
+	 * Wiadomości o ofertach obsługuje osobny automat (Make) – Lejek ich nie rusza i nie odpisuje.
+	 * Odpowiedź na PDF/brief, /oferta, /oferty, /zasady, /usun, „zrób ofertę…”, „nagranie gotowe”, „nie sprzedałem”, „sprzedane”.
+	 */
+	public static function is_offer( array $m ) {
+		if ( ! empty( $m['reply_to_message'] ) && is_array( $m['reply_to_message'] ) ) {
+			$r = $m['reply_to_message'];
+			if ( ! empty( $r['document'] ) ) {
+				return true;
+			}
+			$rt = ( isset( $r['text'] ) ? (string) $r['text'] : '' ) . ' ' . ( isset( $r['caption'] ) ? (string) $r['caption'] : '' );
+			// „dopinania” = pytanie Lejka po spotkaniu (też wspomina ofertę) – to nie jest brief.
+			if ( preg_match( '/brief|ofert|offer|\.pdf/iu', $rt ) && false === mb_stripos( $rt, 'dopinania' ) ) {
+				return true;
+			}
+		}
+		$t = isset( $m['text'] ) ? (string) $m['text'] : ( isset( $m['caption'] ) ? (string) $m['caption'] : '' );
+		$t = mb_strtolower( remove_accents( trim( $t ) ) );
+		$t = preg_replace( '/^[^\p{L}\p{N}\/]+/u', '', $t );
+		return (bool) preg_match( '/^(\/?(oferta|oferty|zasady|usun)(@\S+)?(\s|$)|zrob\s+ofert|nagranie\s+gotowe|nie\s+sprzedal|sprzedan[eay](\s|$|[^\p{L}]))/u', $t );
 	}
 
 	/** Telegram czasem wysyła tę samą aktualizację drugi raz – robimy ją tylko raz. */
@@ -320,13 +387,16 @@ class Lejek_Telegram {
 			return;
 		}
 		$m = isset( $u['message'] ) && is_array( $u['message'] ) ? $u['message'] : null;
-		if ( ! $m || ! isset( $m['chat']['id'] ) || ! isset( $m['text'] ) ) {
+		if ( ! $m || ! isset( $m['chat']['id'] ) || self::is_offer( $m ) || ! isset( $m['text'] ) ) {
 			return;
 		}
 		$chat = (string) $m['chat']['id'];
 		$text = trim( (string) $m['text'] );
 		if ( ! self::allowed( $chat ) ) {
-			self::stranger( $chat, $m, $text );
+			// Czat tylko do automatu ofert (np. Marka) – kalendarz milczy.
+			if ( ! in_array( $chat, self::cfg()['fwd_chats'], true ) ) {
+				self::stranger( $chat, $m, $text );
+			}
 			return;
 		}
 		if ( Lejek_Security::over_limit( 'tg_cmd_' . $chat, 200, HOUR_IN_SECONDS ) ) {
@@ -445,7 +515,6 @@ class Lejek_Telegram {
 			case 'followup':
 			case 'follow':
 			case 'fu':
-			case 'oferta':
 				self::cmd_new( $chat, $args, true, 'followup' );
 				return;
 			case 'dopinanie':
@@ -461,7 +530,6 @@ class Lejek_Telegram {
 				return;
 			case 'odwolaj':
 			case 'anuluj':
-			case 'usun':
 			case 'cancel':
 				self::cmd_cancel( $chat, $args );
 				return;
@@ -1157,6 +1225,10 @@ class Lejek_Telegram {
 			$c['bot']   = isset( $me['username'] ) ? sanitize_text_field( $me['username'] ) : '';
 		}
 		$c['chats'] = array_slice( $list, 0, 10 );
+		if ( isset( $_POST['fwd_chats'] ) ) {
+			$fwd            = sanitize_text_field( wp_unslash( $_POST['fwd_chats'] ) );
+			$c['fwd_chats'] = array_slice( array_values( array_unique( array_filter( preg_split( '/[\s,;]+/', $fwd, -1, PREG_SPLIT_NO_EMPTY ), array( __CLASS__, 'valid_chat' ) ) ) ), 0, 10 );
+		}
 		if ( '' === $c['token'] ) {
 			self::save( $c );
 			Lejek_Admin::flash( 'Zapisano czaty. Wklej klucz bota, żeby go podłączyć.', 'error' );
@@ -1258,6 +1330,10 @@ class Lejek_Telegram {
 			'bot'       => $c['bot'],
 			'chats'     => count( $c['chats'] ),
 			'waiting'   => count( (array) $c['unknown'] ),
+			'forward'   => array(
+				'host'  => '' !== $c['fwd_url'] ? (string) wp_parse_url( $c['fwd_url'], PHP_URL_HOST ) : '',
+				'chats' => count( $c['fwd_chats'] ),
+			),
 		);
 		if ( $live && '' !== $c['token'] ) {
 			$info = get_transient( 'lejek_tg_info' );
@@ -1299,6 +1375,8 @@ class Lejek_Telegram {
 				<p><label>Klucz bota – możesz wkleić całe pole <code>tg_url</code> ze scenariusza Make (Lejek sam wytnie klucz) albo klucz z BotFather<br><input type="password" name="token" class="regular-text code" autocomplete="off" placeholder="<?php echo '' !== $c['token'] ? 'zapisany – zostaw puste, żeby nie zmieniać' : 'https://api.telegram.org/bot…/sendMessage albo 123456789:AA…'; ?>"></label></p>
 				<p><label>Czaty z dostępem (numery, po przecinku)<br><input type="text" name="chats" class="regular-text code" value="<?php echo esc_attr( implode( ', ', $c['chats'] ) ); ?>"></label><br>
 					<span class="description">Numer czatu: niech Michał napisze do bota „/start” – pojawi się niżej z przyciskiem „Dodaj”.</span></p>
+				<p><label>Czaty, z których kopie wiadomości idą do automatu ofert w Make (numery, po przecinku)<br><input type="text" name="fwd_chats" class="regular-text code" value="<?php echo esc_attr( implode( ', ', $c['fwd_chats'] ) ); ?>"></label><br>
+					<span class="description">Wiadomości o ofertach (/oferta, /oferty, /zasady, /usun, „zrób ofertę…”, „nagranie gotowe”, „nie sprzedałem”, „sprzedane”, odpowiedź na PDF/brief) obsługuje Make – kalendarz ich nie rusza. Czat spoza listy „z dostępem” dostaje tylko kopię do Make, kalendarz mu nie odpisuje.</span></p>
 				<?php submit_button( 'Zapisz i podłącz bota', 'primary', 'submit', false ); ?>
 			</form>
 			<?php foreach ( (array) $c['unknown'] as $u ) : ?>

@@ -777,13 +777,48 @@ class Lejek_Team {
 
 	/**
 	 * Prośby „Call me as soon as possible” z ostatnich dni: bez umówionego potem terminu i nieoznaczone jako załatwione.
+	 * „Nie odebrał” trzyma prośbę na liście, dopóki ostatnia próba jest z ostatnich dni.
 	 *
 	 * @return object[]
 	 */
 	public static function asap_open( $days = 7 ) {
 		global $wpdb;
-		$t = Lejek_DB::leads();
-		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE spam = 0 AND asap_at IS NOT NULL AND asap_at >= %s AND asap_done_at IS NULL AND ( booking_start IS NULL OR booking_start < asap_at ) ORDER BY asap_at DESC", gmdate( 'Y-m-d H:i:s', time() - (int) $days * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$t     = Lejek_DB::leads();
+		$since = gmdate( 'Y-m-d H:i:s', time() - (int) $days * DAY_IN_SECONDS );
+		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE spam = 0 AND asap_at IS NOT NULL AND ( asap_at >= %s OR call_tried_at >= %s ) AND asap_done_at IS NULL AND ( booking_start IS NULL OR booking_start < asap_at ) ORDER BY asap_at DESC", $since, $since ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * Wynik telefonu do osoby z prośbą o telefon.
+	 * won = kupił (znika z listy), noanswer = nie odebrał (zostaje, licznik prób), remove = usuń z listy.
+	 *
+	 * @return object|WP_Error Lead po zmianie.
+	 */
+	public static function asap_result( $lead, $what, $who = 'Michał' ) {
+		if ( ! $lead || ! $lead->asap_at ) {
+			return new WP_Error( 'lead', 'Nie ma takiej prośby o telefon.' );
+		}
+		$now  = current_time( 'mysql', true );
+		$name = Lejek_Leads::full_name( $lead );
+		if ( 'won' === $what ) {
+			Lejek_Leads::update( $lead->id, array( 'outcome' => 'won', 'asap_done_at' => $now ) );
+			Lejek_Agent::log( 'Kupił (prośba o telefon)', $name, $who );
+		} elseif ( 'noanswer' === $what ) {
+			Lejek_Leads::update(
+				$lead->id,
+				array(
+					'call_tries'    => min( 250, (int) ( isset( $lead->call_tries ) ? $lead->call_tries : 0 ) + 1 ),
+					'call_tried_at' => $now,
+				)
+			);
+			Lejek_Agent::log( 'Nie odebrał (prośba o telefon)', $name, $who );
+		} elseif ( 'remove' === $what ) {
+			Lejek_Leads::update( $lead->id, array( 'asap_done_at' => $now ) );
+			Lejek_Agent::log( 'Usunięto prośbę o telefon', $name, $who );
+		} else {
+			return new WP_Error( 'what', 'Nieznany wynik.' );
+		}
+		return Lejek_Leads::get( $lead->id );
 	}
 
 	/** Michał zadzwonił do osoby z prośbą o telefon – znika z listy. */

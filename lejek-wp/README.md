@@ -215,6 +215,18 @@ Taki lead normalnie trafia do Make, CRM i kalendarza, a w Clarity widać jego kr
 (wysłanie i umówienie rozmowy). Reguły są sprawdzane przy zapisie (pytanie musi być pytaniem wyboru, odpowiedzi muszą
 w nim istnieć). Panel ankiety pokazuje je pod „Zdarzenia piksela”.
 
+### Prośby o telefon: wynik rozmowy (od 0.6.7)
+
+W kalendarzu Michała każda prośba „Call me as soon as possible” ma na pasku ✓, a w karcie sekcję „Po telefonie – co dalej?”:
+
+- **🟢 Follow-up na…** – data, godzina, strefa; zielone spotkanie, prośba znika z listy.
+- **💰 Kupił** – `outcome = won`, prośba znika z listy (z potwierdzeniem).
+- **📵 Nie odebrał** – licznik `call_tries` i czas `call_tried_at`; osoba zostaje na liście z dopiskiem „nie odebrał ×N”, także po 7 dniach, dopóki ostatnia próba jest z ostatnich 7 dni.
+- **🗑 Usuń z listy** – np. już umówiony inaczej albo niezainteresowany (bez oceny wyniku).
+- „📅 Umów rozmowę” działa jak dotąd.
+
+Nowe kolumny leada (baza w wersji 9): `outcome`, `call_tries`, `call_tried_at`. API dla Claude pokazuje `asap_done`, `outcome`, `call_tries`; w szczegółach leada w WordPressie jest „Wynik”.
+
 ### Telegram: kopie do automatu ofert (od 0.6.6)
 
 Ten sam bot obsługuje dwie rzeczy w jednym czacie: kalendarz (Lejek) i oferty (osobny scenariusz Make).

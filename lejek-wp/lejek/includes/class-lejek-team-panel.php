@@ -298,6 +298,9 @@ class Lejek_Team_Panel {
 				self::flash( self::conflict( $r, 'followup', $ts, $zone, array(), (int) $lead->id ) );
 				return true;
 			}
+			if ( $lead->asap_at && empty( $lead->asap_done_at ) ) {
+				Lejek_Leads::update( $lead->id, array( 'asap_done_at' => current_time( 'mysql', true ) ) );
+			}
 			Lejek_Telegram::notify_team_change( $r, 'followup' );
 			self::flash( array( 'ok' => 'Follow-up: ' . Lejek_Leads::full_name( $r ) . ' – ' . Lejek_Team::label( $ts, $zone ) . '. Klient nie dostał SMS-a.' . self::zoom_note( $r ), 'open' => (int) $r->id ) );
 			return true;
@@ -311,6 +314,27 @@ class Lejek_Team_Panel {
 			$lead = Lejek_Leads::get( isset( $_POST['lead'] ) ? absint( $_POST['lead'] ) : 0 );
 			$r    = Lejek_Team::asap_done( $lead, 'kalendarz' );
 			self::flash( is_wp_error( $r ) ? array( 'err' => $r->get_error_message() ) : array( 'ok' => 'Prośba o telefon od ' . Lejek_Leads::full_name( $lead ) . ' oznaczona jako załatwiona.' ) );
+			return true;
+		}
+		if ( in_array( $act, array( 'asapwon', 'asapno', 'asapdel' ), true ) ) {
+			$lead = Lejek_Leads::get( isset( $_POST['lead'] ) ? absint( $_POST['lead'] ) : 0 );
+			$what = array(
+				'asapwon' => 'won',
+				'asapno'  => 'noanswer',
+				'asapdel' => 'remove',
+			)[ $act ];
+			$r = Lejek_Team::asap_result( $lead, $what, 'kalendarz' );
+			if ( is_wp_error( $r ) ) {
+				self::flash( array( 'err' => $r->get_error_message() ) );
+				return true;
+			}
+			$name = Lejek_Leads::full_name( $r );
+			$msg  = array(
+				'won'      => '💰 ' . $name . ' – kupił! Usunięto z listy próśb o telefon.',
+				'noanswer' => '📵 ' . $name . ' – nie odebrał (próba ' . (int) $r->call_tries . '). Zostaje na liście, zadzwoń jeszcze raz.',
+				'remove'   => 'Usunięto z listy próśb o telefon: ' . $name . '.',
+			)[ $what ];
+			self::flash( array( 'ok' => $msg ) );
 			return true;
 		}
 		if ( 'move' === $act ) {
@@ -678,7 +702,7 @@ class Lejek_Team_Panel {
 <?php if ( $asap ) : ?>
 	<div class="asapbar"><b>📞 Zadzwoń – prośby o telefon:</b>
 	<?php foreach ( $asap as $a ) : ?>
-		<button type="button" data-ev="a<?php echo (int) $a->id; ?>"><?php echo esc_html( Lejek_Leads::full_name( $a ) . ' · od ' . self::at( self::asap_ts( $a ), $zone )->format( 'j.m G:i' ) ); ?></button>
+		<button type="button" data-ev="a<?php echo (int) $a->id; ?>" title="Kliknij, żeby zadzwonić i oznaczyć wynik"><?php echo esc_html( Lejek_Leads::full_name( $a ) . ' · od ' . self::at( self::asap_ts( $a ), $zone )->format( 'j.m G:i' ) . ( ! empty( $a->call_tries ) ? ' · nie odebrał ×' . (int) $a->call_tries : '' ) ); ?> <span class="tick">✓</span></button>
 	<?php endforeach; ?>
 	</div>
 <?php endif; ?>
@@ -970,10 +994,10 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 	}
 
 	/** „🟢 Umów follow-up” – nowy termin tej samej osoby, na zielono. */
-	private static function followup_form( $l, $zone, $zc, array $formk ) {
+	private static function followup_form( $l, $zone, $zc, array $formk, $label = '🟢 Umów follow-up' ) {
 		$def = self::at( max( time(), Lejek_Team::start_of( $l ) ) + 2 * DAY_IN_SECONDS, $zone );
 		?>
-		<details class="move fu"><summary class="btn">🟢 Umów follow-up</summary>
+		<details class="move fu"><summary class="btn"><?php echo esc_html( $label ); ?></summary>
 			<form method="post" class="form">
 				<?php echo self::hidden( $formk + array( 'act' => 'followup', 'lead' => (int) $l->id ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 				<div class="row3">
@@ -1016,6 +1040,26 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 			<div class="ev-title"><i class="sq c-asap"></i><div><h2>📞 <?php echo esc_html( Lejek_Leads::full_name( $l ) ); ?></h2>
 				<p class="muted"><?php echo esc_html( 'Prosi o telefon jak najszybciej – od ' . self::DAY_FULL[ (int) $a->format( 'N' ) ] . ', ' . $a->format( 'j' ) . ' ' . self::MONTHS_G[ (int) $a->format( 'n' ) ] . ' · ' . $a->format( 'G:i' ) . ' ' . $zc ); ?> <span class="small">(<?php echo esc_html( $lbl_other( $ts ) ); ?>)</span></p></div></div>
 			<?php if ( $l->phone ) : ?><a class="btn pri zoom asapcall" href="tel:<?php echo esc_attr( $l->phone ); ?>">📞 Zadzwoń <?php echo esc_html( $l->phone ); ?></a><?php endif; ?>
+			<?php if ( ! empty( $l->call_tries ) ) : ?><p class="tries">📵 Nie odebrał ×<?php echo (int) $l->call_tries; ?><?php echo $l->call_tried_at ? esc_html( ' · ostatnio ' . self::at( strtotime( $l->call_tried_at . ' UTC' ), $zone )->format( 'j.m G:i' ) . ' ' . $zc ) : ''; ?></p><?php endif; ?>
+			<div class="outcome">
+				<p class="oh">✅ Po telefonie – co dalej?</p>
+				<?php self::followup_form( $l, $zone, $zc, $formk, '🟢 Follow-up na…' ); ?>
+				<div class="obtn">
+					<form method="post" onsubmit="return confirm('<?php echo esc_js( Lejek_Leads::full_name( $l ) ); ?> kupił? Zniknie z listy próśb o telefon.');">
+						<?php echo self::hidden( $formk + array( 'act' => 'asapwon', 'lead' => (int) $l->id ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+						<button type="submit" class="btn won">💰 Kupił</button>
+					</form>
+					<form method="post">
+						<?php echo self::hidden( $formk + array( 'act' => 'asapno', 'lead' => (int) $l->id ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+						<button type="submit" class="btn">📵 Nie odebrał</button>
+					</form>
+					<form method="post" onsubmit="return confirm('Usunąć <?php echo esc_js( Lejek_Leads::full_name( $l ) ); ?> z listy próśb o telefon?');">
+						<?php echo self::hidden( $formk + array( 'act' => 'asapdel', 'lead' => (int) $l->id ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+						<button type="submit" class="btn ghost">🗑 Usuń z listy</button>
+					</form>
+				</div>
+				<p class="muted small">„Nie odebrał” zostawia osobę na liście z licznikiem prób. „Usuń z listy” – np. już umówiony inaczej albo niezainteresowany.</p>
+			</div>
 			<ul class="facts">
 				<?php if ( $l->email ) : ?><li><span>✉️</span><a href="mailto:<?php echo esc_attr( $l->email ); ?>"><?php echo esc_html( $l->email ); ?></a></li><?php endif; ?>
 				<li><span>🏷️</span>Z ankiety – kliknął „Call me as soon as possible”</li>
@@ -1032,11 +1076,6 @@ echo self::js(); // phpcs:ignore WordPress.Security.EscapeOutput
 					<div class="actions"><button type="submit" class="btn pri">Zapisz rozmowę</button></div>
 				</form>
 			</details>
-			<?php self::followup_form( $l, $zone, $zc, $formk ); ?>
-			<form method="post" class="cancel">
-				<?php echo self::hidden( $formk + array( 'act' => 'asapdone', 'lead' => (int) $l->id ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
-				<button type="submit" class="btn ghost">✅ Załatwione – usuń z listy</button>
-			</form>
 		</div>
 		<?php
 	}
@@ -1207,7 +1246,7 @@ body.app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:
 .ad-items{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0;padding-top:6px}.ad-empty{margin:8px 0}
 .ai{display:flex;gap:12px;align-items:flex-start;border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;width:100%}.ai:hover{background:var(--soft)}
 .ai .t{width:96px;flex:none;font-size:13px}.ai .t small{display:block;color:var(--ink2);font-size:11px}
-.ai .n{font-weight:500;min-width:0}.ai .n i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--form);margin-right:8px}.ai.manual .n i{background:var(--manual)}.ai.klara .n i{background:var(--klara)}.ai.followup .n i{background:var(--follow)}.ai.asap .n i{background:var(--asap)}.ai.asap{background:#fce8e6}.asapbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 10px;padding:8px 10px;border-radius:10px;background:#fce8e6;color:var(--asap);font-size:14px}.asapbar button{border:1px solid var(--asap);background:#fff;color:var(--asap);border-radius:16px;padding:4px 10px;font:inherit;cursor:pointer}.btn.asapcall{background:var(--asap);border-color:var(--asap)}.move.fu summary{color:var(--follow)}.todobar{background:#e6f4ea;color:var(--follow)}.todobar button{border-color:var(--follow);color:var(--follow)}.fu-stage{color:var(--follow)}.ai .n small{display:block;color:var(--ink2);font-weight:400;margin-left:18px}
+.ai .n{font-weight:500;min-width:0}.ai .n i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--form);margin-right:8px}.ai.manual .n i{background:var(--manual)}.ai.klara .n i{background:var(--klara)}.ai.followup .n i{background:var(--follow)}.ai.asap .n i{background:var(--asap)}.ai.asap{background:#fce8e6}.asapbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 10px;padding:8px 10px;border-radius:10px;background:#fce8e6;color:var(--asap);font-size:14px}.asapbar button{border:1px solid var(--asap);background:#fff;color:var(--asap);border-radius:16px;padding:4px 10px;font:inherit;cursor:pointer}.btn.asapcall{background:var(--asap);border-color:var(--asap)}.asapbar .tick{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:4px;border-radius:50%;background:var(--asap);color:#fff;font-size:11px;font-weight:700}.outcome{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#f8f9fa}.outcome .oh{margin:0 0 8px;font-weight:600}.outcome .obtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.outcome .obtn form{margin:0}.btn.won{background:#e6f4ea;border-color:#0b8043;color:#0b8043}.tries{margin:8px 0 0;color:var(--asap);font-weight:500}.move.fu summary{color:var(--follow)}.todobar{background:#e6f4ea;color:var(--follow)}.todobar button{border-color:var(--follow);color:var(--follow)}.fu-stage{color:var(--follow)}.ai .n small{display:block;color:var(--ink2);font-weight:400;margin-left:18px}
 .ai.past{opacity:.6}.ai.blk-i{color:var(--ink2)}
 .fab{display:none;position:fixed;right:18px;bottom:22px;width:58px;height:58px;border-radius:18px;border:0;background:#fff;color:var(--blue);font-size:32px;box-shadow:0 1px 3px rgba(60,64,67,.3),0 4px 8px 3px rgba(60,64,67,.15);z-index:20;cursor:pointer}
 /* okienka */

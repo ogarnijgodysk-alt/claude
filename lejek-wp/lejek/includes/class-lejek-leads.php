@@ -561,7 +561,8 @@ class Lejek_Leads {
 						Wysłał: <?php echo esc_html( $l->submitted_at ? get_date_from_gmt( $l->submitted_at, 'd.m.Y H:i' ) : '—' ); ?><br>
 						Kwalifikacja: <?php echo $l->qualified ? '<span class="lejek-ok">tak</span>' : 'nie'; ?><br>
 						Spotkanie: <?php echo $b ? esc_html( $b['label_et'] . ' / ' . $b['label_pl'] ) : '—'; ?><br>
-						Prośba o telefon od razu: <?php echo $l->asap_at ? esc_html( get_date_from_gmt( $l->asap_at, 'd.m.Y H:i' ) ) : '—'; ?><br>
+						Prośba o telefon od razu: <?php echo $l->asap_at ? esc_html( get_date_from_gmt( $l->asap_at, 'd.m.Y H:i' ) ) : '—'; ?><?php echo ! empty( $l->call_tries ) ? esc_html( ' · nie odebrał ×' . (int) $l->call_tries ) : ''; ?><?php echo ! empty( $l->asap_done_at ) ? esc_html( ' · załatwione ' . get_date_from_gmt( $l->asap_done_at, 'd.m H:i' ) ) : ''; ?><br>
+						Wynik: <?php echo 'won' === ( isset( $l->outcome ) ? $l->outcome : '' ) ? '<span class="lejek-ok">💰 kupił</span>' : '—'; ?><br>
 						Źródło: <?php echo esc_html( $l->utm_source ? $l->utm_source . ( $l->utm_campaign ? ' / ' . $l->utm_campaign : '' ) : 'bezpośrednie' ); ?><br>
 						Tag: <?php echo esc_html( ! empty( $l->tag ) ? $l->tag : '—' ); ?></p>
 					<h2>Make</h2>

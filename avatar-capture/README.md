@@ -2,13 +2,13 @@
 
 Wtyczka WordPress do nagrywania ujęć klientów pod avatary AI (HeyGen).
 
-## Stan: v0.5.0
+## Stan: v0.5.1
 
 - Dwie branże, każda z własnym linkiem, pytaniami i formularzem:
   **/record** – agenci nieruchomości, **/record/home-services** – home services (hydraulicy, HVAC, dachy, sprzątanie…).
   Tryb testowy z panelem diagnostyki: **/record-test** i **/record-test/home-services**.
 - Home services: 8 własnych pytań (hs1–hs3, hs8–hs12) + 7 wspólnych (q4–q7, q13–q15).
-  Nagrania lektora dla hs* – tekst w tools/voice-batch-5.txt; dopóki ich nie ma, pytania czyta głos systemowy telefonu.
+  Nagrania lektora dla hs* – tekst w tools/voice-batch-5.txt (ten sam głos co reszta).
 - Klient wpisuje imię i nazwisko → instrukcja → kamera (główny tylny obiektyw, pion).
 - Kontrola kadru na żywo (MediaPipe Pose w przeglądarce): zbliżenie od klatki i cała postać,
   ramka na ekranie, podpowiedzi głosem lektora (ElevenLabs), światło, poziom telefonu.

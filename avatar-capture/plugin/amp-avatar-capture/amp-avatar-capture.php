@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AI Models Partners – Avatar Capture
  * Description:       Nagrywanie ujęć klientów: kontrola kadru, podpowiedzi głosowe, start na hasło, wywiad i zapis na Dysk Google. Strony dla klientów: /record (agenci nieruchomości) i /record/home-services, tryb testowy: /record-test i /record-test/home-services.
- * Version:           0.5.0
+ * Version:           0.5.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            AI Models Partners
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AMPAC_VERSION', '0.5.0' );
+define( 'AMPAC_VERSION', '0.5.1' );
 define( 'AMPAC_FILE', __FILE__ );
 define( 'AMPAC_DIR', plugin_dir_path( __FILE__ ) );
 

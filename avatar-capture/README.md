@@ -2,7 +2,7 @@
 
 Wtyczka WordPress do nagrywania ujęć klientów pod avatary AI (HeyGen).
 
-## Stan: v0.5.1
+## Stan: v0.5.2
 
 - Dwie branże, każda z własnym linkiem, pytaniami i formularzem:
   **/record** – agenci nieruchomości, **/record/home-services** – home services (hydraulicy, HVAC, dachy, sprzątanie…).

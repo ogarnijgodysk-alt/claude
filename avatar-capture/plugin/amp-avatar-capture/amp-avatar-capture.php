@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AI Models Partners – Avatar Capture
  * Description:       Nagrywanie ujęć klientów: kontrola kadru, podpowiedzi głosowe, start na hasło, wywiad i zapis na Dysk Google. Strony dla klientów: /record (agenci nieruchomości) i /record/home-services, tryb testowy: /record-test i /record-test/home-services.
- * Version:           0.5.1
+ * Version:           0.5.2
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            AI Models Partners
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AMPAC_VERSION', '0.5.1' );
+define( 'AMPAC_VERSION', '0.5.2' );
 define( 'AMPAC_FILE', __FILE__ );
 define( 'AMPAC_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -64,6 +64,33 @@ function ampac_query_vars( $vars ) {
 	return $vars;
 }
 add_filter( 'query_vars', 'ampac_query_vars' );
+
+/**
+ * Zapas na wypadek nieodświeżonych reguł adresów (np. cache): rozpoznaje adres po ścieżce,
+ * żeby WordPress nie przekierował klienta na podobnie nazwaną stronę.
+ */
+function ampac_request_fallback( $qv ) {
+	if ( ! empty( $qv['ampac_app'] ) || empty( $_SERVER['REQUEST_URI'] ) ) {
+		return $qv;
+	}
+	$path = trim( (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+	$home = trim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
+	if ( '' !== $home && 0 === strpos( $path, $home . '/' ) ) {
+		$path = substr( $path, strlen( $home ) + 1 );
+	}
+	if ( ! preg_match( '#^record(-test)?(?:/(home-services))?$#', $path, $m ) ) {
+		return $qv;
+	}
+	$qv = array( 'ampac_app' => '1' );
+	if ( ! empty( $m[1] ) ) {
+		$qv['ampac_debug'] = '1';
+	}
+	if ( ! empty( $m[2] ) ) {
+		$qv['ampac_profile'] = $m[2];
+	}
+	return $qv;
+}
+add_filter( 'request', 'ampac_request_fallback' );
 
 function ampac_activate() {
 	ampac_add_rewrite_rules();

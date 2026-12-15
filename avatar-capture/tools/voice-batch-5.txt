@@ -1,0 +1,8 @@
+hs1|Introduce yourself. Your name, your company, and the area you serve.
+hs2|How long have you been doing this work, and how did you get started?
+hs3|What makes your company different from others in your area?
+hs8|What problems do homeowners call you about most often?
+hs9|What's the biggest mistake homeowners make before they call a pro?
+hs10|What's one thing homeowners should never try to fix themselves, and why?
+hs11|What should homeowners do each season to avoid costly repairs?
+hs12|How should someone choose the right company, and what red flags should they watch for?

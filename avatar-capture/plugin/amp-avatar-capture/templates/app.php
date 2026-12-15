@@ -5,11 +5,13 @@
  * @var array  $ampac_config Konfiguracja przekazywana do JS.
  * @var bool   $ampac_debug  Tryb testowy.
  * @var string $ampac_assets Adres katalogu assets/.
+ * @var string $ampac_profile Branża: real-estate albo home-services.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
-$ampac_v = rawurlencode( AMPAC_VERSION );
+$ampac_v  = rawurlencode( AMPAC_VERSION );
+$ampac_hs = ( 'home-services' === $ampac_profile );
 ?><!doctype html>
 <html lang="en">
 <head>
@@ -26,10 +28,10 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 	<div class="inner">
 		<div class="brand"><span class="logo" aria-hidden="true"></span>AI MODELS PARTNERS<?php if ( $ampac_debug ) : ?> <span class="test-tag">TEST</span><?php endif; ?></div>
 		<h1>Let’s record your AI avatar footage</h1>
-		<p class="lead">2 short videos where you answer questions about you, your market and your clients – about 10–15 minutes. The app checks your framing, light and sound, and tells you out loud what to fix.</p>
+		<p class="lead">2 short videos where you answer questions about you, <?php echo $ampac_hs ? 'your work' : 'your market'; ?> and your clients – about 10–15 minutes. The app checks your framing, light and sound, and tells you out loud what to fix.</p>
 		<ol class="shots">
 			<li><span class="num">1</span><span class="txt"><b>Close-up</b><small>Chest up · you and your business</small></span><span class="pill">~5 min</span></li>
-			<li><span class="num">2</span><span class="txt"><b>Waist up</b><small>From the waist up · your market and tips</small></span><span class="pill">~5 min</span></li>
+			<li><span class="num">2</span><span class="txt"><b>Waist up</b><small>From the waist up · <?php echo $ampac_hs ? 'your work' : 'your market'; ?> and tips</small></span><span class="pill">~5 min</span></li>
 		</ol>
 		<h2 class="eyebrow">Before you start</h2>
 		<ul class="tips">
@@ -164,8 +166,15 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 		<h1>A few quick details</h1>
 		<p class="lead">These help us write your videos. Fill in what you know – or skip and send them to us later.</p>
 		<div class="form">
+			<?php if ( $ampac_hs ) : ?>
+			<label class="field-label" for="d-company">Company name, license and insurance</label>
+			<input class="field" id="d-company" type="text" autocomplete="organization">
+			<label class="field-label" for="d-services">Services you offer</label>
+			<textarea class="field area" id="d-services" rows="2" placeholder="e.g. AC repair and installation, furnace tune-ups, duct cleaning"></textarea>
+			<?php else : ?>
 			<label class="field-label" for="d-brokerage">Brokerage and license number</label>
 			<input class="field" id="d-brokerage" type="text" autocomplete="organization">
+			<?php endif; ?>
 			<label class="field-label" for="d-website">Website</label>
 			<input class="field" id="d-website" type="url" inputmode="url" placeholder="https://">
 			<label class="field-label" for="d-socials">Your social media profiles (links)</label>
@@ -179,24 +188,34 @@ $ampac_v = rawurlencode( AMPAC_VERSION );
 				<label><input type="checkbox" name="d-grow" value="LinkedIn"> LinkedIn</label>
 			</fieldset>
 			<label class="field-label" for="d-contact">Where should interested people go?</label>
-			<input class="field" id="d-contact" type="text" placeholder="Call or text, booking link, home valuation page…">
+			<input class="field" id="d-contact" type="text" placeholder="<?php echo $ampac_hs ? 'Call or text, booking link, free estimate page…' : 'Call or text, booking link, home valuation page…'; ?>">
 			<label class="field-label" for="d-results">Recent results</label>
-			<textarea class="field area" id="d-results" rows="2" placeholder="Homes sold, volume, awards, rankings"></textarea>
+			<textarea class="field area" id="d-results" rows="2" placeholder="<?php echo $ampac_hs ? 'Years in business, jobs done, reviews and rating, awards' : 'Homes sold, volume, awards, rankings'; ?>"></textarea>
 			<label class="field-label" for="d-leads">Where do your clients come from today?</label>
-			<input class="field" id="d-leads" type="text" placeholder="Referrals, sphere, Zillow, open houses, ads…">
+			<input class="field" id="d-leads" type="text" placeholder="<?php echo $ampac_hs ? 'Referrals, Google, Yelp, Angi, Thumbtack, ads…' : 'Referrals, sphere, Zillow, open houses, ads…'; ?>">
 			<fieldset class="chips">
 				<legend class="field-label">Tone of your videos</legend>
 				<label><input type="checkbox" name="d-tone" value="Expert"> Expert</label>
+				<?php if ( $ampac_hs ) : ?>
+				<label><input type="checkbox" name="d-tone" value="Friendly neighbor"> Friendly neighbor</label>
+				<label><input type="checkbox" name="d-tone" value="Premium"> Premium</label>
+				<?php else : ?>
 				<label><input type="checkbox" name="d-tone" value="Friendly local guide"> Friendly local guide</label>
 				<label><input type="checkbox" name="d-tone" value="Luxury"> Luxury</label>
+				<?php endif; ?>
 				<label><input type="checkbox" name="d-tone" value="Fun"> Fun</label>
 			</fieldset>
-			<label class="field-label" for="d-creators">3 agents or creators whose content you like</label>
+			<label class="field-label" for="d-creators">3 <?php echo $ampac_hs ? 'businesses' : 'agents'; ?> or creators whose content you like</label>
 			<textarea class="field area" id="d-creators" rows="2"></textarea>
 			<label class="field-label" for="d-avoid">Topics or words we should never use</label>
 			<textarea class="field area" id="d-avoid" rows="2"></textarea>
+			<?php if ( $ampac_hs ) : ?>
+			<label class="field-label" for="d-disclaimers">Anything that must appear in your videos</label>
+			<textarea class="field area" id="d-disclaimers" rows="2" placeholder="License number, “Licensed &amp; insured”, service area…"></textarea>
+			<?php else : ?>
 			<label class="field-label" for="d-disclaimers">Disclaimers your brokerage requires</label>
 			<textarea class="field area" id="d-disclaimers" rows="2" placeholder="Brokerage name, license number, Equal Housing logo…"></textarea>
+			<?php endif; ?>
 			<label class="field-label" for="d-approval">Who approves videos on your side, and how quickly?</label>
 			<input class="field" id="d-approval" type="text">
 		</div>

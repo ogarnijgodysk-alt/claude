@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       AI Models Partners – Avatar Capture
- * Description:       Nagrywanie ujęć klientów: kontrola kadru, podpowiedzi głosowe, start na hasło, wywiad i zapis na Dysk Google. Strona dla klientów: /record, tryb testowy: /record-test.
- * Version:           0.4.1
+ * Description:       Nagrywanie ujęć klientów: kontrola kadru, podpowiedzi głosowe, start na hasło, wywiad i zapis na Dysk Google. Strony dla klientów: /record (agenci nieruchomości) i /record/home-services, tryb testowy: /record-test i /record-test/home-services.
+ * Version:           0.5.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            AI Models Partners
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AMPAC_VERSION', '0.4.1' );
+define( 'AMPAC_VERSION', '0.5.0' );
 define( 'AMPAC_FILE', __FILE__ );
 define( 'AMPAC_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -26,6 +26,23 @@ require_once AMPAC_DIR . 'includes/settings.php';
 function ampac_add_rewrite_rules() {
 	add_rewrite_rule( '^record/?$', 'index.php?ampac_app=1', 'top' );
 	add_rewrite_rule( '^record-test/?$', 'index.php?ampac_app=1&ampac_debug=1', 'top' );
+	add_rewrite_rule( '^record/home-services/?$', 'index.php?ampac_app=1&ampac_profile=home-services', 'top' );
+	add_rewrite_rule( '^record-test/home-services/?$', 'index.php?ampac_app=1&ampac_debug=1&ampac_profile=home-services', 'top' );
+}
+
+/**
+ * Branże: każda ma własny link, pytania i formularz. Domyślnie agenci nieruchomości.
+ */
+function ampac_profiles() {
+	return array(
+		'real-estate'   => 'Agenci nieruchomości',
+		'home-services' => 'Home services',
+	);
+}
+
+function ampac_current_profile() {
+	$p = sanitize_key( (string) get_query_var( 'ampac_profile' ) );
+	return array_key_exists( $p, ampac_profiles() ) ? $p : 'real-estate';
 }
 add_action( 'init', 'ampac_add_rewrite_rules' );
 
@@ -43,6 +60,7 @@ add_action( 'init', 'ampac_maybe_flush_rules', 20 );
 function ampac_query_vars( $vars ) {
 	$vars[] = 'ampac_app';
 	$vars[] = 'ampac_debug';
+	$vars[] = 'ampac_profile';
 	return $vars;
 }
 add_filter( 'query_vars', 'ampac_query_vars' );
@@ -63,13 +81,17 @@ register_deactivation_hook( __FILE__, 'ampac_deactivate' );
 /**
  * Adres aplikacji – działa z ładnymi linkami i bez nich.
  */
-function ampac_app_url( $debug = false ) {
+function ampac_app_url( $debug = false, $profile = 'real-estate' ) {
+	$suffix = ( 'real-estate' === $profile ) ? '' : $profile . '/';
 	if ( get_option( 'permalink_structure' ) ) {
-		return home_url( $debug ? '/record-test/' : '/record/' );
+		return home_url( ( $debug ? '/record-test/' : '/record/' ) . $suffix );
 	}
 	$args = array( 'ampac_app' => '1' );
 	if ( $debug ) {
 		$args['ampac_debug'] = '1';
+	}
+	if ( $suffix ) {
+		$args['ampac_profile'] = $profile;
 	}
 	return add_query_arg( $args, home_url( '/' ) );
 }
@@ -104,7 +126,8 @@ function ampac_render_app() {
 	header( 'Permissions-Policy: camera=(self), microphone=(self), accelerometer=(self), gyroscope=(self), screen-wake-lock=(self)' );
 	header( 'X-Robots-Tag: noindex, nofollow', true );
 
-	$ampac_debug  = (bool) get_query_var( 'ampac_debug' );
+	$ampac_debug   = (bool) get_query_var( 'ampac_debug' );
+	$ampac_profile = ampac_current_profile();
 	$ampac_assets = plugins_url( 'assets/', AMPAC_FILE );
 	$ampac_config = array(
 		'version'   => AMPAC_VERSION,
@@ -115,6 +138,7 @@ function ampac_render_app() {
 		'minSec'    => (int) get_option( 'ampac_min_sec', 120 ),
 		'maxSec'    => (int) get_option( 'ampac_max_sec', 600 ),
 		'orientation' => ampac_get_orientation(),
+		'profile'   => $ampac_profile,
 		'mp'        => ampac_mediapipe_urls(),
 	);
 	include AMPAC_DIR . 'templates/app.php';

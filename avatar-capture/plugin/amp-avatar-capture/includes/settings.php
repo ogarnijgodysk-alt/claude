@@ -60,8 +60,10 @@ function ampac_render_settings() {
 
 		<h2>Linki</h2>
 		<p>
-			Dla klientów: <a href="<?php echo esc_url( ampac_app_url() ); ?>" target="_blank" rel="noopener"><code><?php echo esc_html( ampac_app_url() ); ?></code></a><br>
-			Tryb testowy (z diagnostyką): <a href="<?php echo esc_url( ampac_app_url( true ) ); ?>" target="_blank" rel="noopener"><code><?php echo esc_html( ampac_app_url( true ) ); ?></code></a>
+			<?php foreach ( ampac_profiles() as $ampac_p => $ampac_label ) : ?>
+				<b><?php echo esc_html( $ampac_label ); ?></b> – dla klientów: <a href="<?php echo esc_url( ampac_app_url( false, $ampac_p ) ); ?>" target="_blank" rel="noopener"><code><?php echo esc_html( ampac_app_url( false, $ampac_p ) ); ?></code></a>,
+				tryb testowy: <a href="<?php echo esc_url( ampac_app_url( true, $ampac_p ) ); ?>" target="_blank" rel="noopener"><code><?php echo esc_html( ampac_app_url( true, $ampac_p ) ); ?></code></a><br>
+			<?php endforeach; ?>
 		</p>
 
 		<form method="post" action="options.php">

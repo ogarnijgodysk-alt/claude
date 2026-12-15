@@ -44,8 +44,10 @@
     interview_continue: ['A few more questions', ''],
     last_question_done: ['That was the last question', 'Raise your hand when you’re done.']
   };
-  // Pytania wywiadu – jedna kolejka na oba ujęcia (co nie padnie w 1., pada w 2.).
-  var QUESTIONS = [
+  // Pytania wywiadu – jedna kolejka na oba ujęcia: 1–7 zbliżenie, 8–15 od pasa w górę.
+  // Każda branża ma własną listę; pytania wspólne (q4–q7, q13–q15) używają tych samych nagrań lektora.
+  var PROFILE = CFG.profile === 'home-services' ? 'home-services' : 'real-estate';
+  var QUESTIONS_RE = [
     { id: 'q1', text: 'Introduce yourself. Your name, your brokerage, and the area you serve.', ref: '1, 4' },
     { id: 'q2', text: 'How long have you been in real estate, and how did you get started?', ref: '2' },
     { id: 'q3', text: 'What makes you different from other agents in your market?', ref: '3' },
@@ -62,6 +64,19 @@
     { id: 'q14', text: 'What do you love doing in your area outside of work?', ref: 'content' },
     { id: 'q15', text: 'Why do you love what you do?', ref: 'content' }
   ];
+  var QUESTIONS_HS = [
+    { id: 'hs1', text: 'Introduce yourself. Your name, your company, and the area you serve.', ref: 'intro' },
+    { id: 'hs2', text: 'How long have you been doing this work, and how did you get started?', ref: 'story' },
+    { id: 'hs3', text: 'What makes your company different from others in your area?', ref: 'usp' },
+    QUESTIONS_RE[3], QUESTIONS_RE[4], QUESTIONS_RE[5], QUESTIONS_RE[6],
+    { id: 'hs8', text: 'What problems do homeowners call you about most often?', ref: 'content' },
+    { id: 'hs9', text: 'What’s the biggest mistake homeowners make before they call a pro?', ref: 'content' },
+    { id: 'hs10', text: 'What’s one thing homeowners should never try to fix themselves, and why?', ref: 'content' },
+    { id: 'hs11', text: 'What should homeowners do each season to avoid costly repairs?', ref: 'content' },
+    { id: 'hs12', text: 'How should someone choose the right company, and what red flags should they watch for?', ref: 'content' },
+    QUESTIONS_RE[12], QUESTIONS_RE[13], QUESTIONS_RE[14]
+  ];
+  var QUESTIONS = PROFILE === 'home-services' ? QUESTIONS_HS : QUESTIONS_RE;
   QUESTIONS.forEach(function (q) { TEXT[q.id] = q.text; });
   var VOICE_IDS = ['welcome', 'not_visible', 'step_left', 'step_right', 'step_back', 'come_closer', 'head_cut',
     'raise_phone', 'lower_phone', 'straighten', 'too_dark', 'backlight', 'hold_still', 'ready_say_start', 'say_start_again',
@@ -84,7 +99,7 @@
     },
     {
       id: 'waistup', label: 'Waist up', title: 'Waist up', file: '2-waist-up',
-      sub: 'About 5 minutes answering 8 questions about your market.',
+      sub: PROFILE === 'home-services' ? 'About 5 minutes answering 8 questions about your work and your best tips.' : 'About 5 minutes answering 8 questions about your market.',
       distance: '5–6 ft away', height: LANDSCAPE ? 'Phone sideways, about chest height.' : 'Phone upright, about chest height.',
       tips: ['Stand so the frame shows you from the top of your head down to your waist.',
         'Natural hand gestures are great – keep them in the frame.',
@@ -1059,7 +1074,8 @@
   // Spis pytań i odpowiedzi z czasami w nagraniu – podstawa do transkrypcji i treści.
   function answersIndex(rec) {
     var dur = (rec.end - rec.start) / 1000;
-    var qm = rec.mutes.filter(function (x) { return /^q\d+$/.test(x.id); });
+    var qids = QUESTIONS.map(function (q) { return q.id; });
+    var qm = rec.mutes.filter(function (x) { return qids.indexOf(x.id) >= 0; });
     var items = rec.asked.map(function (a) {
       var w = qm.filter(function (x) { return x.id === a.id; })[0];
       var answerFrom = w ? w.to : a.from;
@@ -1074,7 +1090,7 @@
       };
     });
     return {
-      client: S.name, shot: rec.shot, recorded_at: new Date().toISOString(), app_version: CFG.version,
+      client: S.name, industry: PROFILE, shot: rec.shot, recorded_at: new Date().toISOString(), app_version: CFG.version,
       duration: Math.round(dur * 10) / 10, orientation: LANDSCAPE ? 'landscape' : 'portrait',
       note: 'Times are seconds from the start of the video. The app voice is muted in the recording, so question moments are silent.',
       muted_moments: rec.mutes.map(function (x) { return { id: x.id, from: Math.round(x.from * 10) / 10, to: Math.round(x.to * 10) / 10 }; }),
@@ -1241,7 +1257,7 @@
       c.uploaded = 'brak Dysku';
       return;
     }
-    var summary = c.shot.label + ' · ' + clock(c.stats.duration) + ' · ' + c.stats.questions + ' questions · ' + c.verdict;
+    var summary = (PROFILE === 'home-services' ? 'Home services · ' : 'Real estate · ') + c.shot.label + ' · ' + clock(c.stats.duration) + ' · ' + c.stats.questions + ' questions · ' + c.verdict;
     if (!c.items) {
       c.items = [{ blob: c.blob, name: fileName, mime: c.type.split(';')[0], notify: true, summary: summary,
         description: 'AI Models Partners app v' + CFG.version + ' · ' + summary }];
@@ -1316,18 +1332,13 @@
 
   /* ---------- formularz „A few quick details” (można pominąć) ---------- */
 
-  var DETAIL_FIELDS = [
-    ['d-brokerage', 'Brokerage and license number'],
-    ['d-website', 'Website'],
-    ['d-socials', 'Social media profiles'],
-    ['d-contact', 'Where interested people should go'],
-    ['d-results', 'Recent results'],
-    ['d-leads', 'Where clients come from today'],
-    ['d-creators', 'Agents or creators they like'],
-    ['d-avoid', 'Topics and words to avoid'],
-    ['d-disclaimers', 'Required disclaimers'],
-    ['d-approval', 'Who approves videos, and how quickly']
-  ];
+  function detailFields() {
+    return Array.prototype.slice.call(document.querySelectorAll('#scr-details input.field, #scr-details textarea.field'))
+      .map(function (el) {
+        var lab = document.querySelector('label[for="' + el.id + '"]');
+        return [el.id, lab ? lab.textContent.trim() : el.id];
+      });
+  }
   function openDetails() {
     stopLoops();
     stopListening();
@@ -1338,9 +1349,9 @@
     return Array.prototype.slice.call(document.querySelectorAll('input[name="' + name + '"]:checked')).map(function (x) { return x.value; });
   }
   async function saveDetails() {
-    var data = { client: S.name, saved_at: new Date().toISOString() };
+    var data = { client: S.name, industry: PROFILE, saved_at: new Date().toISOString() };
     var lines = ['A FEW QUICK DETAILS – ' + S.name, ''];
-    DETAIL_FIELDS.forEach(function (f) {
+    detailFields().forEach(function (f) {
       var v = $(f[0]).value.trim();
       data[f[0].slice(2)] = v;
       lines.push(f[1] + ':', v || '–', '');
@@ -1445,7 +1456,7 @@
     var d = S.diag, v = d.video || {}, a = d.audio || {}, c = S.current;
     var L = [];
     L.push('RAPORT v' + CFG.version + ' – ' + new Date().toLocaleString('pl-PL'));
-    L.push('Klient: ' + S.name + ' | folder: ' + S.folder);
+    L.push('Klient: ' + S.name + ' | branża: ' + PROFILE + ' | folder: ' + S.folder);
     L.push('Przeglądarka: ' + navigator.userAgent);
     L.push('Kamera: ' + (d.videoLabel || '?') + ' | ' + v.width + '×' + v.height + ' @' + Math.round(v.frameRate || 0) + ' | kamery: ' + (d.cameras || []).join(' / '));
     L.push('Mikrofon: ' + (d.audioLabel || '?') + ' | ' + a.sampleRate + ' Hz | echo=' + a.echoCancellation + ' szumy=' + a.noiseSuppression + ' AGC=' + a.autoGainControl + ' | ponowne włączenia: ' + (d.micReacquired || 0));

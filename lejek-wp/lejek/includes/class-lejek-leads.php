@@ -111,6 +111,10 @@ class Lejek_Leads {
 		if ( $def['qualify'] && isset( $answers[ $def['qualify']['question'] ] ) ) {
 			$qualified = in_array( $answers[ $def['qualify']['question'] ], $def['qualify']['options'], true );
 		}
+		// 0.6.8: lead z innej ścieżki (routes) dostaje tag ankiety docelowej, np. „home-services”.
+		$route = Lejek_Forms::route_form( $def, $answers );
+		$rdef  = $route ? Lejek_Forms::def( $route ) : null;
+		$tag   = $rdef && '' !== $rdef['tag'] ? $rdef['tag'] : $def['tag'];
 		$now  = current_time( 'mysql', true );
 		$data = array(
 			'updated_at'   => $now,
@@ -120,6 +124,7 @@ class Lejek_Leads {
 			'status'       => 'complete',
 			'qualified'    => $qualified ? 1 : 0,
 			'spam'         => $spam ? 1 : 0,
+			'tag'          => self::clean_tag( $tag ),
 		) + self::fields( $def, $answers );
 		$wpdb->update( Lejek_DB::leads(), $data, array( 'id' => $lead->id ) );
 		if ( ! $spam ) {
@@ -172,16 +177,29 @@ class Lejek_Leads {
 	 * więc obecne scenariusze Make działają bez zmian. Dodatkowe dane Lejka są w polu „lejek”.
 	 */
 	public static function payload( $lead, $event ) {
-		$def     = Lejek_Forms::def( $lead->form_id );
-		$form    = get_post( $lead->form_id );
+		// 0.6.8: lead z innej ścieżki idzie w formacie ankiety docelowej (te same pytania i kolejność),
+		// więc jej scenariusze Make działają bez zmian. Dane kontaktowe dopasowujemy po polu (imię, e-mail, telefon).
+		$path    = self::pipeline_form( $lead );
+		$def     = Lejek_Forms::def( $path );
+		$form    = get_post( $path );
 		$answers = self::answers( $lead );
+		$contact = array(
+			'first_name' => $lead->first_name,
+			'last_name'  => $lead->last_name,
+			'email'      => $lead->email,
+			'phone'      => $lead->phone,
+		);
 		$qs      = array();
 		foreach ( $def ? $def['questions'] : array() as $q ) {
+			$v = isset( $answers[ $q['id'] ] ) ? $answers[ $q['id'] ] : null;
+			if ( null === $v && $q['field'] && '' !== (string) $contact[ $q['field'] ] ) {
+				$v = $contact[ $q['field'] ];
+			}
 			$qs[] = array(
 				'id'    => $q['id'],
 				'name'  => $q['label'],
 				'type'  => Lejek_Forms::FILLOUT_TYPES[ $q['type'] ],
-				'value' => isset( $answers[ $q['id'] ] ) ? $answers[ $q['id'] ] : null,
+				'value' => $v,
 			);
 		}
 		$params = array();
@@ -241,6 +259,8 @@ class Lejek_Leads {
 				'source'     => $lead->utm_source,
 				'campaign'   => $lead->utm_campaign,
 				'tag'        => isset( $lead->tag ) ? (string) $lead->tag : '',
+				'form_id'    => (int) $lead->form_id,
+				'path_form'  => (int) $path,
 				'site'       => wp_parse_url( home_url(), PHP_URL_HOST ),
 				'lead_url'   => admin_url( 'admin.php?page=lejek-leads&lead=' . (int) $lead->id ),
 			),
@@ -273,9 +293,28 @@ class Lejek_Leads {
 		self::send( $lead, 'nobooking' );
 	}
 
+	/**
+	 * Ankieta, której ścieżką idzie lead: jego własna albo docelowa z routes (0.6.8), jeśli odpowiedzi pasują.
+	 * Od niej zależą webhooki Make, format zgłoszenia i strona z kalendarzem.
+	 */
+	public static function pipeline_form( $lead ) {
+		$def = $lead && $lead->form_id ? Lejek_Forms::def( $lead->form_id ) : null;
+		if ( ! $def || empty( $def['routes'] ) ) {
+			return $lead ? (int) $lead->form_id : 0;
+		}
+		$route = Lejek_Forms::route_form( $def, self::answers( $lead ) );
+		return $route ? $route : (int) $lead->form_id;
+	}
+
+	/** Definicja ankiety, której ścieżką idzie lead. */
+	public static function pipeline_def( $lead ) {
+		$id = self::pipeline_form( $lead );
+		return $id ? Lejek_Forms::def( $id ) : null;
+	}
+
 	/** Adresy webhooków dla zdarzenia: „submit” (nowy lead) albo „booking”/„asap”/„nobooking” (spotkanie albo jego brak). */
 	private static function urls_for( $lead, $event ) {
-		$h = Lejek_Forms::hooks( $lead->form_id );
+		$h = Lejek_Forms::hooks( self::pipeline_form( $lead ) );
 		return 'submit' === $event ? $h['submit'] : $h['booking'];
 	}
 

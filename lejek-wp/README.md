@@ -238,6 +238,16 @@ Ten sam bot obsługuje dwie rzeczy w jednym czacie: kalendarz (Lejek) i oferty (
 - Czat z listy kopii, który nie ma dostępu do kalendarza, dostaje tylko kopię do Make – kalendarz mu nie odpisuje.
 - Lejek nie zapisuje treści odebranych wiadomości (w dzienniku są tylko wykonane akcje).
 
+### Rozgałęzienie ankiety i ścieżki (od 0.6.8)
+
+Jedna ankieta może mieć różne pytania dla różnych osób, bez wydłużania jej:
+
+- `show_if` przy pytaniu: `{"question": "<id wcześniejszego pytania wyboru>", "options": ["…"]}`. Pytanie widać tylko przy tych odpowiedziach. Ukryte pytania nie są wymagane, a ich odpowiedzi serwer odrzuca. Numeracja i pasek postępu liczą tylko widoczne pytania. Pytania z danymi kontaktowymi (`field`) nie mogą być warunkowe.
+- `label_if` przy pytaniu: `{"question": "…", "options": ["…"], "label": "…"}`. Inna treść tego samego pytania przy wybranej odpowiedzi (np. „more jobs” zamiast „more listings”).
+- `routes` w ankiecie: `[{"question": "…", "options": ["…"], "form": <numer innej ankiety>}]`. Lead z taką odpowiedzią idzie ścieżką ankiety docelowej: dostaje jej tag, trafia na jej webhooki Make (zgłoszenie, termin, brak terminu) w formacie jej pytań (dane kontaktowe dopasowane po polu) i na jej stronę z kalendarzem. Statystyki zostają przy ankiecie, w której klient odpowiadał. W zgłoszeniu do Make pola `lejek.form_id` i `lejek.path_form` mówią, skąd lead przyszedł i którą ścieżką poszedł.
+
+Przykład: w ankiecie dla agentów odpowiedź „Home service business owner” pokazuje pytania o branżę i wartość zlecenia zamiast pytań o źródło leadów i filmy, a lead trafia do zakładki „Home Services” w CRM z tagiem 🏠.
+
 ### Tag leada (od 0.6.5)
 
 Pole `"tag"` w definicji ankiety (np. `"tag": "home-services"`) oznacza każdego leada z tej ankiety. Tag:

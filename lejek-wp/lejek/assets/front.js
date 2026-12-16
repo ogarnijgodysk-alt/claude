@@ -154,6 +154,40 @@
 
 		function persist() { store(key, { step: st.step, answers: st.answers, token: st.token }); }
 
+		/* Rozgałęzienie (show_if): pytanie widać tylko przy wybranej odpowiedzi na wcześniejsze pytanie. */
+		function visible(i) {
+			var c = qs[i] && qs[i].show_if;
+			if (!c) { return true; }
+			var a = st.answers[c.question];
+			return !!a && c.options.indexOf(a) !== -1;
+		}
+		function nextIndex(i) {
+			for (var j = i + 1; j < qs.length; j++) { if (visible(j)) { return j; } }
+			return -1;
+		}
+		function prevIndex(i) {
+			for (var j = i - 1; j >= 0; j--) { if (visible(j)) { return j; } }
+			return -1;
+		}
+		function position(i) {
+			var n = 0;
+			for (var j = 0; j <= i && j < qs.length; j++) { if (visible(j)) { n++; } }
+			return n;
+		}
+		function total() {
+			var n = 0;
+			for (var j = 0; j < qs.length; j++) { if (visible(j)) { n++; } }
+			return n || qs.length;
+		}
+		/** Odpowiedzi tylko z widocznej ścieżki (po zmianie odpowiedzi stare z drugiej ścieżki nie idą dalej). */
+		function pathAnswers() {
+			var out = {};
+			for (var j = 0; j < qs.length; j++) {
+				if (visible(j) && st.answers[qs[j].id] !== undefined) { out[qs[j].id] = st.answers[qs[j].id]; }
+			}
+			return out;
+		}
+
 		function ensureStarted() {
 			if (st.token) { return Promise.resolve(st.token); }
 			if (st.starting) { return st.starting; }
@@ -178,12 +212,12 @@
 			clearTimeout(saveTimer);
 			saveTimer = setTimeout(function () {
 				if (!st.token) { return; }
-				call(cfg, 'POST', 'form/save', { token: st.token, step: Math.max(0, st.step), answers: st.answers });
+				call(cfg, 'POST', 'form/save', { token: st.token, step: Math.max(0, st.step), answers: pathAnswers() });
 			}, 400);
 		}
 
 		function setProgress() {
-			var p = st.step < 0 ? 0 : Math.min(100, Math.round(st.step / qs.length * 100));
+			var p = st.step < 0 ? 0 : Math.min(100, Math.round((position(st.step) - 1) / total() * 100));
 			bar.style.width = p + '%';
 		}
 
@@ -218,10 +252,13 @@
 		function question(i, message) {
 			var q = qs[i], err = h('p', { 'class': 'lf-err', role: 'alert', text: message || '' });
 			var nodes = [];
-			if (i > 0 || def.cover) {
-				nodes.push(h('button', { type: 'button', 'class': 'lf-back', text: '← Back', on: { click: function () { go(i - 1); } } }));
+			var prev = prevIndex(i);
+			if (prev >= 0 || def.cover) {
+				nodes.push(h('button', { type: 'button', 'class': 'lf-back', text: '← Back', on: { click: function () { go(prev); } } }));
 			}
-			var label = h('h2', { 'class': 'lf-q', id: 'lf-q-' + i }, [h('span', { 'class': 'lf-num', text: (i + 1) + ' →' }), q.label + (q.required ? ' *' : '')]);
+			var li = q.label_if, text = q.label;
+			if (li && st.answers[li.question] && li.options.indexOf(st.answers[li.question]) !== -1) { text = li.label; }
+			var label = h('h2', { 'class': 'lf-q', id: 'lf-q-' + i }, [h('span', { 'class': 'lf-num', text: position(i) + ' →' }), text + (q.required ? ' *' : '')]);
 			nodes.push(label);
 			if (q.caption) { nodes.push(paras(q.caption, 'lf-caption')); }
 
@@ -231,7 +268,8 @@
 				if (v) { st.answers[q.id] = v; } else { delete st.answers[q.id]; }
 				persist();
 				ensureStarted().then(function () { saveProgress(); }, function () {});
-				if (i + 1 < qs.length) { go(i + 1); } else { submit(); }
+				var nx = nextIndex(i);
+				if (nx !== -1) { go(nx); } else { submit(); }
 			}
 
 			if (q.type === 'choice') {
@@ -270,18 +308,19 @@
 				});
 				input.addEventListener('input', function () { err.textContent = ''; });
 				nodes.push(input);
-				var last = i + 1 === qs.length;
+				var last = nextIndex(i) === -1;
 				nodes.push(h('div', { 'class': 'lf-row' }, [
 					h('button', { type: 'button', 'class': 'lf-btn', text: last ? def.submit_label : 'OK ✓', on: { click: function () { next(input.value.trim()); } } }),
 					multi ? null : h('span', { 'class': 'lf-hint', text: 'press Enter ↵' })
 				]));
 			}
-			if (i + 1 === qs.length && def.consent) { nodes.push(paras(def.consent, 'lf-consent')); }
+			if (nextIndex(i) === -1 && def.consent) { nodes.push(paras(def.consent, 'lf-consent')); }
 			nodes.push(err);
 			show(nodes);
 		}
 
 		function go(i) {
+			if (i >= 0 && !visible(i)) { var nx = nextIndex(i); i = nx !== -1 ? nx : prevIndex(i); }
 			st.step = i;
 			persist();
 			if (i < 0) { cover(); } else { question(i); }
@@ -293,7 +332,7 @@
 			show([h('div', { 'class': 'lf-wait' }, [h('span', { 'class': 'lf-spin', 'aria-hidden': 'true' }), h('span', { text: 'Sending…' })])]);
 			bar.style.width = '100%';
 			ensureStarted().then(function (token) {
-				return call(cfg, 'POST', 'form/submit', { token: token, answers: st.answers, website: hp.value });
+				return call(cfg, 'POST', 'form/submit', { token: token, answers: pathAnswers(), website: hp.value });
 			}).then(function (r) {
 				st.busy = false;
 				if (r.status !== 200 || !r.data.ok) {

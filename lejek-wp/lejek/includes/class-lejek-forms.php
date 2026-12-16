@@ -250,6 +250,66 @@ class Lejek_Forms {
 				}
 				$item['options'] = $clean;
 			}
+			// 0.6.8: pytanie pokazujemy tylko przy wybranej odpowiedzi na wcześniejsze pytanie wyboru (rozgałęzienie ankiety).
+			$item['show_if'] = null;
+			if ( ! empty( $q['show_if'] ) && is_array( $q['show_if'] ) ) {
+				$sid = isset( $q['show_if']['question'] ) && is_scalar( $q['show_if']['question'] ) ? (string) $q['show_if']['question'] : '';
+				$src = null;
+				foreach ( $def['questions'] as $prev ) {
+					if ( $prev['id'] === $sid ) {
+						$src = $prev;
+					}
+				}
+				if ( ! $src || 'choice' !== $src['type'] ) {
+					return new WP_Error( 'lejek_def', "Pytanie {$n}: show_if.question musi wskazywać wcześniejsze pytanie wyboru." );
+				}
+				$sopts = array();
+				foreach ( isset( $q['show_if']['options'] ) && is_array( $q['show_if']['options'] ) ? $q['show_if']['options'] : array() as $o ) {
+					$o = self::text( $o, 200 );
+					if ( ! in_array( $o, $src['options'], true ) ) {
+						return new WP_Error( 'lejek_def', "Pytanie {$n}: show_if.options: „{$o}” nie jest odpowiedzią w pytaniu {$sid}." );
+					}
+					$sopts[] = $o;
+				}
+				if ( ! $sopts ) {
+					return new WP_Error( 'lejek_def', "Pytanie {$n}: show_if.options: podaj odpowiedzi, przy których pytanie się pokazuje." );
+				}
+				if ( '' !== $field ) {
+					return new WP_Error( 'lejek_def', "Pytanie {$n}: pytanie z danymi kontaktowymi (field) nie może być warunkowe." );
+				}
+				$item['show_if'] = array(
+					'question' => $sid,
+					'options'  => array_values( array_unique( $sopts ) ),
+				);
+			}
+			// 0.6.8: inna treść pytania przy wybranej odpowiedzi na wcześniejsze pytanie (np. „more jobs” zamiast „more listings”).
+			$item['label_if'] = null;
+			if ( ! empty( $q['label_if'] ) && is_array( $q['label_if'] ) ) {
+				$lid  = isset( $q['label_if']['question'] ) && is_scalar( $q['label_if']['question'] ) ? (string) $q['label_if']['question'] : '';
+				$lsrc = null;
+				foreach ( $def['questions'] as $prev ) {
+					if ( $prev['id'] === $lid ) {
+						$lsrc = $prev;
+					}
+				}
+				$alt   = self::text( isset( $q['label_if']['label'] ) ? $q['label_if']['label'] : '', 500 );
+				$lopts = array();
+				foreach ( isset( $q['label_if']['options'] ) && is_array( $q['label_if']['options'] ) ? $q['label_if']['options'] : array() as $o ) {
+					$o = self::text( $o, 200 );
+					if ( ! $lsrc || ! in_array( $o, $lsrc['options'], true ) ) {
+						return new WP_Error( 'lejek_def', "Pytanie {$n}: label_if.options: „{$o}” nie jest odpowiedzią we wcześniejszym pytaniu wyboru {$lid}." );
+					}
+					$lopts[] = $o;
+				}
+				if ( ! $lsrc || 'choice' !== $lsrc['type'] || ! $lopts || '' === $alt ) {
+					return new WP_Error( 'lejek_def', "Pytanie {$n}: label_if potrzebuje wcześniejszego pytania wyboru (question), odpowiedzi (options) i treści (label)." );
+				}
+				$item['label_if'] = array(
+					'question' => $lid,
+					'options'  => array_values( array_unique( $lopts ) ),
+					'label'    => $alt,
+				);
+			}
 			$def['questions'][] = $item;
 		}
 
@@ -347,6 +407,47 @@ class Lejek_Forms {
 		}
 		// 0.6.5: tag każdego leada z tej ankiety (np. „home-services”) – trafia do Make, kalendarza i Telegramu.
 		$def['tag']    = isset( $raw['tag'] ) ? Lejek_Leads::clean_tag( $raw['tag'] ) : '';
+		// 0.6.8: przy wybranej odpowiedzi lead idzie ścieżką innej ankiety: jej tag, webhooki Make i strona z kalendarzem
+		// (np. właściciel firmy home services w ankiecie dla agentów trafia do zakładki „Home Services” w CRM).
+		$def['routes'] = array();
+		foreach ( isset( $raw['routes'] ) && is_array( $raw['routes'] ) ? array_slice( $raw['routes'], 0, 5 ) : array() as $r ) {
+			if ( ! is_array( $r ) ) {
+				continue;
+			}
+			$rid = isset( $r['question'] ) && is_scalar( $r['question'] ) ? (string) $r['question'] : '';
+			$rq  = null;
+			foreach ( $def['questions'] as $item ) {
+				if ( $item['id'] === $rid ) {
+					$rq = $item;
+				}
+			}
+			if ( ! $rq || 'choice' !== $rq['type'] ) {
+				return new WP_Error( 'lejek_def', 'routes.question musi wskazywać id pytania wyboru.' );
+			}
+			$ropts = array();
+			foreach ( isset( $r['options'] ) && is_array( $r['options'] ) ? $r['options'] : array() as $o ) {
+				$o = self::text( $o, 200 );
+				if ( ! in_array( $o, $rq['options'], true ) ) {
+					return new WP_Error( 'lejek_def', 'routes.options: „' . $o . '” nie jest odpowiedzią w tym pytaniu.' );
+				}
+				$ropts[] = $o;
+			}
+			$target = isset( $r['form'] ) ? absint( $r['form'] ) : 0;
+			if ( ! $ropts || ! $target ) {
+				return new WP_Error( 'lejek_def', 'routes: podaj odpowiedzi (options) i numer ankiety docelowej (form).' );
+			}
+			if ( self::CPT !== get_post_type( $target ) ) {
+				if ( $strict ) {
+					return new WP_Error( 'lejek_def', 'routes.form: nie ma ankiety o numerze ' . $target . '.' );
+				}
+				continue; // Ankieta docelowa została usunięta: lead zostaje na zwykłej ścieżce.
+			}
+			$def['routes'][] = array(
+				'question' => $rid,
+				'options'  => array_values( array_unique( $ropts ) ),
+				'form'     => $target,
+			);
+		}
 		$accent        = isset( $raw['accent'] ) && is_string( $raw['accent'] ) ? $raw['accent'] : '';
 		$def['accent'] = preg_match( '/^#[0-9a-fA-F]{6}$/', $accent ) ? strtolower( $accent ) : '#2563eb';
 
@@ -380,6 +481,26 @@ class Lejek_Forms {
 			}
 		}
 		return null;
+	}
+
+	/** Czy pytanie jest widoczne przy tych odpowiedziach (warunek show_if). */
+	public static function visible( array $q, array $answers ) {
+		if ( empty( $q['show_if'] ) ) {
+			return true;
+		}
+		$a = isset( $answers[ $q['show_if']['question'] ] ) ? (string) $answers[ $q['show_if']['question'] ] : '';
+		return '' !== $a && in_array( $a, $q['show_if']['options'], true );
+	}
+
+	/** Numer ankiety, której ścieżką idzie lead z tymi odpowiedziami (routes), albo 0. */
+	public static function route_form( array $def, array $answers ) {
+		foreach ( isset( $def['routes'] ) ? $def['routes'] : array() as $r ) {
+			if ( isset( $answers[ $r['question'] ] ) && in_array( (string) $answers[ $r['question'] ], $r['options'], true ) ) {
+				$target = (int) $r['form'];
+				return self::CPT === get_post_type( $target ) && self::def( $target ) ? $target : 0;
+			}
+		}
+		return 0;
 	}
 
 	/** Ankieta po numerze albo adresie (slug). Tylko wpisy typu lejek_form. */
@@ -572,6 +693,12 @@ class Lejek_Forms {
 			if ( 'choice' === $q['type'] ) {
 				$item['options'] = $q['options'];
 			}
+			if ( ! empty( $q['show_if'] ) ) {
+				$item['show_if'] = $q['show_if'];
+			}
+			if ( ! empty( $q['label_if'] ) ) {
+				$item['label_if'] = $q['label_if'];
+			}
 			$qs[] = $item;
 		}
 		return array(
@@ -676,6 +803,9 @@ class Lejek_Forms {
 		$answers = is_array( $answers ) ? $answers : array();
 		$out     = array();
 		foreach ( $def['questions'] as $i => $q ) {
+			if ( ! self::visible( $q, $out ) ) {
+				continue; // Pytanie z innej ścieżki: odpowiedź pomijamy i nie jest wymagana.
+			}
 			$v = isset( $answers[ $q['id'] ] ) && is_scalar( $answers[ $q['id'] ] ) ? trim( (string) $answers[ $q['id'] ] ) : '';
 			if ( '' === $v ) {
 				if ( $final && $q['required'] ) {
@@ -802,8 +932,10 @@ class Lejek_Forms {
 		}
 
 		$redirect = '';
-		if ( $def['booking'] && $def['thankyou_page'] ) {
-			$url      = get_permalink( $def['thankyou_page'] );
+		$path_def = Lejek_Leads::pipeline_def( $lead );
+		$thanks   = $path_def && $path_def['booking'] && $path_def['thankyou_page'] ? $path_def['thankyou_page'] : $def['thankyou_page'];
+		if ( $def['booking'] && $thanks ) {
+			$url      = get_permalink( $thanks );
 			$redirect = $url ? add_query_arg( 'lejek_lead', $lead->token, $url ) : '';
 		}
 		return self::out(
@@ -859,6 +991,12 @@ class Lejek_Forms {
 						<?php if ( ! empty( $q['options'] ) ) : ?>
 							<br><span class="lejek-muted"><?php echo esc_html( implode( ' · ', $q['options'] ) ); ?></span>
 						<?php endif; ?>
+						<?php if ( ! empty( $q['show_if'] ) ) : ?>
+							<br><span class="lejek-muted">Tylko gdy odpowiedź: <?php echo esc_html( implode( ' / ', $q['show_if']['options'] ) ); ?></span>
+						<?php endif; ?>
+						<?php if ( ! empty( $q['label_if'] ) ) : ?>
+							<br><span class="lejek-muted">Przy odpowiedzi „<?php echo esc_html( implode( ' / ', $q['label_if']['options'] ) ); ?>”: <?php echo esc_html( $q['label_if']['label'] ); ?></span>
+						<?php endif; ?>
 					</li>
 				<?php endforeach; ?>
 			</ol>
@@ -873,6 +1011,9 @@ class Lejek_Forms {
 				<?php endif; ?>
 				Kalendarz po ankiecie: <?php echo $def['booking'] ? 'tak' : 'nie'; ?>.
 				<?php if ( ! empty( $def['tag'] ) ) : ?>Tag leadów: <?php echo esc_html( $def['tag'] ); ?>.<?php endif; ?>
+				<?php foreach ( ! empty( $def['routes'] ) ? $def['routes'] : array() as $r ) : ?>
+					Odpowiedź „<?php echo esc_html( implode( ' / ', $r['options'] ) ); ?>” → ścieżka ankiety „<?php echo esc_html( get_the_title( $r['form'] ) ); ?>” (jej tag, webhooki Make i kalendarz).
+				<?php endforeach; ?>
 			</p>
 		<?php endif; ?>
 		<p class="description">Najprościej zmieniać ankietę przez Claude w czacie. Poniżej pełna definicja dla zaawansowanych.</p>

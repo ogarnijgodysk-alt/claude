@@ -316,7 +316,7 @@ class Lejek_Calendar {
 	}
 
 	private static function change_link( $lead ) {
-		$def = Lejek_Forms::def( $lead->form_id );
+		$def = Lejek_Leads::pipeline_def( $lead ); // 0.6.8: strona z kalendarzem ścieżki leada.
 		if ( $def && $def['thankyou_page'] && get_permalink( $def['thankyou_page'] ) ) {
 			return add_query_arg( 'lejek_lead', $lead->token, get_permalink( $def['thankyou_page'] ) );
 		}

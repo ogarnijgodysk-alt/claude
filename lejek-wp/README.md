@@ -238,6 +238,16 @@ Ten sam bot obsługuje dwie rzeczy w jednym czacie: kalendarz (Lejek) i oferty (
 - Czat z listy kopii, który nie ma dostępu do kalendarza, dostaje tylko kopię do Make – kalendarz mu nie odpisuje.
 - Lejek nie zapisuje treści odebranych wiadomości (w dzienniku są tylko wykonane akcje).
 
+### Czy klient otworzył link do płatności (od 0.6.9)
+
+Każda osoba dostaje własny produkt i stronę z ofertą, więc wtyczka pokazuje dla każdego linku osobno:
+
+- **👀 otwarcia** strony z ofertą (strona z linkiem `?lejek_checkout=<produkt>` albo `[lejek_buy_url product="…"]`, albo o tym samym adresie co produkt) – z przeglądarki, bez zalogowanych redaktorów, jedno na osobę na 30 minut,
+- **💳 rozpoczęte płatności** – kliknięcia przycisku kasy (otwarcie strony płatności Stripe),
+- **✅ zakupy**.
+
+Widać to w kolumnie listy produktów i w API (`GET products` → `funnel`: views, visitors, first_view, last_view, checkout_starts, first_checkout, last_checkout, purchases, last_purchase; czasy w UTC). Liczy z zapisanych już wcześniej zdarzeń, więc działa też dla starszych linków.
+
 ### Rozgałęzienie ankiety i ścieżki (od 0.6.8)
 
 Jedna ankieta może mieć różne pytania dla różnych osób, bez wydłużania jej:

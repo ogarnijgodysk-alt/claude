@@ -169,6 +169,85 @@ class Lejek_Products {
 		return add_query_arg( 'lejek_checkout', self::slug( $id ), home_url( '/' ) );
 	}
 
+	/**
+	 * 0.6.9: strony z ofertą tego produktu (link do kasy ?lejek_checkout=… albo [lejek_buy_url product="…"]
+	 * w treści, albo strona o tym samym adresie co produkt). Każda osoba ma własny produkt, więc to jej strona.
+	 *
+	 * @return int[]
+	 */
+	public static function offer_pages( $id ) {
+		global $wpdb;
+		$slug = self::slug( $id );
+		if ( '' === $slug ) {
+			return array();
+		}
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT ID, post_name, post_content FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status IN ('publish','private') AND ( post_name = %s OR post_content LIKE %s OR post_content LIKE %s ) LIMIT 30",
+				$slug,
+				'%' . $wpdb->esc_like( 'lejek_checkout=' . $slug ) . '%',
+				'%' . $wpdb->esc_like( 'lejek_buy_url' ) . '%'
+			)
+		);
+		$q   = preg_quote( $slug, '/' );
+		$ids = array();
+		foreach ( (array) $rows as $r ) {
+			if ( $r->post_name === $slug
+				|| preg_match( '/lejek_checkout=' . $q . '(?![a-z0-9-])/', $r->post_content )
+				|| preg_match( '/\[lejek_buy_url[^\]]*product\s*=\s*["\']?' . $q . '(?![a-z0-9-])/', $r->post_content ) ) {
+				$ids[] = (int) $r->ID;
+			}
+		}
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * 0.6.9: czy klient otworzył stronę z ofertą, zaczął płatność (kliknął przycisk kasy) i zapłacił.
+	 * Otwarcia liczymy z przeglądarki (bez zalogowanych redaktorów, jedno na osobę na 30 minut).
+	 */
+	public static function funnel( $id ) {
+		global $wpdb;
+		$t     = Lejek_DB::events();
+		$iso   = function ( $v ) {
+			return $v ? gmdate( 'Y-m-d\TH:i:s\Z', strtotime( $v . ' UTC' ) ) : null;
+		};
+		$pages = self::offer_pages( $id );
+		$out   = array(
+			'pages'           => $pages,
+			'views'           => 0,
+			'visitors'        => 0,
+			'first_view'      => null,
+			'last_view'       => null,
+			'checkout_starts' => 0,
+			'first_checkout'  => null,
+			'last_checkout'   => null,
+			'purchases'       => 0,
+			'last_purchase'   => null,
+		);
+		if ( $pages ) {
+			$in = implode( ',', array_map( 'intval', $pages ) );
+			$v  = $wpdb->get_row( "SELECT COUNT(*) n, COUNT(DISTINCT visitor) u, MIN(created_at) a, MAX(created_at) b FROM {$t} WHERE type = 'view' AND page_id IN ({$in})" ); // phpcs:ignore WordPress.DB
+			if ( $v ) {
+				$out['views']      = (int) $v->n;
+				$out['visitors']   = (int) $v->u;
+				$out['first_view'] = $iso( $v->a );
+				$out['last_view']  = $iso( $v->b );
+			}
+		}
+		$c = $wpdb->get_row( $wpdb->prepare( "SELECT COUNT(*) n, MIN(created_at) a, MAX(created_at) b FROM {$t} WHERE type = 'checkout_start' AND product_id = %d", $id ) ); // phpcs:ignore WordPress.DB
+		if ( $c ) {
+			$out['checkout_starts'] = (int) $c->n;
+			$out['first_checkout']  = $iso( $c->a );
+			$out['last_checkout']   = $iso( $c->b );
+		}
+		$p = $wpdb->get_row( $wpdb->prepare( "SELECT COUNT(*) n, MAX(created_at) b FROM {$t} WHERE type = 'purchase' AND product_id = %d", $id ) ); // phpcs:ignore WordPress.DB
+		if ( $p ) {
+			$out['purchases']     = (int) $p->n;
+			$out['last_purchase'] = $iso( $p->b );
+		}
+		return $out;
+	}
+
 	public static function thankyou_url( $id ) {
 		$page = (int) get_post_meta( $id, '_lejek_thankyou', true );
 		if ( ! $page ) {
@@ -714,6 +793,7 @@ class Lejek_Products {
 				$out['lejek_price'] = 'Cena';
 				$out['lejek_spots'] = 'Miejsca w tym miesiącu';
 				$out['lejek_link']  = 'Link do kasy';
+				$out['lejek_funnel'] = 'Klient: otworzył → zaczął płatność → zapłacił';
 			}
 		}
 		unset( $out['date'] );
@@ -732,6 +812,17 @@ class Lejek_Products {
 			}
 		} elseif ( 'lejek_link' === $col ) {
 			echo '<code>' . esc_html( self::buy_url( $post_id ) ) . '</code>';
+		} elseif ( 'lejek_funnel' === $col ) {
+			$f    = self::funnel( $post_id );
+			$when = function ( $iso ) {
+				return $iso ? wp_date( 'j.m H:i', strtotime( $iso ) ) : '';
+			};
+			$line = array(
+				$f['pages'] ? '👀 ' . $f['views'] . ( $f['last_view'] ? ' (ost. ' . $when( $f['last_view'] ) . ')' : '' ) : '👀 brak strony z ofertą',
+				'💳 ' . $f['checkout_starts'] . ( $f['last_checkout'] ? ' (ost. ' . $when( $f['last_checkout'] ) . ')' : '' ),
+				'✅ ' . $f['purchases'],
+			);
+			echo esc_html( implode( ' → ', $line ) );
 		}
 	}
 }

@@ -680,6 +680,7 @@ class Lejek_Agent {
 			'thankyou_page' => (int) get_post_meta( $id, '_lejek_thankyou', true ),
 			'buy_url'       => Lejek_Products::buy_url( $id ),
 			'availability'  => Lejek_Products::availability( $id ),
+			'funnel'        => Lejek_Products::funnel( $id ),
 			'stripe'        => array(
 				'mode'   => $mode,
 				'price'  => ( is_array( $map ) && ! empty( $map[ $mode ]['price'] ) ) ? $map[ $mode ]['price'] : '',

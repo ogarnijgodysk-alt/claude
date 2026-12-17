@@ -1270,6 +1270,7 @@ class Lejek_Agent {
 					'capacity' => (int) $s['capacity'],
 					'notice'   => $s['notice'],
 					'window'   => (int) $s['window'],
+					'window_days' => (int) $s['window_days'],
 					'asap'     => (bool) $s['asap'],
 				),
 				'open_slots' => count( Lejek_Calendar::open_slots() ),

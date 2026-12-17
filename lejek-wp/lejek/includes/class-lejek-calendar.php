@@ -35,6 +35,9 @@ class Lejek_Calendar {
 			'capacity'     => 2,
 			'notice'       => 2,
 			'window'       => 48,
+			// 0.6.10: okno w dniach roboczych (dni z „days”), np. 2 = dziś i dwa kolejne dni pracy; 0 = okno w godzinach.
+			// W piątek i w weekend klient widzi wtedy terminy na poniedziałek i wtorek, a nie pusty kalendarz.
+			'window_days'  => 2,
 			'asap'         => 1,
 			'notify_email' => '',
 			'host'         => 'Michael',
@@ -76,6 +79,19 @@ class Lejek_Calendar {
 		$now  = null === $now ? time() : (int) $now;
 		$min  = $now + (int) round( (float) $s['notice'] * HOUR_IN_SECONDS );
 		$max  = $now + (int) $s['window'] * HOUR_IN_SECONDS;
+		$wd   = isset( $s['window_days'] ) ? (int) $s['window_days'] : 0;
+		$work = array_map( 'intval', (array) $s['days'] );
+		if ( $wd > 0 && $work ) {
+			// Koniec N-tego dnia pracy po dzisiejszym (dziś, jeśli to dzień pracy, też się liczy do wyboru).
+			$d = ( new DateTimeImmutable( '@' . $now ) )->setTimezone( $tz )->setTime( 0, 0 );
+			for ( $n = 0, $guard = 0; $n < $wd && $guard < 31; $guard++ ) {
+				$d = $d->modify( '+1 day' );
+				if ( in_array( (int) $d->format( 'N' ), $work, true ) ) {
+					$n++;
+				}
+			}
+			$max = $d->setTime( 23, 59, 59 )->getTimestamp();
+		}
 		$day  = ( new DateTimeImmutable( '@' . $min ) )->setTimezone( $tz )->setTime( 0, 0 );
 		$end  = ( new DateTimeImmutable( '@' . $max ) )->setTimezone( $tz )->setTime( 0, 0 );
 		$f    = array_map( 'intval', explode( ':', self::hm( $s['first'] ) ? $s['first'] : '08:00' ) );
@@ -811,6 +827,7 @@ class Lejek_Calendar {
 			'capacity'     => max( 1, min( 20, (int) ( isset( $in['capacity'] ) ? $in['capacity'] : 1 ) ) ),
 			'notice'       => max( 0, min( 72, (float) ( isset( $in['notice'] ) ? $in['notice'] : 2 ) ) ),
 			'window'       => max( 1, min( 720, (int) ( isset( $in['window'] ) ? $in['window'] : 48 ) ) ),
+			'window_days'  => max( 0, min( 14, (int) ( isset( $in['window_days'] ) ? $in['window_days'] : 0 ) ) ),
 			'asap'         => empty( $in['asap'] ) ? 0 : 1,
 			'notify_email' => isset( $in['notify_email'] ) && is_email( trim( $in['notify_email'] ) ) ? sanitize_email( $in['notify_email'] ) : '',
 			'host'         => mb_substr( sanitize_text_field( isset( $in['host'] ) ? $in['host'] : '' ), 0, 60 ),
@@ -911,6 +928,8 @@ class Lejek_Calendar {
 						<p><label>Ile osób na jedną godzinę <input type="number" name="capacity" min="1" max="20" value="<?php echo (int) $s['capacity']; ?>" class="small-text"></label></p>
 						<p><label>Najwcześniej za <input type="number" name="notice" min="0" max="72" step="0.5" value="<?php echo esc_attr( $s['notice'] ); ?>" class="small-text"> godz.</label>
 							<label>najdalej <input type="number" name="window" min="1" max="720" value="<?php echo (int) $s['window']; ?>" class="small-text"> godz. do przodu</label></p>
+						<p><label>albo najdalej <input type="number" name="window_days" min="0" max="14" value="<?php echo (int) $s['window_days']; ?>" class="small-text"> dni roboczych do przodu</label><br>
+							<span class="description">Liczone tylko po zaznaczonych dniach pracy, np. 2: w czwartek klient widzi czwartek, piątek i poniedziałek, a w piątek i w weekend – poniedziałek i wtorek. 0 = okno w godzinach (pole wyżej).</span></p>
 						<p><label><input type="checkbox" name="asap" value="1" <?php checked( (bool) $s['asap'] ); ?>> Przycisk „Call me as soon as possible”</label></p>
 						<p><label>Kto dzwoni (widzi klient) <input type="text" name="host" value="<?php echo esc_attr( $s['host'] ); ?>"></label>
 							<label>Firma <input type="text" name="company" value="<?php echo esc_attr( $s['company'] ); ?>"></label></p>

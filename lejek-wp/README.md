@@ -238,6 +238,10 @@ Ten sam bot obsługuje dwie rzeczy w jednym czacie: kalendarz (Lejek) i oferty (
 - Czat z listy kopii, który nie ma dostępu do kalendarza, dostaje tylko kopię do Make – kalendarz mu nie odpisuje.
 - Lejek nie zapisuje treści odebranych wiadomości (w dzienniku są tylko wykonane akcje).
 
+### Okno rezerwacji w dniach roboczych (od 0.6.10)
+
+W ustawieniach kalendarza (Lejek → Kalendarz → Godziny) pole „najdalej N dni roboczych do przodu” (domyślnie 2). Liczone są tylko zaznaczone dni pracy: przy pon–pt i 2 dniach klient w czwartek widzi czwartek, piątek i poniedziałek, a w piątek, sobotę i niedzielę – poniedziałek i wtorek. Wyprzedzenie („najwcześniej za … godz.”) działa jak dotąd. 0 = stare okno w godzinach.
+
 ### Czy klient otworzył link do płatności (od 0.6.9)
 
 Każda osoba dostaje własny produkt i stronę z ofertą, więc wtyczka pokazuje dla każdego linku osobno:

@@ -61,7 +61,7 @@ Od drugiego miesiąca: etapy 13–14 i 17–21, bez pilota. Posty i karuzele rus
 
 ## Czasy docelowe
 
-- Maksymalnie 48 godzin od chwili, gdy klient wyśle nam nagrania, do dostarczenia mu pierwszego filmu. Zegar rusza, gdy nagranie jest w folderze klienta.
+- Maksymalnie 48 godzin od chwili, gdy klient wyśle nam nagrania, do pokazania mu pierwszych wersji klona (etap 12: próbki wysłane do wyboru). Zegar rusza, gdy nagranie jest w folderze klienta.
 - Pozostałe czasy etapów ustalamy po pierwszym kliencie pilotażu.
 
 ## Przypomnienia

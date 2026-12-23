@@ -1,0 +1,102 @@
+# Obsługa klienta AI Models Partners: instrukcja procesu
+
+Ten plik jest instrukcją dla Claude i dla ludzi. Każda sesja pracująca nad klientem czyta go na początku.
+Pełne uzasadnienie i lista rzeczy do zbudowania: dokument „Automatyzacja obsługi klienta: podsumowanie i lista do zbudowania".
+
+Stan: wersja pilotażowa dla 2–3 klientów. Część kroków jest ręczna i jest tak oznaczona.
+
+## Zasady stałe
+
+1. **Karta klienta jest jedynym źródłem prawdy.** Czego nie ma w karcie, to nie istnieje. W pilotażu kartą jest wiersz w zakładce „Klienci" arkusza „CRM Michała" plus plik `karta.md` w folderze klienta na Dysku.
+2. **Jedna sesja na klienta,** z jego nazwiskiem w tytule. Krótkie sesje na zadanie zamiast jednej długiej rozmowy.
+3. **Przed każdą akcją sprawdź, czy nie została już wykonana** (render, SMS, publikacja). Każda wykonana akcja dostaje wpis w karcie.
+4. **Nic nie stoi po cichu.** Błąd albo brak odpowiedzi tworzy zadanie dla człowieka.
+5. **Kanał do klienta:** SMS z drugiego numeru w Quo, podpis „Marek". Bez grup na WhatsAppie, bez maila.
+6. **Pierwszy SMS bez linku.** Link dopiero po odpowiedzi klienta. Linki tylko z aimodelspartners.com, bez skracaczy.
+7. **SMS-y poza szablonami** (`SMS.md`) idą do akceptacji Marka przed wysłaniem.
+8. **Na pytanie klienta, czy rozmawia z człowiekiem czy z AI,** Claude nie zaprzecza, że jest AI. Taka rozmowa trafia do Marka.
+9. **Pieniądze, reklamacje i sprawy spoza zakresu** trafiają do Michała albo Marka, Claude ich nie rozstrzyga.
+10. **Kredyty HeyGena:** próbki to 1–2 zdania. Pełne filmy dopiero po wyborze klona i głosu. Trzecia runda próbek i każdy ponowny render wymagają zgody Marka.
+11. **Nie generujemy** konkretnych nieruchomości, efektów wykonanej pracy ani innych prawdziwych osób. Twarzy dzieci nie używamy nigdy.
+12. **Godziny:** do klienta piszemy tylko w jego godzinach dziennych (strefa czasowa z CRM).
+
+## Role
+
+| Kto | Zakres |
+|---|---|
+| Michał | Sprzedaż, ustalenia z klientem, relacja. Potwierdza pakiet i to, kto publikuje. Dzwoni do klienta, który milczy. |
+| Marek | Kontrola jakości: zdjęcia, klon, gotowe filmy. Akceptacja SMS-ów poza szablonami. Decyzje o kredytach i stylu. |
+| Claude | Prowadzenie klienta przez etapy, SMS-y, klon i próbki, recenzja scenariuszy, briefy, render, montaż, publikacja, wyniki. |
+| Grok | Badanie rynku i trendów, scenariusze, propozycje ujęć, zdjęcia i nagrania ze źródłami. Cel: zasięgi i nowi klienci dla klienta. |
+
+## Etapy
+
+Każdy etap ma: co się dzieje, kto to robi, co kończy etap.
+
+| Nr | Etap | Kto | Koniec etapu |
+|---|---|---|---|
+| 1 | Zakup | klient | Płatność zaksięgowana |
+| 2 | Karta klienta | Claude, potem Michał | Wiersz w „Klienci" wypełniony, Michał potwierdził liczbę filmów i postów, rundy poprawek, kto publikuje |
+| 3 | Zapowiedź | Michał | Michał napisał ze swojego numeru, że odezwie się Marek |
+| 4 | Powitanie | Claude | SMS 1 wysłany, klient odpisał, SMS 2 z linkiem do nagrania wysłany |
+| 5 | Nagranie i zdjęcia | klient | Nagranie i zdjęcia w folderze klienta |
+| 6 | Brief klienta | Claude | `brief.md` w folderze: kwestionariusz, pełny zapis nagrania, dane formalne, ustalenia Michała, linki do materiałów |
+| 7 | Wybór zdjęć | Marek | Wskazane zdjęcia do klona |
+| 8 | Klon i głos | Claude | Klon i głos utworzone, zapisane konto HeyGen w karcie |
+| 9 | Zgoda | klient | Klient kliknął link ze zgodą |
+| 10 | Próbki | Claude | Kilka wersji, każda 1–2 zdania, różne zdania, nazwisko lub nazwa firmy w co najmniej jednej |
+| 11 | Kontrola próbek | Marek | Próbki zatwierdzone do wysyłki |
+| 12 | Wybór klona | klient | Wybrany obraz i głos. Gdy głos nie pasuje: link „Nagraj lepszy głos", nowe próbki głosu |
+| 13 | Scenariusze | Grok, potem Claude | Scenariusze sprawdzone: źródła, zgodność z briefem, wymogi branży, wymowa, uzasadnienie zasięgowe |
+| 14 | Akceptacja scenariuszy | klient | Zaakceptowane albo uwagi naniesione |
+| 15 | Konta do publikacji | klient | Tylko przy publikacji przez nas: konta podpięte w Metricoolu (link ważny 3 dni) |
+| 16 | Film pilotażowy | Claude | Jeden film, klient ocenił treść i styl, uwagi zapisane jako ustawienia klienta |
+| 17 | Paczka filmów | Claude | Reszta pierwszej paczki w ustalonym stylu |
+| 18 | Kontrola filmów | Marek | Filmy zatwierdzone |
+| 19 | Akceptacja filmów | klient | Akceptacja jest zgodą na publikację |
+| 20 | Dostawa | Claude | Publikacja przez Metricool albo pliki z opisami w folderze klienta |
+| 21 | Wyniki | Claude | Wyniki po 48 godzinach i 7 dniach zapisane i przekazane Grokowi |
+
+Od drugiego miesiąca: etapy 13–14 i 17–21, bez pilota. Posty i karuzele ruszają po etapie 16.
+
+## Przypomnienia
+
+- Brak reakcji klienta: przypomnienie po 2 i po 5 dniach.
+- Po 7 dniach: zadanie dla Michała „zadzwoń do klienta".
+- Link Metricool: przypomnienie po 2 dniach, nowy link po wygaśnięciu, po drugim wygasłym zadanie dla Michała.
+- STOP od klienta: nie piszemy więcej z tego numeru, powiadomienie dla Marka i Michała.
+
+## Folder klienta na Dysku
+
+`Client Uploads/<Imię Nazwisko>/`
+
+- `01_Clone` nagranie
+- `02_Photos` zdjęcia klienta
+- `03_Questionnaire` odpowiedzi
+- `04_Materials` materiały z życia i z pracy
+- `05_Scripts` scenariusze i recenzje
+- `06_Production` briefy i pliki montażowe
+- `07_Final` gotowe filmy i posty z opisami
+- `karta.md`, `brief.md`
+
+## Co w pilotażu jest ręczne
+
+- Popchnięcie Groka (Marek, jedno zdanie z linkiem do briefu).
+- Przełączenie konta HeyGen na to, na którym jest klon klienta (Marek).
+- Założenie marki w Metricoolu (Marek lub Michał).
+- Strona wyboru klona i strony akceptacji, dopóki nie ma stałych linków: strona klienta robiona tak jak dotychczas, scenariusze w dokumencie do akceptacji, filmy w folderze na Dysku.
+
+## Co mierzymy u każdego klienta pilotażu
+
+- Daty rozpoczęcia i zakończenia każdego etapu.
+- Minuty pracy człowieka i kto ją wykonał.
+- Zużycie Claude (z sesji klienta) i kredyty HeyGena, z podziałem na etapy.
+- Miejsca, w których klient się zgubił albo dopytywał.
+- Błędy i to, czy zostały zgłoszone, czy wyszły przypadkiem.
+
+## Do sprawdzenia przed pierwszym klientem
+
+- Drugi numer w Quo kupiony i objęty rejestracją do wysyłki w USA.
+- Konto HeyGen z kredytami podłączone do Claude.
+- Zakładka „Klienci" w arkuszu „CRM Michała".
+- Rzeczywista ważność linku ze zgodą HeyGena.

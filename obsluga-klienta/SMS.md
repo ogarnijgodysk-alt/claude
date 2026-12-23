@@ -1,0 +1,88 @@
+# SMS-y do klienta: szablony
+
+Status: projekt do akceptacji Marka. Żaden z tych SMS-ów nie został jeszcze wysłany.
+
+Zasady:
+
+- Nadawca: drugi numer w Quo, podpis „Marek".
+- Pierwszy SMS bez linku. Link dopiero po odpowiedzi klienta.
+- Linki tylko z aimodelspartners.com.
+- „Reply STOP to opt out" tylko raz, w powitaniu.
+- Wysyłka w godzinach dziennych klienta.
+- `{imie}`, `{link}`, `{numer_marka}` podstawia system.
+
+## 0. Zapowiedź (wysyła Michał ze swojego numeru)
+
+> Hi {imie}, welcome aboard! Marek from our team will guide you through the next steps. He'll text you from {numer_marka}, so please save his number.
+
+## 1. Powitanie (bez linku)
+
+> Hi {imie}, this is Marek from AI Models Partners. I'll be guiding you through creating your AI clone and making sure your videos get results. Great to have you on board! Reply YES and I'll send you the first step. Reply STOP to opt out.
+
+## 2. Link do nagrania (po odpowiedzi klienta)
+
+> Thanks {imie}! First step is a short recording, about 10 minutes. Find a quiet spot with good light: {link}
+
+## 3. Przypomnienie o nagraniu (po 2 dniach)
+
+> Hi {imie}, just checking in. Your recording link is ready whenever you have 10 minutes: {link}
+
+## 4. Przypomnienie o nagraniu (po 5 dniach)
+
+> Hi {imie}, we're ready to start building your clone as soon as we have your recording: {link} Anything I can help with?
+
+## 5. Nagranie odebrane
+
+> Got it, thank you {imie}! We're building your clone now. I'll text you as soon as it's ready for your review.
+
+## 6. Brak zdjęć
+
+> One more thing, {imie}: please send us a few photos of yourself that you like. Originals work best: {link}
+
+## 7. Zgoda na klona
+
+> {imie}, your clone is almost ready. HeyGen needs your quick confirmation that it's really you. It takes about 2 minutes: {link}
+
+## 8. Wybór klona
+
+> {imie}, your AI clone is ready! Take a look at the versions and tell us which one you like best: {link}
+
+## 9. Lepszy głos
+
+> Thanks for the feedback on the voice, {imie}. A cleaner voice sample will fix that. Find a quiet room and record here, no video needed: {link}
+
+## 10. Scenariusze do akceptacji
+
+> {imie}, your first video scripts are ready. Please read them and approve or leave notes: {link}
+
+## 11. Podłączenie kont (tylko przy publikacji przez nas)
+
+> {imie}, to publish your videos for you we need to connect your social accounts. You log in yourself, we never see your passwords. The link is valid for 3 days: {link}
+
+## 12. Przypomnienie o kontach (po 2 dniach)
+
+> Hi {imie}, your account connection link expires tomorrow: {link} It takes about 10 minutes.
+
+## 13. Film pilotażowy
+
+> {imie}, your first video is ready! Watch it and tell us what you think about the content and the style: {link}
+
+## 14. Filmy do akceptacji
+
+> {imie}, your new videos are ready for review: {link}
+
+## 15. Filmy gotowe (klient publikuje sam)
+
+> {imie}, your approved videos are in your folder with captions and hashtags ready to copy: {link}
+
+## 16. Film opublikowany (publikacja przez nas)
+
+> {imie}, your new video is live! For your personal Facebook profile, here is the file and caption to post yourself: {link}
+
+## 17. Prośba o materiały
+
+> Hi {imie}, anything interesting this week? A new listing, a finished job, a moment from your day? Drop photos or clips here and we'll use them in your content: {link}
+
+## 18. Po STOP
+
+Nie wysyłamy nic. Powiadomienie dla Marka i Michała.

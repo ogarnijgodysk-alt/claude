@@ -229,7 +229,7 @@ $ampac_hs = ( 'home-services' === $ampac_profile );
 	<div class="inner">
 		<span class="step-label" id="photos-step">Last step · optional</span>
 		<h1>Add a few photos of yourself</h1>
-		<p class="lead">Pick 5–10 photos of you that you really like. They help us make your avatar look like you at your best.</p>
+		<p class="lead">Pick 5–10 photos of you that you really like. They help us make your avatar look like you at your best. Choose one option below.</p>
 		<ul class="checklist">
 			<li>Your face is easy to see, in good light.</li>
 			<li>Different outfits, places and angles are great.</li>
@@ -246,8 +246,15 @@ $ampac_hs = ( 'home-services' === $ampac_profile );
 		<p class="error" id="photos-error" hidden></p>
 		<div class="grow"></div>
 		<button type="button" id="btn-photos-send" class="btn primary" hidden>Send photos</button>
-		<button type="button" id="btn-photos-pick" class="btn primary">Choose photos</button>
-		<button type="button" id="btn-photos-skip" class="btn secondary">I’ll send them later</button>
+		<button type="button" id="btn-photos-pick" class="btn primary">Upload photos now</button>
+		<div class="opt" id="opt-photos-skip">
+			<button type="button" id="btn-photos-skip" class="btn secondary">I’ll send them later</button>
+			<p class="opt-note" id="photos-skip-note">We’ll text you a link to add your photos.</p>
+		</div>
+		<div class="opt" id="opt-photos-ai">
+			<button type="button" id="btn-photos-ai" class="btn secondary">I don’t have good photos – create my looks with AI</button>
+			<p class="opt-note" id="photos-ai-note">We’ll create your looks with AI, based on your recording. They may look a little less realistic than looks made from real photos.</p>
+		</div>
 	</div>
 </section>
 

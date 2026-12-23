@@ -29,7 +29,7 @@ function ampac_sanitize_webhook_url( $value ) {
 }
 
 function ampac_event_types() {
-	return array( 'recording_completed', 'photos_uploaded', 'photos_skipped', 'test' );
+	return array( 'recording_completed', 'photos_uploaded', 'photos_skipped', 'photos_ai_looks', 'test' );
 }
 
 /**
@@ -114,6 +114,11 @@ function ampac_build_event( $in ) {
 		$details = 'unknown';
 	}
 
+	$choice = isset( $in['photosChoice'] ) ? sanitize_key( (string) $in['photosChoice'] ) : '';
+	if ( ! in_array( $choice, array( 'photos_now', 'photos_later', 'ai_looks' ), true ) ) {
+		$choice = 'unknown';
+	}
+
 	$links_in = ( isset( $in['links'] ) && is_array( $in['links'] ) ) ? $in['links'] : array();
 	$links    = array();
 	foreach ( array( 'client_folder', 'clone_folder', 'photos_folder', 'questionnaire_folder' ) as $key ) {
@@ -135,6 +140,7 @@ function ampac_build_event( $in ) {
 		),
 		'path'       => $path,
 		'path_label' => $profiles[ $path ],
+		'photos_choice' => $choice,
 		'uploaded'   => array(
 			'videos'       => $videos,
 			'videos_count' => count( $videos ),

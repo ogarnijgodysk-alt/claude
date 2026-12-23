@@ -1,4 +1,4 @@
-# Avatar Capture: zdarzenia webhooka (v0.6)
+# Avatar Capture: zdarzenia webhooka (v0.6.1)
 
 Adres ustawia się w WordPressie: **Ustawienia → Avatar Capture → Powiadomienia (webhook)**.
 Puste pole = wtyczka nic nie wysyła. Przycisk „Wyślij zdarzenie testowe" wysyła pełny przykład
@@ -17,7 +17,8 @@ Adres webhooka nie jest widoczny dla klienta. Odbiornik ma odpowiedzieć kodem 2
 |---|---|
 | `recording_completed` | Drugie nagranie jest na Dysku (zanim klient wypełni formularz i doda zdjęcia). |
 | `photos_uploaded` | Klient wysłał zdjęcia: po nagraniu albo z linku „same zdjęcia". |
-| `photos_skipped` | Klient kliknął „I'll send them later" i nie wysłał żadnego zdjęcia. Trzeba mu potem wysłać link do zdjęć. |
+| `photos_skipped` | Klient kliknął „I'll send them later" i nie wysłał żadnego zdjęcia. Trzeba mu wysłać SMS-em link do zdjęć (ekran mu to zapowiada). |
+| `photos_ai_looks` | Klient kliknął „I don't have good photos – create my looks with AI": zgadza się na ujęcia i stylizacje z AI na podstawie nagrania. Zdjęć nie będzie. |
 | `test` | Przycisk w ustawieniach (tylko administrator). |
 
 ## Treść
@@ -38,6 +39,7 @@ Adres webhooka nie jest widoczny dla klienta. Odbiornik ma odpowiedzieć kodem 2
   },
   "path": "real-estate",
   "path_label": "Real estate",
+  "photos_choice": "photos_now",
   "uploaded": {
     "videos": [
       { "shot": "Close-up", "file": "1-close-up 2026-12-23 14-05.mp4", "duration_sec": 312,
@@ -68,6 +70,7 @@ Adres webhooka nie jest widoczny dla klienta. Odbiornik ma odpowiedzieć kodem 2
 - `client.name`: imię i nazwisko z linku (`&n=`) albo wpisane przez klienta.
 - `client.folder_name`: nazwa folderu klienta w `Client Uploads`.
 - `path`: `real-estate` albo `home-services`; `path_label`: to samo dla człowieka.
+- `photos_choice`: którą drogą idzie klient: `photos_now` (wgrał zdjęcia), `photos_later` (przyśle później), `ai_looks` (stylizacje z AI na podstawie nagrania), `unknown` (w `recording_completed`, bo wybór jest po nagraniu). Ten sam wybór jest zapisany w `03_Questionnaire/photos-choice <data>.json` razem z tekstem opcji, którą klient widział.
 - `uploaded.videos`: nagrania wysłane w tej wizycie. W linku „same zdjęcia" lista jest pusta. `check`: wynik automatycznej kontroli nagrania: `ok`, `ok z uwagami`, `do powtórki`.
 - `uploaded.photos`: nazwy plików wysłanych w tej wizycie (najwyżej 30).
 - `uploaded.details_form`: `saved`, `skipped` albo `unknown` (w `recording_completed` zawsze `unknown`, bo formularz jest po nagraniu; w linku „same zdjęcia" też `unknown`).

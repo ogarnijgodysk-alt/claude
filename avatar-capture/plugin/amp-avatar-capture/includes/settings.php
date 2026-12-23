@@ -202,7 +202,7 @@ function ampac_render_settings() {
 		hookOut.textContent = 'Wysyłam…';
 		var folder = 'https://drive.google.com/drive/folders/EXAMPLE';
 		var sample = {
-			event: 'test', test: true, clientId: 'K-000', clientName: 'Test Client', folderName: 'Test Client', profile: 'real-estate',
+			event: 'test', test: true, photosChoice: 'photos_now', clientId: 'K-000', clientName: 'Test Client', folderName: 'Test Client', profile: 'real-estate',
 			uploaded: {
 				videos: [
 					{ shot: 'Close-up', file: '1-close-up 2026-01-01 10-00.mp4', duration_sec: 300, link: 'https://drive.google.com/file/d/EXAMPLE1/view', check: 'Looks great!' },

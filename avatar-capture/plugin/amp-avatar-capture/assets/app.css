@@ -202,3 +202,6 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.01em; }
 .photo-grid li.sent .p-state { background: var(--ok); }
 .photo-grid li.sending .p-state { background: var(--accent); }
 .photo-grid .p-state:empty { display: none; }
+.opt { display: flex; flex-direction: column; gap: 6px; }
+.opt .btn { padding: 10px 16px; text-align: center; line-height: 1.25; }
+.opt-note { margin: 0; padding: 0 6px; font-size: 13px; color: var(--muted); text-align: center; }

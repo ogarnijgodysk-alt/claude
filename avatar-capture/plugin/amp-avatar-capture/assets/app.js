@@ -151,7 +151,7 @@
     rec: null, current: null, results: [], timers: [], loopsOn: false, qNext: 0, vAR: 0,
     diag: {}, logLines: [], errors: [], wakeLock: null, mime: '',
     clientId: LINK.id ? (DEBUG ? 'TEST-' : '') + LINK.id : '', links: {}, details: '',
-    scriptVersion: 0, photos: [], photosSent: [], photoBusy: false, photosEvent: false
+    scriptVersion: 0, photos: [], photosSent: [], photoBusy: false, photosEvent: false, photosChoice: ''
   };
 
   /* ---------- pomocnicze ---------- */
@@ -1419,7 +1419,7 @@
   function sendEvent(event) {
     if (!CFG.eventUrl) return Promise.resolve(false);
     var body = JSON.stringify({
-      event: event, test: DEBUG, clientId: LINK.id, clientName: S.name, folderName: S.folderActual || S.folder, profile: PROFILE,
+      event: event, test: DEBUG, photosChoice: S.photosChoice, clientId: LINK.id, clientName: S.name, folderName: S.folderActual || S.folder, profile: PROFILE,
       uploaded: {
         videos: S.results.filter(function (r) { return r.uploaded === 'tak'; }).map(function (r) {
           return { shot: r.shot, file: r.file, duration_sec: Math.round(r.duration || 0), link: r.link || '', check: r.verdict || '' };
@@ -1466,7 +1466,8 @@
     stopListening();
     $('photos-error').hidden = true;
     $('photos-name-wrap').hidden = !(MODE === 'photos' && !LINK.name);
-    $('btn-photos-skip').hidden = MODE === 'photos';
+    $('opt-photos-skip').hidden = MODE === 'photos';
+    $('photos-ai-note').textContent = 'We’ll create your looks with AI, based on ' + (MODE === 'photos' ? 'the videos you recorded' : 'your recording') + '. They may look a little less realistic than looks made from real photos.';
     if (MODE === 'photos') $('photos-step').textContent = 'Your photos';
     renderPhotos();
     show('photos');
@@ -1520,9 +1521,13 @@
     send.textContent = S.photoBusy ? 'Sending…' : 'Send ' + pending + (pending === 1 ? ' photo' : ' photos');
     pick.disabled = S.photoBusy;
     pick.className = 'btn ' + (pending ? 'secondary' : 'primary');
-    pick.textContent = S.photos.length ? 'Add more photos' : 'Choose photos';
+    pick.textContent = S.photos.length ? 'Add more photos' : 'Upload photos now';
     skip.disabled = S.photoBusy;
     skip.textContent = sent ? 'I’ll send the rest later' : 'I’ll send them later';
+    $('photos-skip-note').textContent = sent ? 'We’ll text you a link to add more photos.' : 'We’ll text you a link to add your photos.';
+    // Opcja „AI” jest wyborem zamiast zdjęć – znika, gdy klient wybrał już jakieś zdjęcia.
+    $('opt-photos-ai').hidden = S.photos.length > 0;
+    $('btn-photos-ai').disabled = S.photoBusy;
     if (!S.photoBusy) $('photos-status').textContent = S.photos.length ? S.photos.length + (S.photos.length === 1 ? ' photo' : ' photos') + ' selected' + (S.photos.length < 5 ? ' – 5 to 10 works best.' : '.') : '';
   }
   // Miniatury po kolei i w małym rozmiarze, żeby telefon nie trzymał w pamięci pełnych zdjęć.
@@ -1547,19 +1552,23 @@
     try { tried = createImageBitmap(p.file, { resizeWidth: 240, resizeQuality: 'low' }).then(draw, plain); } catch (e) { tried = plain(); }
     tried.catch(function () {}).then(next);
   }
+  // W linku „same zdjęcia” bez imienia klient musi je wpisać, zanim cokolwiek zapiszemy.
+  function photosClientReady() {
+    if (MODE !== 'photos' || S.folder) return true;
+    var v = (LINK.name || $('inp-photos-name').value).replace(/\s+/g, ' ').trim();
+    if (!nameValid(v) && !LINK.name) {
+      $('photos-error').textContent = 'Please enter your first and last name.';
+      $('photos-error').hidden = false;
+      $('inp-photos-name').focus();
+      return false;
+    }
+    S.name = v;
+    S.folder = v + (DEBUG ? ' (TEST)' : '');
+    return true;
+  }
   async function sendPhotos() {
     if (S.photoBusy || !photosPending().length) return;
-    if (MODE === 'photos' && !S.folder) {
-      var v = (LINK.name || $('inp-photos-name').value).replace(/\s+/g, ' ').trim();
-      if (!nameValid(v) && !LINK.name) {
-        $('photos-error').textContent = 'Please enter your first and last name.';
-        $('photos-error').hidden = false;
-        $('inp-photos-name').focus();
-        return;
-      }
-      S.name = v;
-      S.folder = v + (DEBUG ? ' (TEST)' : '');
-    }
+    if (!photosClientReady()) return;
     S.photoBusy = true;
     $('photos-error').hidden = true;
     keepAwake();
@@ -1594,13 +1603,43 @@
       return;
     }
     log('Dysk: wysłano zdjęcia (' + S.photosSent.length + ')');
-    finishPhotos();
+    finishPhotos('photos_now');
   }
-  function finishPhotos() {
-    if (!S.photosEvent) {
-      S.photosEvent = true;
-      sendEvent(S.photosSent.length ? 'photos_uploaded' : 'photos_skipped');
+  // Wybór klienta: photos_now (wgrał zdjęcia), photos_later (przyśle później), ai_looks (stylizacje z AI na podstawie nagrania).
+  // Zapisujemy go w 03_Questionnaire i dołączamy do powiadomienia.
+  async function finishPhotos(choice) {
+    if (S.photosEvent || S.photoBusy) return;
+    if (choice === 'photos_later' && S.photosSent.length) choice = 'photos_now';
+    if (!photosClientReady()) return;
+    S.photosEvent = true;
+    S.photoBusy = true;
+    S.photosChoice = choice;
+    renderPhotos();
+    $('photos-error').hidden = true;
+    $('photos-status').textContent = 'Saving…';
+    var d = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    var stamp = S.stamp || (d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + '-' + p2(d.getMinutes()));
+    var note = {
+      client: S.name, client_id: LINK.id, industry: PROFILE, saved_at: d.toISOString(),
+      photos_choice: choice, photos_sent: S.photosSent.slice(),
+      option_shown: choice === 'ai_looks' ? $('btn-photos-ai').textContent + ' ' + $('photos-ai-note').textContent : choice === 'photos_later' ? $('btn-photos-skip').textContent + ' ' + $('photos-skip-note').textContent : 'Upload photos now'
+    };
+    for (var n = 1; n <= 2; n++) {
+      try {
+        var r = await api({ action: 'note', folder: S.folder, sub: 'notes', fileName: 'photos-choice ' + stamp + '.json', text: JSON.stringify(note, null, 2) }, 30000);
+        if (!r.ok) throw new Error(r.error || 'not saved');
+        if (r.folderUrl) S.links.questionnaire_folder = r.folderUrl;
+        if (r.clientFolderUrl) S.links.client_folder = r.clientFolderUrl;
+        if (r.clientFolderName) S.folderActual = r.clientFolderName;
+        log('Dysk: wybór zdjęć zapisany (' + choice + ')');
+        break;
+      } catch (e) {
+        // Brak pliku nie zatrzymuje klienta – wybór idzie też w powiadomieniu.
+        log('Wybór zdjęć nie zapisany (' + n + '): ' + errText(e), true);
+      }
     }
+    S.photoBusy = false;
+    sendEvent(choice === 'ai_looks' ? 'photos_ai_looks' : choice === 'photos_later' ? 'photos_skipped' : 'photos_uploaded');
     finishAll();
   }
 
@@ -1611,6 +1650,8 @@
     list.innerHTML = '';
     if (MODE === 'photos') $('done-lead').textContent = 'AI Models Partners received your photos.';
     else if (S.photosSent.length) $('done-lead').textContent = 'AI Models Partners received your videos and photos. We’ll let you know when your avatar is ready.';
+    if (S.photosChoice === 'ai_looks') $('done-lead').textContent = (MODE === 'photos' ? 'Got it' : 'AI Models Partners received your videos') + ' – we’ll create your looks with AI from your recording.';
+    else if (S.photosChoice === 'photos_later' && MODE !== 'photos') $('done-lead').textContent = 'AI Models Partners received your videos. We’ll text you a link to add your photos.';
     S.results.forEach(function (r) {
       var li = document.createElement('li');
       li.className = 'ok';
@@ -1789,7 +1830,8 @@
   $('btn-photos-pick').addEventListener('click', function () { $('inp-photos').click(); });
   $('inp-photos').addEventListener('change', function () { addPhotos(this.files); this.value = ''; });
   $('btn-photos-send').addEventListener('click', sendPhotos);
-  $('btn-photos-skip').addEventListener('click', function () { log('Zdjęcia: później'); finishPhotos(); });
+  $('btn-photos-skip').addEventListener('click', function () { log('Zdjęcia: później'); finishPhotos('photos_later'); });
+  $('btn-photos-ai').addEventListener('click', function () { log('Zdjęcia: stylizacje AI'); finishPhotos('ai_looks'); });
   $('btn-upload-retry').addEventListener('click', function () {
     if (S.current && S.current.uploaded === 'brak Dysku') { afterUpload(); return; }
     upload();

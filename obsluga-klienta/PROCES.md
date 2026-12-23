@@ -61,7 +61,8 @@ Od drugiego miesiąca: etapy 13–14 i 17–21, bez pilota. Posty i karuzele rus
 
 ## Czasy docelowe
 
-- Maksymalnie 48 godzin od chwili, gdy klient wyśle nam nagrania, do pokazania mu pierwszych wersji klona (etap 12: próbki wysłane do wyboru). Zegar rusza, gdy nagranie jest w folderze klienta.
+- Pierwsze wersje klona (etap 12: SMS z linkiem do wyboru) klient dostaje między 24. a 48. godziną od chwili, gdy nagranie jest w jego folderze. Nie wcześniej niż po 24 godzinach, nawet gdy próbki są gotowe szybciej: wtedy czekają i SMS wychodzi o wyznaczonej porze, w godzinach dziennych klienta.
+- 48 godzin obowiązuje, gdy klient zrobi swoje zgodnie z wytycznymi (poprawne nagranie, zdjęcia, zgoda). Czas, w którym czekamy na klienta, liczymy osobno.
 - Pozostałe czasy etapów ustalamy po pierwszym kliencie pilotażu.
 
 ## Przypomnienia

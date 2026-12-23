@@ -75,6 +75,10 @@ Na ekranie zdjęć po nagraniu klient wybiera jedną z trzech opcji, zapisaną w
 2. Wyśle później: dostaje SMS z linkiem tylko do zdjęć (szablon 6) i przypomnienie. Zegar 24–48 godzin rusza, gdy są i nagranie, i zdjęcia.
 3. Nie ma dobrych zdjęć i zgadza się na ujęcia z AI: wygląd przygotowujemy na podstawie nagrania. Zegar rusza od nagrania. Marek zatwierdza wygenerowane ujęcia tak samo jak zdjęcia.
 
+## Dodatkowe ujęcia (u każdego klienta)
+
+Niezależnie od drogi ze zdjęciami, w etapie 8 generujemy w HeyGenie dodatkowe ujęcia klienta (inne kadry, stroje, tła), żeby klon miał kilka wyglądów: część w pełni realistycznych, część podrasowanych. Marek zatwierdza je przed próbkami. Czas i kredyty na to mieszczą się w oknie 24–48 godzin i są liczone w karcie klienta.
+
 ## Przypomnienia
 
 - Brak reakcji klienta: przypomnienie po 2 i po 5 dniach.

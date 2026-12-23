@@ -59,6 +59,11 @@ Każdy etap ma: co się dzieje, kto to robi, co kończy etap.
 
 Od drugiego miesiąca: etapy 13–14 i 17–21, bez pilota. Posty i karuzele ruszają po etapie 16.
 
+## Czasy docelowe
+
+- Pierwszy film (pilotażowy) u klienta: 48 godzin od startu.
+- Pozostałe czasy etapów ustalamy po pierwszym kliencie pilotażu.
+
 ## Przypomnienia
 
 - Brak reakcji klienta: przypomnienie po 2 i po 5 dniach.

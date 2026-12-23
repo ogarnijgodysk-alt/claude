@@ -19,12 +19,12 @@ $ampac_hs = ( 'home-services' === $ampac_profile );
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#F5F5F2">
-<title>Record your avatar footage – AI Models Partners</title>
+<title><?php echo 'photos' === $ampac_config['mode'] ? 'Add your photos' : 'Record your avatar footage'; ?> – AI Models Partners</title>
 <link rel="stylesheet" href="<?php echo esc_url( $ampac_assets . 'app.css?v=' . $ampac_v ); ?>">
 </head>
 <body class="<?php echo esc_attr( trim( ( $ampac_debug ? 'is-debug ' : '' ) . 'orient-' . $ampac_config['orientation'] ) ); ?>">
 
-<section class="screen light" id="scr-welcome">
+<section class="screen light" id="scr-welcome"<?php echo 'photos' === $ampac_config['mode'] ? ' hidden' : ''; ?>>
 	<div class="inner">
 		<div class="brand"><span class="logo" aria-hidden="true"></span>AI MODELS PARTNERS<?php if ( $ampac_debug ) : ?> <span class="test-tag">TEST</span><?php endif; ?></div>
 		<h1>Let’s record your AI avatar footage</h1>
@@ -162,7 +162,7 @@ $ampac_hs = ( 'home-services' === $ampac_profile );
 
 <section class="screen light" id="scr-details" hidden>
 	<div class="inner">
-		<span class="step-label">Last step · optional</span>
+		<span class="step-label" id="details-step">Last step · optional</span>
 		<h1>A few quick details</h1>
 		<p class="lead">These help us write your videos. Fill in what you know – or skip and send them to us later.</p>
 		<div class="form">
@@ -225,11 +225,37 @@ $ampac_hs = ( 'home-services' === $ampac_profile );
 	</div>
 </section>
 
+<section class="screen light" id="scr-photos" hidden>
+	<div class="inner">
+		<span class="step-label" id="photos-step">Last step · optional</span>
+		<h1>Add a few photos of yourself</h1>
+		<p class="lead">Pick 5–10 photos of you that you really like. They help us make your avatar look like you at your best.</p>
+		<ul class="checklist">
+			<li>Your face is easy to see, in good light.</li>
+			<li>Different outfits, places and angles are great.</li>
+			<li>Original photos from your camera roll – no screenshots or heavy filters.</li>
+			<li>Just you in the photo – no group shots.</li>
+		</ul>
+		<div id="photos-name-wrap" class="form" hidden>
+			<label class="field-label" for="inp-photos-name">Your first and last name</label>
+			<input id="inp-photos-name" class="field" type="text" autocomplete="name" autocapitalize="words" placeholder="e.g. Mike Reynolds" maxlength="80">
+		</div>
+		<input type="file" id="inp-photos" accept="image/jpeg,image/png,image/heic,image/heif,image/webp,.jpg,.jpeg,.png,.heic,.heif,.webp" multiple hidden>
+		<ul class="photo-grid" id="photo-list" hidden></ul>
+		<p class="muted" id="photos-status" aria-live="polite"></p>
+		<p class="error" id="photos-error" hidden></p>
+		<div class="grow"></div>
+		<button type="button" id="btn-photos-send" class="btn primary" hidden>Send photos</button>
+		<button type="button" id="btn-photos-pick" class="btn primary">Choose photos</button>
+		<button type="button" id="btn-photos-skip" class="btn secondary">I’ll send them later</button>
+	</div>
+</section>
+
 <section class="screen light" id="scr-done" hidden>
 	<div class="inner center">
 		<span class="done-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
 		<h1>All done – thank you!</h1>
-		<p class="lead">AI Models Partners received your videos. We’ll let you know when your avatar is ready.</p>
+		<p class="lead" id="done-lead">AI Models Partners received your videos. We’ll let you know when your avatar is ready.</p>
 		<ul class="results" id="done-list"></ul>
 		<p class="muted">You can close this page now.</p>
 	</div>

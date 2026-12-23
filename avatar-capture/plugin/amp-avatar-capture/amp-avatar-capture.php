@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       AI Models Partners – Avatar Capture
- * Description:       Nagrywanie ujęć klientów: kontrola kadru, podpowiedzi głosowe, start na hasło, wywiad i zapis na Dysk Google. Strony dla klientów: /record (agenci nieruchomości) i /record/home-services, tryb testowy: /record-test i /record-test/home-services.
- * Version:           0.5.2
+ * Description:       Nagrywanie ujęć klientów: kontrola kadru, podpowiedzi głosowe, start na hasło, wywiad i zapis na Dysk Google. Strony dla klientów: /record (agenci nieruchomości) i /record/home-services, same zdjęcia: /record/photos, tryb testowy: /record-test i /record-test/home-services.
+ * Version:           0.6.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            AI Models Partners
@@ -14,11 +14,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AMPAC_VERSION', '0.5.2' );
+define( 'AMPAC_VERSION', '0.6.0' );
 define( 'AMPAC_FILE', __FILE__ );
 define( 'AMPAC_DIR', plugin_dir_path( __FILE__ ) );
 
 require_once AMPAC_DIR . 'includes/settings.php';
+require_once AMPAC_DIR . 'includes/events.php';
 
 /**
  * /record – aplikacja dla klientów, /record-test – ta sama aplikacja z diagnostyką.
@@ -28,6 +29,11 @@ function ampac_add_rewrite_rules() {
 	add_rewrite_rule( '^record-test/?$', 'index.php?ampac_app=1&ampac_debug=1', 'top' );
 	add_rewrite_rule( '^record/home-services/?$', 'index.php?ampac_app=1&ampac_profile=home-services', 'top' );
 	add_rewrite_rule( '^record-test/home-services/?$', 'index.php?ampac_app=1&ampac_debug=1&ampac_profile=home-services', 'top' );
+	// Same zdjęcia (link wysyłany klientowi osobno): /record/photos, /record/home-services/photos.
+	add_rewrite_rule( '^record/photos/?$', 'index.php?ampac_app=1&ampac_mode=photos', 'top' );
+	add_rewrite_rule( '^record-test/photos/?$', 'index.php?ampac_app=1&ampac_debug=1&ampac_mode=photos', 'top' );
+	add_rewrite_rule( '^record/home-services/photos/?$', 'index.php?ampac_app=1&ampac_profile=home-services&ampac_mode=photos', 'top' );
+	add_rewrite_rule( '^record-test/home-services/photos/?$', 'index.php?ampac_app=1&ampac_debug=1&ampac_profile=home-services&ampac_mode=photos', 'top' );
 }
 
 /**
@@ -61,6 +67,7 @@ function ampac_query_vars( $vars ) {
 	$vars[] = 'ampac_app';
 	$vars[] = 'ampac_debug';
 	$vars[] = 'ampac_profile';
+	$vars[] = 'ampac_mode';
 	return $vars;
 }
 add_filter( 'query_vars', 'ampac_query_vars' );
@@ -78,7 +85,7 @@ function ampac_request_fallback( $qv ) {
 	if ( '' !== $home && 0 === strpos( $path, $home . '/' ) ) {
 		$path = substr( $path, strlen( $home ) + 1 );
 	}
-	if ( ! preg_match( '#^record(-test)?(?:/(home-services))?$#', $path, $m ) ) {
+	if ( ! preg_match( '#^record(-test)?(?:/(home-services))?(?:/(photos))?$#', $path, $m ) ) {
 		return $qv;
 	}
 	$qv = array( 'ampac_app' => '1' );
@@ -87,6 +94,9 @@ function ampac_request_fallback( $qv ) {
 	}
 	if ( ! empty( $m[2] ) ) {
 		$qv['ampac_profile'] = $m[2];
+	}
+	if ( ! empty( $m[3] ) ) {
+		$qv['ampac_mode'] = 'photos';
 	}
 	return $qv;
 }
@@ -108,8 +118,11 @@ register_deactivation_hook( __FILE__, 'ampac_deactivate' );
 /**
  * Adres aplikacji – działa z ładnymi linkami i bez nich.
  */
-function ampac_app_url( $debug = false, $profile = 'real-estate' ) {
+function ampac_app_url( $debug = false, $profile = 'real-estate', $photos = false ) {
 	$suffix = ( 'real-estate' === $profile ) ? '' : $profile . '/';
+	if ( $photos ) {
+		$suffix .= 'photos/';
+	}
 	if ( get_option( 'permalink_structure' ) ) {
 		return home_url( ( $debug ? '/record-test/' : '/record/' ) . $suffix );
 	}
@@ -117,8 +130,11 @@ function ampac_app_url( $debug = false, $profile = 'real-estate' ) {
 	if ( $debug ) {
 		$args['ampac_debug'] = '1';
 	}
-	if ( $suffix ) {
+	if ( 'real-estate' !== $profile ) {
 		$args['ampac_profile'] = $profile;
+	}
+	if ( $photos ) {
+		$args['ampac_mode'] = 'photos';
 	}
 	return add_query_arg( $args, home_url( '/' ) );
 }
@@ -166,6 +182,8 @@ function ampac_render_app() {
 		'maxSec'    => (int) get_option( 'ampac_max_sec', 600 ),
 		'orientation' => ampac_get_orientation(),
 		'profile'   => $ampac_profile,
+		'mode'      => ( 'photos' === get_query_var( 'ampac_mode' ) ) ? 'photos' : 'record',
+		'eventUrl'  => ampac_event_endpoint(),
 		'mp'        => ampac_mediapipe_urls(),
 	);
 	include AMPAC_DIR . 'templates/app.php';

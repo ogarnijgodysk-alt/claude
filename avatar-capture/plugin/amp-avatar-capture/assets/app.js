@@ -9,6 +9,18 @@
 
   var CFG = window.AMPAC || {};
   var DEBUG = !!CFG.debug;
+  // Tryb „same zdjęcia” (/record/photos) i dane klienta z linku: ?c=<identyfikator>&n=<imię i nazwisko>.
+  var MODE = CFG.mode === 'photos' ? 'photos' : 'record';
+  var LINK = (function () {
+    var out = { id: '', name: '' };
+    try {
+      var q = new URLSearchParams(window.location.search);
+      var id = (q.get('c') || '').trim();
+      if (/^[A-Za-z0-9_-]{1,32}$/.test(id)) out.id = id;
+      out.name = (q.get('n') || '').replace(/[\u0000-\u001f\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+    } catch (e) { /* stary telefon bez URLSearchParams – działa jak bez identyfikatora */ }
+    return out;
+  })();
 
   /* ---------- treści ---------- */
 
@@ -119,6 +131,9 @@
   var AUDIO_MIME_CANDIDATES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
   var MB = 1024 * 1024;
   var CHUNK_MIN = 1 * MB, CHUNK_START = 2 * MB, CHUNK_MAX = 8 * MB; // wielokrotności 256 KB
+  var SCRIPT_PHOTOS = 4; // od tej wersji skrypt Google przyjmuje zdjęcia i identyfikator klienta
+  var PHOTO_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp' };
+  var PHOTO_MAX = 30, PHOTO_MAX_BYTES = 60 * MB;
 
   /* ---------- stan ---------- */
 
@@ -134,7 +149,9 @@
     tilt: { known: false, roll: 0, pitch: 0, issue: false }, motion: { known: false, mags: [], unsteady: false },
     recog: null, listenMode: 'vad', srFailed: false, srResults: 0, srMiss: 0, lastHeard: '',
     rec: null, current: null, results: [], timers: [], loopsOn: false, qNext: 0, vAR: 0,
-    diag: {}, logLines: [], errors: [], wakeLock: null, mime: ''
+    diag: {}, logLines: [], errors: [], wakeLock: null, mime: '',
+    clientId: LINK.id ? (DEBUG ? 'TEST-' : '') + LINK.id : '', links: {}, details: '',
+    scriptVersion: 0, photos: [], photosSent: [], photoBusy: false, photosEvent: false
   };
 
   /* ---------- pomocnicze ---------- */
@@ -169,7 +186,7 @@
   window.addEventListener('unhandledrejection', function (ev) { log('Błąd: ' + errText(ev.reason), true); });
 
   function show(name) {
-    ['welcome', 'setup', 'camera', 'review', 'upload', 'details', 'done', 'error'].forEach(function (n) {
+    ['welcome', 'setup', 'camera', 'review', 'upload', 'details', 'photos', 'done', 'error'].forEach(function (n) {
       $('scr-' + n).hidden = n !== name;
     });
     S.screen = name;
@@ -1163,6 +1180,7 @@
   function api(payload, timeoutMs) {
     var ctl = window.AbortController ? new AbortController() : null;
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, timeoutMs || 120000) : null;
+    if (S.clientId && (payload.action === 'start' || payload.action === 'note')) payload.clientId = S.clientId;
     return fetch(CFG.scriptUrl, { method: 'POST', body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined, redirect: 'follow' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .finally(function () { if (timer) clearTimeout(timer); });
@@ -1192,9 +1210,13 @@
   async function sendFile(item, onProgress) {
     var size = item.blob.size;
     if (!item.session) {
-      var st = await api({ action: 'start', folder: S.folder, fileName: item.name, mimeType: item.mime, size: size, description: item.description || '' }, 90000);
+      var st = await api({ action: 'start', folder: S.folder, sub: item.sub || 'clips', fileName: item.name, mimeType: item.mime, size: size, description: item.description || '' }, 90000);
       if (!st.ok) throw new Error(st.error || 'start failed');
-      item.session = st.session; item.offset = 0; S.folderUrl = st.folderUrl;
+      item.session = st.session; item.offset = 0;
+      if (item.sub === 'photos') S.links.photos_folder = st.folderUrl || '';
+      else { S.folderUrl = st.folderUrl; S.links.clone_folder = st.folderUrl || ''; }
+      if (st.clientFolderUrl) S.links.client_folder = st.clientFolderUrl;
+      if (st.clientFolderName) S.folderActual = st.clientFolderName;
       log('Dysk: sesja wysyłania ' + item.name);
     }
     var chunk = item.chunk || CHUNK_START;
@@ -1209,7 +1231,8 @@
         // Limit czasu liczony od rozmiaru: zakładamy łącze nie wolniejsze niż ~40 kB/s.
         res = await api({
           action: 'chunk', session: item.session, offset: item.offset, total: size, data: data,
-          notify: !!item.notify && end === size, folder: S.folder, summary: item.summary || ''
+          notify: !!item.notify && end === size, folder: S.folder, kind: item.kind || 'video',
+          summary: (typeof item.summary === 'function' ? item.summary() : item.summary) || ''
         }, 60000 + data.length / 40);
         S.upBusy = null;
         if (!res.ok) throw new Error(res.error || ('kod ' + res.code));
@@ -1226,6 +1249,7 @@
         if (chunk > CHUNK_MIN) { chunk /= 2; item.chunk = chunk; }
         if (attempts > 6) throw e;
         $('upload-sub').textContent = 'Connection is slow – retrying…';
+        if (item.sub === 'photos') $('photos-status').textContent = 'Connection is slow – retrying…';
         await sleep(1500 * attempts);
         var s2 = await api({ action: 'status', session: item.session, total: size }, 90000).catch(function () { return null; });
         if (s2 && s2.ok && s2.done) { res = s2; } else { if (s2 && s2.ok) item.offset = s2.next; continue; }
@@ -1291,6 +1315,8 @@
       if (!c.answersSaved) {
         var a = await api({ action: 'note', folder: S.folder, sub: 'notes', fileName: 'answers-' + c.shot.file + ' ' + S.stamp + '.json', text: JSON.stringify(c.answers, null, 2) }, 60000);
         if (!a.ok) throw new Error(a.error || 'answers not saved');
+        if (a.folderUrl) S.links.questionnaire_folder = a.folderUrl;
+        if (a.clientFolderUrl) S.links.client_folder = a.clientFolderUrl;
         c.answersSaved = true;
       }
       clearInterval(live);
@@ -1318,12 +1344,15 @@
 
   function afterUpload() {
     var c = S.current;
-    S.results.push({ shot: c.shot.label, duration: c.stats.duration, link: c.link, verdict: c.verdict, uploaded: c.uploaded });
+    S.results.push({ shot: c.shot.label, duration: c.stats.duration, link: c.link, verdict: c.verdict, uploaded: c.uploaded, file: c.items && c.items[0] ? c.items[0].name : '' });
     if (S.shotIndex === 0) {
       S.shotIndex = 1;
       S.current = null;
       openSetup();
     } else if (CFG.scriptUrl) {
+      // Nagranie jest na Dysku – powiadomienie idzie od razu, zanim klient dojdzie do formularza i zdjęć.
+      sendEvent('recording_completed');
+      scriptVersion();
       openDetails();
     } else {
       finishAll();
@@ -1344,6 +1373,14 @@
     stopListening();
     $('details-error').hidden = true;
     show('details');
+  }
+  // Po formularzu: ekran zdjęć (jeśli skrypt Google go obsługuje), inaczej koniec jak dotąd.
+  function afterDetails(status) {
+    S.details = status;
+    scriptVersion().then(function (v) {
+      if (v >= SCRIPT_PHOTOS) openPhotos();
+      else { log('Zdjęcia pominięte: skrypt Google w wersji ' + v + ' (potrzebna ' + SCRIPT_PHOTOS + ')', true); finishAll(); }
+    });
   }
   function checkedValues(name) {
     return Array.prototype.slice.call(document.querySelectorAll('input[name="' + name + '"]:checked')).map(function (x) { return x.value; });
@@ -1367,20 +1404,213 @@
       var r2 = await api({ action: 'note', folder: S.folder, sub: 'notes', fileName: 'details ' + S.stamp + '.json', text: JSON.stringify(data, null, 2) }, 60000);
       if (!r1.ok || !r2.ok) throw new Error((r1.error || r2.error) || 'not saved');
       log('Dysk: formularz zapisany');
-      finishAll();
+      afterDetails('saved');
     } catch (e) {
       log('Formularz nie zapisany: ' + errText(e), true);
       $('details-error').textContent = 'We couldn’t save this. Check your connection and try again – or skip it.';
       $('details-error').hidden = false;
     }
     btn.disabled = false;
-    btn.textContent = 'Save and finish';
+    btn.textContent = S.scriptVersion >= SCRIPT_PHOTOS ? 'Save and continue' : 'Save and finish';
   }
+
+  /* ---------- powiadomienie (webhook przez WordPressa) ---------- */
+
+  function sendEvent(event) {
+    if (!CFG.eventUrl) return Promise.resolve(false);
+    var body = JSON.stringify({
+      event: event, test: DEBUG, clientId: LINK.id, clientName: S.name, folderName: S.folderActual || S.folder, profile: PROFILE,
+      uploaded: {
+        videos: S.results.filter(function (r) { return r.uploaded === 'tak'; }).map(function (r) {
+          return { shot: r.shot, file: r.file, duration_sec: Math.round(r.duration || 0), link: r.link || '', check: r.verdict || '' };
+        }),
+        photos: { files: S.photosSent.slice() },
+        details: S.details
+      },
+      links: S.links
+    });
+    var attempt = function (n) {
+      return fetch(CFG.eventUrl, { method: 'POST', body: body, keepalive: true, credentials: 'omit' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); log('Powiadomienie wysłane: ' + event); return true; })
+        .catch(function (e) {
+          log('Powiadomienie ' + event + ' (' + n + '): ' + errText(e), true);
+          return n >= 3 ? false : sleep(2500 * n).then(function () { return attempt(n + 1); });
+        });
+    };
+    return attempt(1);
+  }
+
+  /* ---------- zdjęcia klienta (ostatni krok, można pominąć) ---------- */
+
+  // Wersja skryptu Google – ze starszym skryptem ekran zdjęć się nie pokazuje.
+  function scriptVersion() {
+    if (!CFG.scriptUrl) return Promise.resolve(0);
+    if (S.scriptVersion) return Promise.resolve(S.scriptVersion);
+    if (!S.versionPromise) {
+      S.versionPromise = api({ action: 'ping' }, 20000)
+        .then(function (j) { S.scriptVersion = (j && j.ok && Number(j.version)) || 0; return S.scriptVersion; })
+        .catch(function (e) { log('Skrypt Google: ' + errText(e), true); S.versionPromise = null; return 0; });
+    }
+    return S.versionPromise;
+  }
+  function photoMime(file) {
+    var t = String(file.type || '').toLowerCase();
+    if (t === 'image/jpg' || t === 'image/pjpeg') t = 'image/jpeg';
+    for (var k in PHOTO_TYPES) if (PHOTO_TYPES[k] === t) return t;
+    var ext = String(file.name || '').split('.').pop().toLowerCase();
+    return PHOTO_TYPES[ext] || '';
+  }
+  function photosPending() { return S.photos.filter(function (p) { return !p.item.link; }); }
+  function openPhotos() {
+    stopLoops();
+    stopListening();
+    $('photos-error').hidden = true;
+    $('photos-name-wrap').hidden = !(MODE === 'photos' && !LINK.name);
+    $('btn-photos-skip').hidden = MODE === 'photos';
+    if (MODE === 'photos') $('photos-step').textContent = 'Your photos';
+    renderPhotos();
+    show('photos');
+  }
+  function addPhotos(files) {
+    var skipped = 0, tooMany = false;
+    Array.prototype.slice.call(files || []).forEach(function (f) {
+      var mime = photoMime(f);
+      if (!mime || !f.size || f.size > PHOTO_MAX_BYTES) { skipped++; return; }
+      if (S.photos.some(function (p) { return p.file.name === f.name && p.file.size === f.size && p.file.lastModified === f.lastModified; })) return;
+      if (S.photos.length >= PHOTO_MAX) { tooMany = true; return; }
+      var name = String(f.name || '').trim() || ('photo-' + (S.photos.length + 1) + '.' + mime.split('/')[1]);
+      S.photos.push({ file: f, item: { blob: f, name: name, mime: mime, sub: 'photos', kind: 'photos' }, thumb: null, state: '' });
+    });
+    var msg = [];
+    if (skipped) msg.push(skipped + (skipped === 1 ? ' file was' : ' files were') + ' skipped – photos only (JPG, PNG, HEIC or WebP, up to 60 MB each).');
+    if (tooMany) msg.push('You can send up to ' + PHOTO_MAX + ' photos.');
+    $('photos-error').textContent = msg.join(' ');
+    $('photos-error').hidden = !msg.length;
+    renderPhotos();
+    makeThumbs();
+    // Przyciski są pod listą zdjęć – pokaż je od razu.
+    if (photosPending().length && $('btn-photos-send').scrollIntoView) $('btn-photos-send').scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }
+  function renderPhotos() {
+    var list = $('photo-list');
+    list.innerHTML = '';
+    S.photos.forEach(function (p, i) {
+      var li = document.createElement('li');
+      if (p.state) li.className = p.state;
+      if (p.thumb) li.appendChild(p.thumb);
+      else { var nm = document.createElement('span'); nm.className = 'p-name'; nm.textContent = p.item.name; li.appendChild(nm); }
+      var st = document.createElement('span');
+      st.className = 'p-state';
+      st.textContent = p.state === 'sent' ? 'Sent ✓' : p.state === 'sending' ? 'Sending…' : '';
+      li.appendChild(st);
+      if (!S.photoBusy && !p.item.link) {
+        var x = document.createElement('button');
+        x.type = 'button'; x.className = 'p-x'; x.textContent = '×';
+        x.setAttribute('aria-label', 'Remove ' + p.item.name);
+        x.addEventListener('click', function () { S.photos.splice(S.photos.indexOf(p), 1); renderPhotos(); });
+        li.appendChild(x);
+      }
+      list.appendChild(li);
+    });
+    list.hidden = !S.photos.length;
+    var pending = photosPending().length, sent = S.photos.length - pending;
+    var send = $('btn-photos-send'), pick = $('btn-photos-pick'), skip = $('btn-photos-skip');
+    send.hidden = !pending;
+    send.disabled = S.photoBusy;
+    send.textContent = S.photoBusy ? 'Sending…' : 'Send ' + pending + (pending === 1 ? ' photo' : ' photos');
+    pick.disabled = S.photoBusy;
+    pick.className = 'btn ' + (pending ? 'secondary' : 'primary');
+    pick.textContent = S.photos.length ? 'Add more photos' : 'Choose photos';
+    skip.disabled = S.photoBusy;
+    skip.textContent = sent ? 'I’ll send the rest later' : 'I’ll send them later';
+    if (!S.photoBusy) $('photos-status').textContent = S.photos.length ? S.photos.length + (S.photos.length === 1 ? ' photo' : ' photos') + ' selected' + (S.photos.length < 5 ? ' – 5 to 10 works best.' : '.') : '';
+  }
+  // Miniatury po kolei i w małym rozmiarze, żeby telefon nie trzymał w pamięci pełnych zdjęć.
+  // Gdy przeglądarka nie umie pokazać pliku (np. HEIC), zostaje nazwa pliku.
+  function makeThumbs() {
+    if (S.thumbBusy || !window.createImageBitmap) return;
+    var p = S.photos.filter(function (x) { return !x.thumb && !x.thumbTried; })[0];
+    if (!p) return;
+    S.thumbBusy = true;
+    p.thumbTried = true;
+    var next = function () { S.thumbBusy = false; if (S.screen === 'photos' && !S.photoBusy) renderPhotos(); makeThumbs(); };
+    var draw = function (bmp) {
+      var sc = Math.min(1, 240 / Math.min(bmp.width, bmp.height));
+      var cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(bmp.width * sc)); cv.height = Math.max(1, Math.round(bmp.height * sc));
+      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+      if (bmp.close) bmp.close();
+      p.thumb = cv;
+    };
+    var plain = function () { return createImageBitmap(p.file).then(draw); };
+    var tried;
+    try { tried = createImageBitmap(p.file, { resizeWidth: 240, resizeQuality: 'low' }).then(draw, plain); } catch (e) { tried = plain(); }
+    tried.catch(function () {}).then(next);
+  }
+  async function sendPhotos() {
+    if (S.photoBusy || !photosPending().length) return;
+    if (MODE === 'photos' && !S.folder) {
+      var v = (LINK.name || $('inp-photos-name').value).replace(/\s+/g, ' ').trim();
+      if (!nameValid(v) && !LINK.name) {
+        $('photos-error').textContent = 'Please enter your first and last name.';
+        $('photos-error').hidden = false;
+        $('inp-photos-name').focus();
+        return;
+      }
+      S.name = v;
+      S.folder = v + (DEBUG ? ' (TEST)' : '');
+    }
+    S.photoBusy = true;
+    $('photos-error').hidden = true;
+    keepAwake();
+    var all = S.photos.length, failed = null;
+    for (var i = 0; i < S.photos.length; i++) {
+      var p = S.photos[i];
+      if (p.item.link) continue;
+      p.state = 'sending';
+      renderPhotos();
+      $('photos-status').textContent = 'Sending photo ' + (i + 1) + ' of ' + all + ' – keep this page open.';
+      if (photosPending().length === 1) {
+        p.item.notify = true;
+        p.item.summary = function () { return all + (all === 1 ? ' photo' : ' photos') + (S.links.photos_folder ? '\n' + S.links.photos_folder : ''); };
+      }
+      try {
+        await sendFile(p.item, function () {});
+        p.state = 'sent';
+        S.photosSent.push(p.item.name);
+      } catch (e) {
+        p.state = '';
+        failed = e;
+        log('Zdjęcie ' + p.item.name + ': ' + errText(e), true);
+        break;
+      }
+    }
+    S.photoBusy = false;
+    renderPhotos();
+    if (failed) {
+      $('photos-status').textContent = S.photosSent.length ? S.photosSent.length + ' of ' + all + ' sent.' : '';
+      $('photos-error').textContent = 'Some photos didn’t go through. Check your internet connection and tap “Send” again.';
+      $('photos-error').hidden = false;
+      return;
+    }
+    log('Dysk: wysłano zdjęcia (' + S.photosSent.length + ')');
+    finishPhotos();
+  }
+  function finishPhotos() {
+    if (!S.photosEvent) {
+      S.photosEvent = true;
+      sendEvent(S.photosSent.length ? 'photos_uploaded' : 'photos_skipped');
+    }
+    finishAll();
+  }
+
   function finishAll() {
     stopLoops();
     stopListening();
     var list = $('done-list');
     list.innerHTML = '';
+    if (MODE === 'photos') $('done-lead').textContent = 'AI Models Partners received your photos.';
+    else if (S.photosSent.length) $('done-lead').textContent = 'AI Models Partners received your videos and photos. We’ll let you know when your avatar is ready.';
     S.results.forEach(function (r) {
       var li = document.createElement('li');
       li.className = 'ok';
@@ -1389,6 +1619,14 @@
       li.querySelector('.r-val').textContent = clock(r.duration);
       list.appendChild(li);
     });
+    if (S.photosSent.length) {
+      var pl = document.createElement('li');
+      pl.className = 'ok';
+      pl.innerHTML = ICON_OK + '<span class="r-text">Photos</span><span class="r-val"></span>';
+      pl.querySelector('.r-val').textContent = String(S.photosSent.length);
+      list.appendChild(pl);
+    }
+    list.hidden = !list.children.length;
     show('done');
     if (S.ctx) play('all_done', true);
     if (S.stream) S.stream.getTracks().forEach(function (t) { t.stop(); });
@@ -1514,7 +1752,8 @@
     $('name-error').hidden = true;
     S.name = v;
     var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
-    S.folder = v + (DEBUG ? ' (TEST)' : '');
+    // Z linkiem klienta folder ma nazwę z linku – niezależnie od tego, jak klient wpisze imię.
+    S.folder = (LINK.name || v) + (DEBUG ? ' (TEST)' : '');
     S.stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + '-' + p(d.getMinutes());
     ensureAudio();
     openSetup();
@@ -1546,7 +1785,11 @@
     openCamera();
   });
   $('btn-details-save').addEventListener('click', saveDetails);
-  $('btn-details-skip').addEventListener('click', function () { log('Formularz pominięty'); finishAll(); });
+  $('btn-details-skip').addEventListener('click', function () { log('Formularz pominięty'); afterDetails('skipped'); });
+  $('btn-photos-pick').addEventListener('click', function () { $('inp-photos').click(); });
+  $('inp-photos').addEventListener('change', function () { addPhotos(this.files); this.value = ''; });
+  $('btn-photos-send').addEventListener('click', sendPhotos);
+  $('btn-photos-skip').addEventListener('click', function () { log('Zdjęcia: później'); finishPhotos(); });
   $('btn-upload-retry').addEventListener('click', function () {
     if (S.current && S.current.uploaded === 'brak Dysku') { afterUpload(); return; }
     upload();
@@ -1564,11 +1807,26 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { window.prompt('Skopiuj raport:', text); });
       else window.prompt('Skopiuj raport:', text);
     });
-    window.__ampac = { S: S, analyzeFraming: analyzeFraming, buildReport: buildReport, triggerStart: triggerStart, stopRecording: stopRecording, QUESTIONS: QUESTIONS, askQuestion: askQuestion };
+    window.__ampac = { S: S, analyzeFraming: analyzeFraming, buildReport: buildReport, triggerStart: triggerStart, stopRecording: stopRecording, QUESTIONS: QUESTIONS, askQuestion: askQuestion, afterUpload: afterUpload, openPhotos: openPhotos, SHOTS: SHOTS };
   }
   if (/FBAN|FBAV|Instagram|Line\/|Messenger|TikTok/i.test(navigator.userAgent)) {
     $('name-error').textContent = 'For best results, open this link in Safari or Chrome.';
     $('name-error').hidden = false;
+  }
+  if (LINK.name) $('inp-name').value = LINK.name;
+  // Ze skryptem w wersji 4+ po formularzu jest jeszcze ekran zdjęć.
+  scriptVersion().then(function (v) {
+    if (v >= SCRIPT_PHOTOS) {
+      $('details-step').textContent = 'Almost done · optional';
+      $('btn-details-save').textContent = 'Save and continue';
+    } else if (MODE === 'photos') {
+      fail('Photo upload isn’t available right now', 'Please try again a little later.');
+    }
+  });
+  if (MODE === 'photos') {
+    S.name = LINK.name;
+    S.folder = LINK.name ? LINK.name + (DEBUG ? ' (TEST)' : '') : '';
+    openPhotos();
   }
   if (!window.isSecureContext) fail('Secure connection needed', 'Please open this page with https://');
   log('Aplikacja gotowa v' + CFG.version + (DEBUG ? ' (tryb testowy)' : ''));

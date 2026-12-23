@@ -7,16 +7,23 @@
  *
  * Telefon klienta wysyła nagranie w kawałkach (po 8 MB). Skrypt zakłada
  * folder klienta w „Client Uploads” i składa plik na Dysku (resumable upload).
- * 01_Clone: wideo i osobny dźwięk; 03_Questionnaire: spis odpowiedzi
- * (answers-*.json) i formularz (details.txt / details.json).
+ * 01_Clone: wideo i osobny dźwięk; 02_Photos: zdjęcia klienta;
+ * 03_Questionnaire: spis odpowiedzi (answers-*.json) i formularz (details.txt / details.json).
+ *
+ * Identyfikator klienta (clientId z linku ?c=…) jest zapamiętywany razem z folderem
+ * przy pierwszej wysyłce – kolejne wysyłki z tym samym identyfikatorem trafiają
+ * do tego samego folderu, nawet jeśli klient wpisze imię inaczej.
  */
 
 var ROOT_FOLDER_NAME = 'Client Uploads';   // folder główny na Dysku
 var CLIP_FOLDER = '01_Clone';             // wideo i dźwięk
+var PHOTOS_FOLDER = '02_Photos';         // zdjęcia klienta
 var NOTES_FOLDER = '03_Questionnaire';    // spis odpowiedzi i formularz
 var MAX_FILE_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB
+var MAX_PHOTO_BYTES = 60 * 1024 * 1024;      // 60 MB na zdjęcie
+var PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp'];
 var NOTIFY_BY_EMAIL = true;                  // mail do właściciela po każdym nagraniu
-var VERSION = 3;
+var VERSION = 4;
 
 /**
  * Uruchom RAZ w edytorze (wybierz „setup” → Uruchom) i zezwól na WSZYSTKIE uprawnienia.
@@ -56,9 +63,16 @@ function start_(req) {
   var size = Number(req.size);
   if (!(size > 0) || size > MAX_FILE_BYTES) throw new Error('bad size');
   var mime = String(req.mimeType || 'video/mp4');
-  if (!/^(video|audio)\//.test(mime)) throw new Error('only video and audio files');
-  var folder = clientFolder_(req.folder, req.sub);
-  var name = cleanName_(req.fileName, 'video.mp4');
+  var isPhoto = req.sub === 'photos';
+  if (isPhoto) {
+    if (PHOTO_TYPES.indexOf(mime) < 0) throw new Error('only jpg, png, heic and webp photos');
+    if (size > MAX_PHOTO_BYTES) throw new Error('photo too large');
+  } else if (!/^(video|audio)\//.test(mime)) {
+    throw new Error('only video and audio files');
+  }
+  var client = clientRoot_(req.folder, req.clientId);
+  var folder = folderIn_(client, subName_(req.sub));
+  var name = cleanName_(req.fileName, isPhoto ? 'photo.jpg' : 'video.mp4');
 
   var resp = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', {
     method: 'post',
@@ -75,7 +89,7 @@ function start_(req) {
   var h = resp.getAllHeaders();
   var session = h.Location || h.location;
   if (!session) throw new Error('no upload session');
-  return { ok: true, session: session, folderId: folder.getId(), folderUrl: folder.getUrl() };
+  return { ok: true, session: session, folderId: folder.getId(), folderUrl: folder.getUrl(), clientFolderUrl: client.getUrl(), clientFolderName: client.getName() };
 }
 
 /** Dokleja kawałek pliku (base64) do sesji wysyłania. */
@@ -124,10 +138,11 @@ function uploadResult_(resp, req) {
 
 /** Zapisuje mały plik tekstowy (np. raport jakości) w folderze klienta. */
 function note_(req) {
-  var folder = clientFolder_(req.folder, req.sub || 'notes');
+  var client = clientRoot_(req.folder, req.clientId);
+  var folder = folderIn_(client, subName_(req.sub || 'notes'));
   var text = String(req.text || '').slice(0, 200000);
   var file = folder.createFile(cleanName_(req.fileName, 'note.txt'), text, MimeType.PLAIN_TEXT);
-  return { ok: true, fileId: file.getId(), folderUrl: folder.getUrl() };
+  return { ok: true, fileId: file.getId(), folderUrl: folder.getUrl(), clientFolderUrl: client.getUrl(), clientFolderName: client.getName() };
 }
 
 function notify_(req, link) {
@@ -135,16 +150,49 @@ function notify_(req, link) {
     var to = Session.getEffectiveUser().getEmail();
     if (!to) return;
     var who = cleanName_(req.folder, 'Client');
+    if (req.kind === 'photos') {
+      MailApp.sendEmail(to, 'New photos: ' + who, 'New photos from ' + who + '.\n\n' + String(req.summary || ''));
+      return;
+    }
     MailApp.sendEmail(to, 'New recording: ' + who, 'New video from ' + who + ':\n' + link + '\n\n' + String(req.summary || ''));
   } catch (e) {
     // brak maila nie może zepsuć wysyłki
   }
 }
 
-function clientFolder_(name, sub) {
+/**
+ * Folder klienta. Z identyfikatorem: najpierw folder zapamiętany dla tego identyfikatora,
+ * dopiero potem folder o podanej nazwie (i zapamiętanie go na przyszłość).
+ */
+function clientRoot_(name, clientId) {
+  var id = cleanId_(clientId);
+  var props = id ? PropertiesService.getScriptProperties() : null;
+  if (id) {
+    var saved = props.getProperty('client_' + id);
+    if (saved) {
+      try {
+        var known = DriveApp.getFolderById(saved);
+        if (!known.isTrashed()) return known;
+      } catch (e) {
+        // folder usunięty albo niedostępny – szukamy po nazwie
+      }
+    }
+  }
   var root = folderIn_(DriveApp.getRootFolder(), ROOT_FOLDER_NAME);
-  var client = folderIn_(root, cleanName_(name, 'Unnamed client'));
-  return folderIn_(client, sub === 'notes' ? NOTES_FOLDER : CLIP_FOLDER);
+  var client = folderIn_(root, cleanName_(name, id ? 'Client ' + id : 'Unnamed client'));
+  if (id) props.setProperty('client_' + id, client.getId());
+  return client;
+}
+
+function subName_(sub) {
+  if (sub === 'notes') return NOTES_FOLDER;
+  if (sub === 'photos') return PHOTOS_FOLDER;
+  return CLIP_FOLDER;
+}
+
+function cleanId_(value) {
+  var s = String(value || '').trim();
+  return /^[A-Za-z0-9_-]{1,40}$/.test(s) ? s : '';
 }
 
 function folderIn_(parent, name) {

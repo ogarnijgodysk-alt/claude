@@ -2,23 +2,26 @@
 
 Wtyczka WordPress do nagrywania ujęć klientów pod avatary AI (HeyGen).
 
-## Stan: v0.6.0
+## Stan: v0.6.1
 
 Nowe w 0.6:
 - **Zdjęcia klienta**: po formularzu ekran „Add a few photos of yourself" (wiele plików naraz, JPG/PNG/HEIC/WebP,
-  oryginały, do 30 zdjęć po 60 MB) → `Client Uploads/<klient>/02_Photos`. Można pominąć („I'll send them later").
+  oryginały, do 30 zdjęć po 60 MB) → `Client Uploads/<klient>/02_Photos`. Trzy opcje:
+  „Upload photos now", „I'll send them later" (klient dostanie SMS-em link do zdjęć), „I don't have good photos –
+  create my looks with AI" (stylizacje z AI na podstawie nagrania). Wybór (`photos_now` / `photos_later` / `ai_looks`)
+  trafia do `03_Questionnaire/photos-choice *.json` i do webhooka.
   Sam ekran zdjęć: **/record/photos** i **/record/home-services/photos** (tryb testowy: /record-test/photos).
 - **Identyfikator klienta w linku**: `/record/?c=K-014&n=Mike%20Reynolds`. `c` wiąże wszystkie wysyłki z jednym
   folderem (skrypt Google zapamiętuje parę identyfikator → folder), `n` wypełnia imię i nadaje nazwę folderu.
   Bez parametrów działa jak dotąd. Linki składa generator w Ustawienia → Avatar Capture.
-- **Webhook**: zdarzenia `recording_completed`, `photos_uploaded`, `photos_skipped` na adres z ustawień
+- **Webhook**: zdarzenia `recording_completed`, `photos_uploaded`, `photos_skipped`, `photos_ai_looks` na adres z ustawień
   (puste pole = nic). Format: `plugin/amp-avatar-capture/WEBHOOK.md`.
 - Wymaga skryptu Google w **wersji 4** (`apps-script/Code.gs`). Ze starszym skryptem nagrywanie działa jak w 0.5.2,
   a ekran zdjęć się nie pokazuje.
 
 Wdrożenie 0.6: (1) Apps Script: wkleić nowy `Code.gs`, zapisać, Wdróż → Zarządzaj wdrożeniami → ołówek →
 Nowa wersja → Wdróż (adres /exec bez zmian; nowy skrypt działa też ze starą wtyczką). (2) WordPress: wgrać
-`dist/amp-avatar-capture-0.6.0.zip` (Wtyczki → Dodaj → Wyślij wtyczkę → Zastąp obecną). (3) Ustawienia →
+`dist/amp-avatar-capture-0.6.1.zip` (Wtyczki → Dodaj → Wyślij wtyczkę → Zastąp obecną). (3) Ustawienia →
 Avatar Capture: „Sprawdź połączenie" ma pokazać wersję skryptu 4; wkleić adres webhooka, Zapisz, „Wyślij zdarzenie testowe".
 (4) Przejść raz /record-test/?c=TEST-1&n=Test%20Client na telefonie.
 

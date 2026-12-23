@@ -1,0 +1,22 @@
+/* Panel obsługi Portalu klienta. */
+.ampcp .ampcp-box { background: #fff; border: 1px solid #dcdcde; border-radius: 6px; padding: 12px 16px; margin: 14px 0; max-width: 1000px; }
+.ampcp .ampcp-box h2, .ampcp .ampcp-box h3 { margin-top: 4px; }
+.ampcp .ampcp-video h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ampcp .ampcp-st, .ampcp .ampcp-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #f0f0f1; color: #3c434a; white-space: nowrap; }
+.ampcp .ampcp-st-review { background: #e5ecff; color: #1d3fc4; }
+.ampcp .ampcp-st-approved { background: #e5f4eb; color: #0f5c32; }
+.ampcp .ampcp-st-changes { background: #fcefe3; color: #7a2e05; }
+.ampcp tr.ampcp-off td { opacity: .6; }
+.ampcp .ampcp-fb { border-left: 4px solid #c3c4c7; padding: 4px 12px; margin: 10px 0; background: #f9f9f9; }
+.ampcp .ampcp-fb-approved { border-left-color: #157a43; }
+.ampcp .ampcp-fb-changes { border-left-color: #b54708; }
+.ampcp .ampcp-fb p { margin: 6px 0; }
+.ampcp .ampcp-quote { white-space: normal; overflow-wrap: anywhere; }
+.ampcp .ampcp-notes, .ampcp .ampcp-pilot, .ampcp .ampcp-files { margin: 6px 0 6px 0; }
+.ampcp .ampcp-notes li, .ampcp .ampcp-files li { margin-bottom: 4px; }
+.ampcp .ampcp-copy input { max-width: 640px; }
+.ampcp .ampcp-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.ampcp .ampcp-err { color: #b32d2e; font-weight: 600; }
+.ampcp .ampcp-pre { max-width: 560px; max-height: 320px; overflow: auto; background: #f6f7f7; padding: 8px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ampcp details > summary { cursor: pointer; color: #2271b1; margin: 6px 0; }
+.ampcp .ampcp-att-name { margin: 0 8px; font-weight: 600; }

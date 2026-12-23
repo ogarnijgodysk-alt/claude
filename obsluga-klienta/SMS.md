@@ -39,9 +39,17 @@ Zasady:
 
 > One more thing, {imie}: please send us a few photos of yourself that you like. Originals work best: {link}
 
-## 7. Zgoda na klona
+## 7a. Umówienie zgody na klona
 
-> {imie}, your clone is almost ready. HeyGen needs your quick confirmation that it's really you. It takes about 2 minutes: {link}
+> {imie}, your clone is almost ready. The last step is a quick identity confirmation, about 2 minutes on your phone. The link works only for a short time, so when is a good moment? Reply READY if now works, or send me a time today.
+
+## 7. Zgoda na klona (wysyłany o umówionej porze, link wygenerowany chwilę wcześniej)
+
+> Here it is, {imie}. Please open it now, it expires soon: {link}
+
+## 7b. Link wygasł albo zgoda nie przeszła
+
+> No worries, {imie}, that link has expired. Reply READY when you have 2 minutes and I'll send a fresh one.
 
 ## 8. Wybór klona
 

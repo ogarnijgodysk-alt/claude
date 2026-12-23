@@ -79,6 +79,18 @@ Na ekranie zdjęć po nagraniu klient wybiera jedną z trzech opcji, zapisaną w
 
 Niezależnie od drogi ze zdjęciami, w etapie 8 generujemy w HeyGenie dodatkowe ujęcia klienta (inne kadry, stroje, tła), żeby klon miał kilka wyglądów: część w pełni realistycznych, część podrasowanych. Marek zatwierdza je przed próbkami. Czas i kredyty na to mieszczą się w oknie 24–48 godzin i są liczone w karcie klienta.
 
+## Zgoda na klona: umawiamy moment
+
+Link ze zgodą HeyGena jest ważny krótko, więc nie wysyłamy go w ciemno.
+
+1. Gdy klon jest gotowy do zgody, SMS 7a pyta klienta, kiedy ma 2 minuty: teraz (odpisuje READY) albo o podanej godzinie.
+2. Na umówioną godzinę (w strefie klienta) ustawiamy zaplanowane uruchomienie. Link generujemy dopiero wtedy i od razu wysyłamy SMS-em 7.
+3. Po kilku minutach sprawdzamy, czy zgoda przeszła. Jeśli nie, SMS 7b: odpisz READY, wyślemy nowy link. Starego linku nie wysyłamy ponownie.
+4. Bez odpowiedzi na 7a: przypomnienie po kilku godzinach, potem zadanie dla Michała.
+5. Godzina umówiona z klientem i czas kliknięcia trafiają do karty. Czekanie na zgodę liczymy jako czas klienta.
+
+Docelowo: stały link na naszej stronie, który tworzy świeży link HeyGena w chwili kliknięcia, wtedy umawianie nie jest potrzebne.
+
 ## Przypomnienia
 
 - Brak reakcji klienta: przypomnienie po 2 i po 5 dniach.

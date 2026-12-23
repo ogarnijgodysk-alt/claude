@@ -67,6 +67,14 @@ Od drugiego miesiąca: etapy 13–14 i 17–21, bez pilota. Posty i karuzele rus
 - 48 godzin obowiązuje, gdy klient zrobi swoje zgodnie z wytycznymi (poprawne nagranie, zdjęcia, zgoda). Czas, w którym czekamy na klienta, liczymy osobno.
 - Pozostałe czasy etapów ustalamy po pierwszym kliencie pilotażu.
 
+## Zdjęcia: trzy drogi
+
+Na ekranie zdjęć po nagraniu klient wybiera jedną z trzech opcji, zapisaną w karcie:
+
+1. Wgrywa zdjęcia teraz.
+2. Wyśle później: dostaje SMS z linkiem tylko do zdjęć (szablon 6) i przypomnienie. Zegar 24–48 godzin rusza, gdy są i nagranie, i zdjęcia.
+3. Nie ma dobrych zdjęć i zgadza się na ujęcia z AI: wygląd przygotowujemy na podstawie nagrania. Zegar rusza od nagrania. Marek zatwierdza wygenerowane ujęcia tak samo jak zdjęcia.
+
 ## Przypomnienia
 
 - Brak reakcji klienta: przypomnienie po 2 i po 5 dniach.

@@ -11,7 +11,7 @@ Stan: wersja pilotażowa dla 2–3 klientów. Część kroków jest ręczna i je
 2. **Jedna sesja na klienta,** z jego nazwiskiem w tytule. Krótkie sesje na zadanie zamiast jednej długiej rozmowy.
 3. **Przed każdą akcją sprawdź, czy nie została już wykonana** (render, SMS, publikacja). Każda wykonana akcja dostaje wpis w karcie.
 4. **Nic nie stoi po cichu.** Błąd albo brak odpowiedzi tworzy zadanie dla człowieka.
-5. **Kanał do klienta:** SMS z drugiego numeru w Quo, podpis „Marek". Bez grup na WhatsAppie, bez maila.
+5. **Kanał do klienta:** SMS z drugiego numeru w Quo, podpis „Mark". Bez grup na WhatsAppie, bez maila.
 6. **Pierwszy SMS bez linku.** Link dopiero po odpowiedzi klienta. Linki tylko z aimodelspartners.com, bez skracaczy.
 7. **SMS-y poza szablonami** (`SMS.md`) idą do akceptacji Marka przed wysłaniem.
 8. **Na pytanie klienta, czy rozmawia z człowiekiem czy z AI,** Claude nie zaprzecza, że jest AI. Taka rozmowa trafia do Marka.

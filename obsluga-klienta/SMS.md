@@ -4,7 +4,7 @@ Status: projekt do akceptacji Marka. Żaden z tych SMS-ów nie został jeszcze w
 
 Zasady:
 
-- Nadawca: drugi numer w Quo, podpis „Marek".
+- Nadawca: drugi numer w Quo, podpis „Mark".
 - Pierwszy SMS bez linku. Link dopiero po odpowiedzi klienta.
 - Linki tylko z aimodelspartners.com.
 - „Reply STOP to opt out" tylko raz, w powitaniu.
@@ -13,11 +13,11 @@ Zasady:
 
 ## 0. Zapowiedź (wysyła Michał ze swojego numeru)
 
-> Hi {imie}, welcome aboard! Marek from our team will guide you through the next steps. He'll text you from {numer_marka}, so please save his number.
+> Hi {imie}, welcome aboard! Mark from our team will guide you through the next steps. He'll text you from {numer_marka}, so please save his number.
 
 ## 1. Powitanie (bez linku)
 
-> Hi {imie}, this is Marek from AI Models Partners. I'll be guiding you through creating your AI clone and making sure your videos get results. Great to have you on board! Reply YES and I'll send you the first step. Reply STOP to opt out.
+> Hi {imie}, this is Mark from AI Models Partners. I'll be guiding you through creating your AI clone and making sure your videos get results. Great to have you on board! Reply YES and I'll send you the first step. Reply STOP to opt out.
 
 ## 2. Link do nagrania (po odpowiedzi klienta)
 

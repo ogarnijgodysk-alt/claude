@@ -20,6 +20,8 @@ Stan: wersja pilotażowa dla 2–3 klientów. Część kroków jest ręczna i je
 11. **Nie generujemy** konkretnych nieruchomości, efektów wykonanej pracy ani innych prawdziwych osób. Twarzy dzieci nie używamy nigdy.
 12. **Godziny:** do klienta piszemy tylko w jego godzinach dziennych (strefa czasowa z CRM).
 
+13. **Miejsce na klona:** przy zakładaniu karty klienta sprawdź wolne miejsca na klony na podłączonym koncie HeyGen. Gdy jest 0, od razu powiadom Marka (Telegram): „brak miejsca na klona dla <klient>, przełącz konto albo wskaż klona do usunięcia”. Nie czekaj z tym do nagrania. Klona nie usuwaj nigdy bez wskazania przez Marka.
+
 ## Role
 
 | Kto | Zakres |

@@ -24,6 +24,8 @@ Stan: wersja pilotażowa dla 2–3 klientów. Część kroków jest ręczna i je
 
 14. **Nie nazywamy narzędzi w wiadomościach do klienta.** Nie piszemy „HeyGen” ani nazw innych narzędzi, z których korzystamy. Piszemy „your confirmation link”, „your clone”, „your videos”. Wyjątek: adres linku ze zgodą zawiera nazwę narzędzia i tego nie zmienimy, dopóki nie ma naszego stałego linku pośredniego; w treści i tak jej nie wymieniamy.
 
+15. **Wysyłka bez nadzoru:** SMS wysyłany bezpośrednio z sesji Claude wymaga kliknięcia zgody w aplikacji i bez niej nie wychodzi (potwierdzone 24.12: dwa zaplanowane SMS-y nie wyszły). Zanim zaplanujesz wysyłkę na czas, gdy nikt nie patrzy, powiedz o tym wprost i umów się, kto kliknie zgodę, albo wyślij przez kolejkę w Make. Nigdy nie obiecuj, że zaplanowany SMS „pójdzie sam”.
+
 ## Role
 
 | Kto | Zakres |

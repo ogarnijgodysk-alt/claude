@@ -22,6 +22,8 @@ Stan: wersja pilotażowa dla 2–3 klientów. Część kroków jest ręczna i je
 
 13. **Miejsce na klona:** przy zakładaniu karty klienta sprawdź wolne miejsca na klony na podłączonym koncie HeyGen. Gdy jest 0, od razu powiadom Marka (Telegram): „brak miejsca na klona dla <klient>, przełącz konto albo wskaż klona do usunięcia”. Nie czekaj z tym do nagrania. Klona nie usuwaj nigdy bez wskazania przez Marka.
 
+14. **Nie nazywamy narzędzi w wiadomościach do klienta.** Nie piszemy „HeyGen” ani nazw innych narzędzi, z których korzystamy. Piszemy „your confirmation link”, „your clone”, „your videos”. Wyjątek: adres linku ze zgodą zawiera nazwę narzędzia i tego nie zmienimy, dopóki nie ma naszego stałego linku pośredniego; w treści i tak jej nie wymieniamy.
+
 ## Role
 
 | Kto | Zakres |

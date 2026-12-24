@@ -7,6 +7,7 @@ Zasady:
 - Nadawca: drugi numer w Quo, podpis „Mark".
 - Pierwszy SMS bez linku. Link dopiero po odpowiedzi klienta.
 - Linki tylko z aimodelspartners.com.
+- W treści nie wymieniamy nazw narzędzi (HeyGen i inne). Piszemy „your confirmation link”, „your clone”.
 - „Reply STOP to opt out" tylko raz, w powitaniu.
 - Wysyłka w godzinach dziennych klienta.
 - `{imie}`, `{link}`, `{numer_marka}` podstawia system.

@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Global Angels velvet and rose concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600&family=Mrs+Saint+Delafield&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout idea: a fashion-editorial page. Velvet navy chapters alternate with pearl ones;
+     arched portrait frames carry the photography; gold is for the promise and the pay button,
+     rose for Molly's voice, water-teal only for progress. */
+  color-scheme: light;
+  --velvet:#121A30; --velvet-2:#1B2544; --velvet-3:#2A3660;
+  --gold:#BDA769; --gold-lt:#E2D3A4; --gold-dk:#8F7A3F;
+  --rose:#B83B5E; --rose-dk:#8E2444;
+  --water:#2B8A9C; --water-lt:#82C0C7;
+  --pearl:#FAF9F6; --pearl-2:#F1EEE6; --line:#E2DCCD;
+  --ink:#1A2036; --ink-2:#5B6076;
+  --display:"Cormorant Garamond","Iowan Old Style",Georgia,serif;
+  --body:"Jost","Avenir Next","Century Gothic",system-ui,sans-serif;
+  --sign:"Mrs Saint Delafield","Snell Roundhand",cursive;
+  --arch:999px 999px 0 0;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--pearl);color:var(--ink);font:400 16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+img{max-width:100%}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 28px}
+h1,h2,h3{font-family:var(--display);font-weight:500;margin:0;text-wrap:balance;letter-spacing:-.01em}
+.eyebrow{font-size:12px;letter-spacing:.24em;text-transform:uppercase;font-weight:500}
+.num{font-variant-numeric:tabular-nums}
+
+/* concept bar */
+.concept{background:#0B1020;color:#B9BED0;font-size:12.5px;letter-spacing:.04em;padding:8px 0;text-align:center}
+.concept b{color:var(--gold-lt);font-weight:500}
+
+/* header */
+header{background:var(--velvet);color:#fff;position:sticky;top:0;z-index:20;border-bottom:1px solid rgba(189,167,105,.28)}
+.bar{display:flex;align-items:center;gap:28px;height:76px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff;margin-right:auto}
+.brand .slot{width:38px;height:46px;border:1px dashed rgba(226,211,164,.6);border-radius:var(--arch);display:grid;place-items:center;font-size:8px;letter-spacing:.1em;color:var(--gold-lt);text-transform:uppercase;line-height:1.1;text-align:center}
+.brand .wm{font-weight:300;letter-spacing:.34em;font-size:17px;line-height:1.1}
+.brand .wm small{display:block;font-size:8.5px;letter-spacing:.42em;color:var(--gold-lt);margin-top:4px}
+nav{display:flex;gap:26px}
+nav a{color:#DADDE8;text-decoration:none;font-size:14.5px;letter-spacing:.03em;padding:6px 0;border-bottom:1px solid transparent}
+nav a:hover{color:#fff;border-color:var(--gold)}
+.cur{display:flex;border:1px solid rgba(255,255,255,.22);border-radius:99px;padding:3px}
+.cur button{background:none;border:0;color:#C9CDDB;font-size:12.5px;letter-spacing:.08em;padding:5px 11px;border-radius:99px}
+.cur button[aria-pressed="true"]{background:var(--gold);color:var(--velvet);font-weight:500}
+.bagbtn{text-decoration:none;background:none;border:1px solid var(--gold);color:var(--gold-lt);border-radius:99px;padding:9px 16px;font-size:14px;letter-spacing:.04em;display:flex;gap:9px;align-items:center}
+.bagbtn span{background:var(--rose);color:#fff;border-radius:99px;min-width:22px;height:22px;display:grid;place-items:center;font-size:12px;font-weight:500}
+
+/* hero */
+.hero{background:
+  radial-gradient(900px 500px at 88% 10%,rgba(184,59,94,.30),transparent 60%),
+  radial-gradient(700px 480px at 8% 100%,rgba(189,167,105,.20),transparent 60%),
+  repeating-linear-gradient(115deg,rgba(255,255,255,.018) 0 2px,transparent 2px 9px),
+  linear-gradient(160deg,var(--velvet) 0%,var(--velvet-2) 70%,#231C3C 100%);
+  color:#fff;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:end;padding-top:72px}
+.hero .copy{padding-bottom:72px}
+.hero .eyebrow{color:var(--gold-lt)}
+.hero h1{font-size:clamp(46px,6.2vw,84px);line-height:.98;margin:20px 0 26px;font-weight:400}
+.hero h1 em{font-style:italic;color:var(--gold-lt)}
+.hero p.lead{font-size:19px;font-weight:300;color:#D9DCE8;max-width:34em;margin:0 0 34px}
+.cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:99px;padding:15px 28px;font-size:15px;letter-spacing:.06em;text-decoration:none;border:1px solid transparent;font-weight:500}
+.btn.gold{background:linear-gradient(180deg,#D2BE84,var(--gold));color:var(--velvet);box-shadow:0 10px 30px -12px rgba(189,167,105,.9)}
+.btn.ghost{border-color:rgba(255,255,255,.35);color:#fff;background:none}
+.btn.rose{background:var(--rose);color:#fff}
+.btn.dark{background:var(--velvet);color:#fff}
+.promise{display:flex;gap:22px;align-items:center;margin-top:52px;padding-top:28px;border-top:1px solid rgba(226,211,164,.25);max-width:560px}
+.seal{flex:none;width:96px;height:96px;border-radius:50%;border:1px solid var(--gold);display:grid;place-items:center;text-align:center;position:relative}
+.seal::before{content:"";position:absolute;inset:5px;border-radius:50%;border:1px dashed rgba(226,211,164,.5)}
+.seal b{font:500 30px/1 var(--display);color:var(--gold-lt);display:block}
+.seal i{font-style:normal;font-size:9px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold-lt)}
+.promise p{margin:0;font:italic 400 19px/1.4 var(--display);color:#E9E6DC}
+.promise .sig{font:400 40px/1 var(--sign);color:var(--gold-lt);display:block;margin-top:6px}
+.arches{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:end}
+.photo{position:relative;border-radius:var(--arch);overflow:hidden;border:1px solid rgba(226,211,164,.45);background:
+  radial-gradient(circle at 66% 58%,#F6DFA9 0 5%,rgba(246,223,169,.35) 5.5% 13%,transparent 14%),
+  linear-gradient(#243159 0%,#6B3257 34%,#C9755C 55%,#E8BD7C 63%,#4B3226 63.4%,#221815 100%)}
+.photo.tall{height:520px}.photo.short{height:380px}
+.photo.b{background:
+  radial-gradient(circle at 30% 40%,#CFE7EA 0 4%,transparent 4.5%),
+  linear-gradient(#1D3A52 0%,#2B8A9C 42%,#82C0C7 60%,#D9C79A 60.4%,#8F7A3F 100%)}
+.photo figcaption,.photo .cap{position:absolute;left:0;right:0;bottom:0;padding:44px 18px 14px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:linear-gradient(transparent,rgba(10,14,28,.78))}
+.photo figcaption small{display:block;letter-spacing:.04em;text-transform:none;font-size:12px;color:#D5D8E4;margin-top:2px}
+figure{margin:0}
+
+/* pillar ribbon */
+.ribbon{background:var(--velvet);border-top:1px solid rgba(189,167,105,.28);color:#C9CDDB}
+.ribbon .wrap{display:flex;flex-wrap:wrap;gap:10px 34px;justify-content:space-between;padding-top:18px;padding-bottom:18px;font-size:12.5px;letter-spacing:.2em;text-transform:uppercase}
+.ribbon span::before{content:"";display:inline-block;width:5px;height:5px;background:var(--gold);transform:rotate(45deg);margin-right:12px;vertical-align:middle}
+
+/* giving */
+.giving{padding:88px 0 96px}
+.sec-head{display:flex;flex-wrap:wrap;gap:20px;align-items:end;justify-content:space-between;margin-bottom:34px}
+.sec-head .eyebrow{color:var(--rose)}
+.sec-head h2{font-size:clamp(36px,4.4vw,56px);line-height:1.02;margin-top:12px}
+.sec-head h2 em{font-style:italic;color:var(--rose-dk)}
+.sec-head p{max-width:30em;color:var(--ink-2);margin:0;font-weight:300;font-size:17px}
+.shop{display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:40px;align-items:start}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.chips button{background:none;border:1px solid var(--line);border-radius:99px;padding:8px 16px;font-size:13.5px;letter-spacing:.05em;color:var(--ink-2)}
+.chips button[aria-pressed="true"]{background:var(--velvet);border-color:var(--velvet);color:#fff}
+.gifts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+.gift{background:#fff;border:1px solid var(--line);border-radius:140px 140px 14px 14px;padding:14px 14px 18px;display:flex;flex-direction:column;transition:border-color .2s,box-shadow .2s}
+.gift.on{border-color:var(--gold);box-shadow:0 18px 40px -26px rgba(18,26,48,.5)}
+.gift .art{height:150px;border-radius:126px 126px 6px 6px;display:grid;place-items:center;background:var(--pearl-2);color:var(--velvet)}
+.gift .art svg{width:54px;height:54px;stroke:currentColor;fill:none;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.gift[data-p="water"] .art{background:linear-gradient(#DCEEF0,#F1F7F6);color:var(--water)}
+.gift[data-p="food"] .art{background:linear-gradient(#EFE7CF,#F8F4E6);color:var(--gold-dk)}
+.gift[data-p="education"] .art{background:linear-gradient(#E3E6F1,#F3F4F9);color:var(--velvet-3)}
+.gift[data-p="health"] .art{background:linear-gradient(#F6DDE4,#FBF0F2);color:var(--rose)}
+.gift[data-p="livelihoods"] .art{background:linear-gradient(#F0E3D6,#F9F2EA);color:#8A5A3C}
+.gift[data-p="trips"] .art{background:linear-gradient(#22305A,#3A2A52);color:var(--gold-lt)}
+.gift .meta{display:flex;justify-content:space-between;gap:8px;margin:14px 4px 4px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2)}
+.gift .ga{color:var(--water)}.gift .ga.no{color:#9A8F7A}
+.gift h3{font-size:25px;line-height:1.1;margin:2px 4px 6px}
+.gift p{margin:0 4px 16px;font-size:14.5px;color:var(--ink-2);font-weight:300;flex:1}
+.gift .row{display:flex;align-items:center;justify-content:space-between;margin:0 4px}
+.gift .price{font:500 28px/1 var(--display)}
+.add{background:var(--velvet);color:#fff;border:0;border-radius:99px;padding:10px 20px;font-size:13.5px;letter-spacing:.06em}
+.add:hover{background:var(--rose-dk)}
+.step{display:flex;align-items:center;border:1px solid var(--gold);border-radius:99px;overflow:hidden}
+.step button{background:none;border:0;width:36px;height:38px;font-size:18px;color:var(--velvet)}
+.step button:hover{background:var(--pearl-2)}
+.step output{min-width:26px;text-align:center;font-weight:500}
+.own{margin-top:18px;border:1px dashed var(--gold);border-radius:14px;padding:18px 20px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;background:#fff}
+.own b{font:500 23px/1.1 var(--display);display:block}
+.own span{font-size:14px;color:var(--ink-2);font-weight:300}
+.own form{display:flex;gap:8px}
+.own input{width:120px;border:1px solid var(--line);border-radius:99px;padding:10px 16px;background:var(--pearl)}
+
+/* basket */
+.basket{position:sticky;top:96px;background:var(--velvet);color:#fff;border-radius:18px;padding:26px 26px 24px;border:1px solid rgba(189,167,105,.4);box-shadow:0 40px 70px -50px rgba(18,26,48,.9)}
+.basket h3{font-size:30px;display:flex;justify-content:space-between;align-items:baseline}
+.basket h3 small{font:400 12px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--gold-lt)}
+.freq{display:grid;grid-template-columns:1fr 1fr;background:rgba(255,255,255,.07);border-radius:99px;padding:4px;margin:18px 0 6px}
+.freq button{background:none;border:0;color:#C9CDDB;border-radius:99px;padding:9px;font-size:13.5px;letter-spacing:.05em}
+.freq button[aria-pressed="true"]{background:#fff;color:var(--velvet);font-weight:500}
+.lines{list-style:none;margin:10px 0 0;padding:0}
+.lines li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.lines .n{font-size:15.5px}
+.lines .f{grid-column:1;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#9CA3BC}
+.lines .f i{font-style:normal;color:var(--water-lt)}.lines .f i.no{color:#C7B98F}
+.lines .a{grid-row:1/3;grid-column:2;text-align:right;align-self:center}
+.lines .a button{display:block;margin-left:auto;background:none;border:0;color:#9CA3BC;font-size:11.5px;text-decoration:underline;padding:2px 0}
+.empty{color:#9CA3BC;font-weight:300;padding:18px 0}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:12px 0 0;font-size:14px;color:#D9DCE8;font-weight:300}
+.opt input[type=checkbox]{appearance:none;flex:none;width:20px;height:20px;border:1px solid var(--gold);border-radius:5px;margin:1px 0 0;display:grid;place-items:center;background:none}
+.opt input[type=checkbox]:checked{background:var(--gold)}
+.opt input[type=checkbox]:checked::after{content:"";width:10px;height:5px;border:2px solid var(--velvet);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.opt b{font-weight:500;color:#fff}
+.opt[hidden]{display:none}
+.ded{margin:10px 0 0 32px;display:grid;gap:8px}
+.ded[hidden]{display:none}
+.ded input{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:10px 12px;color:#fff;width:100%}
+.ded input::placeholder{color:#8E95AE}
+.sums{margin:18px 0 0;padding-top:14px;border-top:1px solid rgba(226,211,164,.35);display:grid;gap:6px}
+.sums div{display:flex;justify-content:space-between;font-size:14.5px;color:#C9CDDB}
+.sums .aid{color:var(--water-lt)}
+.sums .tot{font:500 30px/1.2 var(--display);color:#fff;margin-top:6px;align-items:baseline}
+.sums .tot small{font:300 13px var(--body);color:#9CA3BC}
+.sums .reach{color:var(--gold-lt);font-size:13.5px}
+.pay{display:grid;gap:10px;margin-top:18px}
+.pay .btn{width:100%;border:0}
+.pay .wallet{background:#fff;color:#000}
+.fine{font-size:11.5px;color:#8E95AE;margin:14px 0 0;line-height:1.5}
+
+/* impact */
+.impact{background:
+  radial-gradient(700px 420px at 100% 0,rgba(43,138,156,.22),transparent 60%),
+  linear-gradient(180deg,var(--velvet),#0E1528);color:#fff;padding:92px 0}
+.impact .sec-head .eyebrow{color:var(--water-lt)}
+.impact .sec-head h2 em{color:var(--gold-lt)}
+.impact .sec-head p{color:#B9BED0}
+.dash{display:grid;grid-template-columns:330px 1fr 1fr;gap:20px}
+.card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:24px}
+.card h3{font-size:25px;margin-bottom:14px}
+.card.pass{background:linear-gradient(170deg,#24305A,#1A2140);border-color:rgba(189,167,105,.5)}
+.pass .who{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-lt)}
+.pass .big{font:500 58px/1 var(--display);margin:14px 0 2px}
+.pass dl{display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:20px 0;font-size:14.5px;color:#C9CDDB}
+.pass dd{margin:0;color:#fff;text-align:right}
+.pass .btn{width:100%;padding:12px;font-size:13.5px}
+.pass .link{display:block;text-align:center;margin-top:12px;font-size:12.5px;color:#9CA3BC}
+.fund{margin-bottom:20px}
+.fund:last-child{margin-bottom:0}
+.fund .t{display:flex;justify-content:space-between;font-size:15px;margin-bottom:8px}
+.fund .t b{font-weight:400}
+.fund .t span{color:var(--water-lt)}
+.meter{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--water),var(--water-lt))}
+.fund small{display:block;margin-top:7px;color:#9CA3BC;font-size:12.5px}
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.feed li{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:center}
+.feed .thumb{height:78px;border-radius:var(--arch)}
+.feed time{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-lt)}
+.feed p{margin:2px 0 0;font-size:14.5px;color:#E3E5EE;font-weight:300}
+.feed .tag{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--water-lt)}
+.sample{margin-top:22px;font-size:12.5px;color:#8E95AE}
+
+/* trips */
+.trips{background:linear-gradient(120deg,var(--rose-dk),var(--rose) 60%,#C8566F);color:#fff}
+.trips .wrap{display:grid;grid-template-columns:300px 1fr auto;gap:48px;align-items:end;padding-top:64px}
+.trips .photo{height:330px;border-color:rgba(255,255,255,.5)}
+.trips .txt{padding-bottom:64px}
+.trips h2{font-size:clamp(34px,4vw,52px);line-height:1.04;margin:12px 0 14px}
+.trips h2 em{font-style:italic}
+.trips p{margin:0;max-width:32em;font-weight:300;font-size:17px;color:#FBE9EE}
+.trips .go{padding-bottom:64px;display:grid;gap:10px;justify-items:start}
+.trips .go small{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#FBD9E1}
+
+footer{background:#0B1020;color:#9CA3BC;font-size:13.5px;padding:34px 0}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between}
+footer b{color:#E3E5EE;font-weight:400}
+
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:#fff;color:var(--ink);border-left:4px solid var(--gold);border-radius:10px;padding:14px 20px;box-shadow:0 20px 50px -20px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:calc(100% - 32px);font-size:14.5px}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:1080px){
+  nav{display:none}
+  .shop{grid-template-columns:1fr}.basket{position:static}
+  .dash{grid-template-columns:1fr 1fr}.card.pass{grid-column:1/-1}
+  .trips .wrap{grid-template-columns:220px 1fr}.trips .go{grid-column:1/-1;padding-top:0}
+  .trips .photo{height:260px}
+}
+@media (max-width:760px){
+  .wrap{padding:0 18px}
+  .bar{gap:12px;height:66px}.brand .wm{font-size:13px;letter-spacing:.24em}.brand .slot{display:none}
+  .cur button{padding:5px 8px}.bagbtn em{display:none}
+  .hero .wrap{grid-template-columns:1fr;gap:36px;padding-top:44px}.hero .copy{padding-bottom:0}
+  .photo.tall{height:320px}.photo.short{height:240px}
+  .dash{grid-template-columns:1fr}
+  .trips .wrap{grid-template-columns:1fr;gap:24px;padding-top:40px}.trips .photo{order:3;height:220px}.trips .txt,.trips .go{padding-bottom:0}
+  .giving,.impact{padding:60px 0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<div class="concept"><b>Design concept</b> by SoftAIConnect for The Global Angels Foundation. Not the live site, sample figures, no payment is taken.</div>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#top" aria-label="Global Angels Foundation home">
+      <span class="slot">official<br>logo</span>
+      <span class="wm">GLOBAL ANGELS<small>FOUNDATION</small></span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#top">Tsavo</a><a href="#give">Give</a><a href="#trips">Discovery Trips</a><a href="#impact">My Impact</a><a href="#foot">Our History</a>
+    </nav>
+    <div class="cur" role="group" aria-label="Currency">
+      <button type="button" data-cur="GBP" aria-pressed="true">GBP</button>
+      <button type="button" data-cur="EUR" aria-pressed="false">EUR</button>
+      <button type="button" data-cur="USD" aria-pressed="false">USD</button>
+    </div>
+    <a class="bagbtn" href="#basket"><em style="font-style:normal">Giving basket</em> <span id="bagCount">0</span></a>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="copy">
+      <div class="eyebrow">Tsavo, Kenya &nbsp;·&nbsp; our flagship community</div>
+      <h1>Give a gift you can <em>follow all the way</em> to Tsavo.</h1>
+      <p class="lead">Choose exactly what your gift becomes. Clean water, a school desk, a clinic visit. Then watch it arrive, with updates from the field sent to you.</p>
+      <div class="cta">
+        <a class="btn gold" href="#give">Choose your gifts</a>
+        <a class="btn ghost" href="#impact">See where gifts went</a>
+      </div>
+      <div class="promise">
+        <div class="seal"><div><b>100%</b><i>Promise</i></div></div>
+        <p>Every penny of your public donation goes to the project you choose.
+          <span class="sig">Molly x</span></p>
+      </div>
+    </div>
+    <div class="arches">
+      <figure class="photo tall"><figcaption>Photo slot<small>Molly with the Tsavo community at the water pan</small></figcaption></figure>
+      <figure class="photo short b"><figcaption>Photo slot<small>Clean water, first day</small></figcaption></figure>
+    </div>
+  </div>
+</section>
+<div class="ribbon"><div class="wrap">
+  <span>Water</span><span>Food</span><span>Education</span><span>Health</span><span>Livelihoods</span><span>Environment</span>
+</div></div>
+
+<section class="giving" id="give">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="eyebrow">Personalise your giving</div>
+        <h2>Fill one basket.<br><em>Pay once.</em></h2>
+      </div>
+      <p>Add as many gifts as you like, in any quantity. Gift Aid is worked out per gift, and each one is recorded against its own fund.</p>
+    </div>
+
+    <div class="shop">
+      <div>
+        <div class="chips" id="chips" role="group" aria-label="Filter gifts"></div>
+        <div class="gifts" id="gifts"></div>
+        <div class="own">
+          <div><b>Or give your own amount</b><span>It goes to the Tsavo general fund, where it is needed most.</span></div>
+          <form id="ownForm">
+            <label class="sr" for="ownAmt" style="position:absolute;left:-9999px">Amount</label>
+            <input id="ownAmt" type="number" min="1" step="1" placeholder="Amount" inputmode="numeric">
+            <button class="add" type="submit">Add to basket</button>
+          </form>
+        </div>
+      </div>
+
+      <aside class="basket" id="basket" aria-label="Your giving basket">
+        <h3>Your basket <small id="bagItems"></small></h3>
+        <div class="freq" role="group" aria-label="How often">
+          <button type="button" data-freq="once" aria-pressed="true">Give once</button>
+          <button type="button" data-freq="monthly" aria-pressed="false">Monthly Angel</button>
+        </div>
+        <ul class="lines" id="lines"></ul>
+
+        <label class="opt" id="gaOpt"><input type="checkbox" id="ga" checked>
+          <span><b>Add Gift Aid, at no cost to me.</b> I am a UK taxpayer. Applies only to the eligible gifts above.</span></label>
+        <label class="opt"><input type="checkbox" id="fee">
+          <span><b>Cover the card fee</b> so the whole gift arrives. <span id="feeAmt" class="num"></span></span></label>
+        <label class="opt"><input type="checkbox" id="dedOn">
+          <span><b>Dedicate this gift</b> to someone special.</span></label>
+        <div class="ded" id="ded" hidden>
+          <input id="dedName" placeholder="Their name" aria-label="Their name">
+          <input id="dedMsg" placeholder="A short message for their card" aria-label="Message">
+        </div>
+
+        <div class="sums num" id="sums"></div>
+        <div class="pay">
+          <button class="btn wallet" type="button" data-pay="Apple Pay">Apple Pay</button>
+          <button class="btn gold" type="button" data-pay="card">Pay by card</button>
+        </div>
+        <p class="fine" id="fine"></p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="impact" id="impact">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="eyebrow">My Impact</div>
+        <h2>See what your gifts <em>became.</em></h2>
+      </div>
+      <p>No password. Enter your email, open the link we send, and see every gift, receipt and field update for the funds you supported.</p>
+    </div>
+    <div class="dash">
+      <div class="card pass">
+        <div class="who">Angel since 2024 · Sarah M.</div>
+        <div class="big num">£1,250</div>
+        <div style="color:#C9CDDB;font-weight:300">given across 9 gifts</div>
+        <dl class="num">
+          <dt>Gift Aid added</dt><dd>£287.50</dd>
+          <dt>Funds supported</dt><dd>Water · Education</dd>
+          <dt>Monthly Angel</dt><dd>£25 on the 1st</dd>
+        </dl>
+        <button class="btn gold" type="button" data-pay="receipt">Download Gift Aid receipt</button>
+        <span class="link">Signed in by email link</span>
+      </div>
+      <div class="card">
+        <h3>Your funds</h3>
+        <div class="fund"><div class="t"><b>Tsavo water pan</b><span class="num">88%</span></div><div class="meter"><i style="width:88%"></i></div><small>You gave £610. Lining completed, pump on order.</small></div>
+        <div class="fund"><div class="t"><b>Classrooms for Tsavo</b><span class="num">64%</span></div><div class="meter"><i style="width:64%"></i></div><small>You gave £480. 32 of 50 desks delivered.</small></div>
+        <div class="fund"><div class="t"><b>Mother and baby clinic</b><span class="num">41%</span></div><div class="meter"><i style="width:41%"></i></div><small>You gave £160. Clinic days funded to March.</small></div>
+      </div>
+      <div class="card">
+        <h3>From the field</h3>
+        <ul class="feed">
+          <li><div class="photo thumb b"></div><div><time>12 Dec</time> <span class="tag">· Water</span><p>The water pan held its first full week of rain.</p></div></li>
+          <li><div class="photo thumb"></div><div><time>28 Nov</time> <span class="tag">· Education</span><p>Sixteen new desks arrived, two of them yours.</p></div></li>
+          <li><div class="photo thumb b"></div><div><time>3 Nov</time> <span class="tag">· Water</span><p>Forty family filters handed out at the community day.</p></div></li>
+        </ul>
+      </div>
+    </div>
+    <p class="sample">Sample donor and sample figures, shown to illustrate the dashboard.</p>
+  </div>
+</section>
+
+<section class="trips" id="trips">
+  <div class="wrap">
+    <figure class="photo"><figcaption>Photo slot<small>Volunteers in Tsavo</small></figcaption></figure>
+    <div class="txt">
+      <div class="eyebrow">Discovery &amp; Volunteer Trips</div>
+      <h2>Come and <em>meet the people</em> your gift reached.</h2>
+      <p>Travel with Molly and the team to Tsavo. See the projects, work alongside the community and come home changed.</p>
+    </div>
+    <div class="go">
+      <small>Next departures in 2027</small>
+      <a class="btn dark" href="#trips">Explore the trips</a>
+    </div>
+  </div>
+</section>
+
+<footer id="foot"><div class="wrap">
+  <span><b>The Global Angels Foundation</b> · UK Registered Charity No. 1102826</span>
+  <span>Our History · Privacy · Contact</span>
+  <span>Concept by SoftAIConnect</span>
+</div></footer>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const ICON={
+ water:'<path d="M24 5c7 9 12 15 12 22a12 12 0 0 1-24 0c0-7 5-13 12-22z"/><path d="M18 28a6 6 0 0 0 6 6"/>',
+ food:'<path d="M24 43V20"/><path d="M24 26c-8 0-12-5-12-12 8 0 12 5 12 12z"/><path d="M24 20c0-8 4-13 12-13 0 8-4 13-12 13z"/><path d="M14 43h20"/>',
+ education:'<path d="M6 12c6-2 12-2 18 2 6-4 12-4 18-2v26c-6-2-12-2-18 2-6-4-12-4-18-2z"/><path d="M24 14v26"/>',
+ health:'<path d="M24 41S7 31 7 19a9 9 0 0 1 17-4 9 9 0 0 1 17 4c0 12-17 22-17 22z"/><path d="M24 19v10M19 24h10"/>',
+ livelihoods:'<circle cx="24" cy="24" r="16"/><path d="M24 8v32M10 16c8 5 20 5 28 0M10 32c8-5 20-5 28 0"/>',
+ trips:'<path d="M5 26l38-17-13 32-7-13z"/><path d="M23 28l20-19"/>'
+};
+const SYM={GBP:'£',EUR:'€',USD:'$'};
+const GIFTS=[
+ {id:'filter',p:'water',fund:'Water',n:'Family water filter',d:'Safe drinking water at home for a family of six.',pr:{GBP:35,EUR:42,USD:45},ga:true},
+ {id:'pan',p:'water',fund:'Water',n:'A share of the water pan',d:'Rainwater storage that carries the village through the dry season.',pr:{GBP:60,EUR:72,USD:78},ga:true},
+ {id:'desk',p:'education',fund:'Education',n:'School desk for two',d:'Locally built, so two children stop sharing the floor.',pr:{GBP:60,EUR:72,USD:78},ga:true},
+ {id:'farm',p:'food',fund:'Food',n:'Organic farming kit',d:'Seeds, tools and training for one family plot.',pr:{GBP:45,EUR:54,USD:58},ga:true},
+ {id:'clinic',p:'health',fund:'Health',n:'Mother and baby clinic visit',d:'A check-up, vaccines and advice for one mother and child.',pr:{GBP:40,EUR:48,USD:52},ga:true},
+ {id:'sew',p:'livelihoods',fund:'Livelihoods',n:'Sewing machine for the co-op',d:'An income for the women who make the school uniforms.',pr:{GBP:95,EUR:114,USD:124},ga:true},
+ {id:'trip',p:'trips',fund:'Trips',n:'Discovery Trip instalment',d:'Part payment towards your place on a Tsavo trip.',pr:{GBP:250,EUR:300,USD:325},ga:false}
+];
+const FILTERS=[['all','All gifts'],['water','Water'],['food','Food'],['education','Education'],['health','Health'],['livelihoods','Livelihoods'],['trips','Trips']];
+const S={cur:'GBP',freq:'once',filter:'all',qty:{filter:2,desk:1,trip:1},own:0};
+const $=s=>document.querySelector(s);
+const money=v=>SYM[S.cur]+(Number.isInteger(v)?v.toLocaleString('en-GB'):v.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2}));
+
+function lines(){
+  const out=GIFTS.filter(g=>S.qty[g.id]).map(g=>({...g,q:S.qty[g.id],amt:g.pr[S.cur]*S.qty[g.id]}));
+  if(S.own) out.push({id:'own',n:'Your own amount',fund:'Tsavo general',ga:true,q:1,amt:S.own});
+  return out;
+}
+function render(){
+  $('#chips').innerHTML=FILTERS.map(([k,l])=>`<button type="button" data-filter="${k}" aria-pressed="${S.filter===k}">${l}</button>`).join('');
+  $('#gifts').innerHTML=GIFTS.filter(g=>S.filter==='all'||g.p===S.filter).map(g=>{
+    const q=S.qty[g.id]||0;
+    return `<article class="gift${q?' on':''}" data-p="${g.p}">
+      <div class="art"><svg viewBox="0 0 48 48" aria-hidden="true">${ICON[g.p]}</svg></div>
+      <div class="meta"><span>${g.fund} fund</span><span class="ga${g.ga?'':' no'}">${g.ga?'Gift Aid':'No Gift Aid'}</span></div>
+      <h3>${g.n}</h3><p>${g.d}</p>
+      <div class="row"><span class="price num">${money(g.pr[S.cur])}</span>
+      ${q?`<div class="step"><button type="button" data-dec="${g.id}" aria-label="One fewer ${g.n}">−</button><output>${q}</output><button type="button" data-inc="${g.id}" aria-label="One more ${g.n}">+</button></div>`
+         :`<button class="add" type="button" data-inc="${g.id}">Add</button>`}</div>
+    </article>`}).join('');
+
+  const L=lines(), count=L.reduce((a,l)=>a+l.q,0);
+  $('#bagCount').textContent=count;
+  $('#bagItems').textContent=count?count+(count===1?' gift':' gifts'):'';
+  $('#lines').innerHTML=L.length?L.map(l=>`<li><span class="n">${l.q>1?l.q+' × ':''}${l.n}</span>
+     <span class="f">${l.fund} fund · <i class="${l.ga?'':'no'}">${l.ga?'Gift Aid eligible':'not eligible'}</i></span>
+     <span class="a num">${money(l.amt)}<button type="button" data-rm="${l.id}">Remove</button></span></li>`).join('')
+     :'<li class="empty">Your basket is empty. Add a gift to begin.</li>';
+
+  const sub=L.reduce((a,l)=>a+l.amt,0);
+  const elig=L.filter(l=>l.ga).reduce((a,l)=>a+l.amt,0);
+  const gbp=S.cur==='GBP';
+  $('#gaOpt').hidden=!gbp;
+  const aid=gbp&&$('#ga').checked?elig*.25:0;
+  const feeV=sub?Math.round((sub*.019+.2)*100)/100:0;
+  $('#feeAmt').textContent=sub?'('+money(feeV)+')':'';
+  const fee=$('#fee').checked?feeV:0;
+  const per=S.freq==='monthly'?' <small>a month</small>':'';
+  $('#sums').innerHTML=`<div><span>Gifts</span><span>${money(sub)}</span></div>
+    ${fee?`<div><span>Card fee covered</span><span>${money(fee)}</span></div>`:''}
+    ${aid?`<div class="aid"><span>Gift Aid on ${money(elig)} of eligible gifts</span><span>+${money(aid)}</span></div>`:''}
+    <div class="tot"><span>You pay</span><span>${money(sub+fee)}${per}</span></div>
+    <div class="reach"><span>Reaches the projects</span><span>${money(sub+aid)}</span></div>`;
+  $('#fine').textContent={GBP:'Receipt issued in GBP by the UK charity (No. 1102826), with your Gift Aid declaration listed gift by gift.',
+    EUR:'Receipt issued in EUR with every gift itemised. Gift Aid applies to GBP gifts from UK taxpayers.',
+    USD:'Receipt issued in USD with US tax wording and every gift itemised.'}[S.cur];
+}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),3200)}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.cur){S.cur=d.cur;S.own=0;document.querySelectorAll('[data-cur]').forEach(x=>x.setAttribute('aria-pressed',x===b))}
+  else if(d.freq){S.freq=d.freq;document.querySelectorAll('[data-freq]').forEach(x=>x.setAttribute('aria-pressed',x===b))}
+  else if(d.filter)S.filter=d.filter;
+  else if(d.inc)S.qty[d.inc]=(S.qty[d.inc]||0)+1;
+  else if(d.dec)S.qty[d.dec]=Math.max(0,(S.qty[d.dec]||0)-1);
+  else if(d.rm){d.rm==='own'?S.own=0:S.qty[d.rm]=0}
+  else if(d.pay){toast(d.pay==='receipt'?'Concept only. The PDF receipt downloads here.':'Concept only. Secure Stripe checkout opens here, no payment is taken.');return}
+  else return;
+  render();
+});
+$('#ownForm').addEventListener('submit',e=>{e.preventDefault();const v=Math.floor(+$('#ownAmt').value);if(v>0){S.own=v;$('#ownAmt').value='';render()}});
+['ga','fee'].forEach(id=>$('#'+id).addEventListener('change',render));
+$('#dedOn').addEventListener('change',e=>$('#ded').hidden=!e.target.checked);
+render();
+</script>
+</body>
+</html>

@@ -95,6 +95,23 @@ Link ze zgodą HeyGena jest ważny krótko, więc nie wysyłamy go w ciemno.
 
 Docelowo: stały link na naszej stronie, który tworzy świeży link HeyGena w chwili kliknięcia, wtedy umawianie nie jest potrzebne.
 
+## Od scenariuszy do publikacji: kolejność i punkty kontrolne
+
+Ustalone z Markiem 28.12. Uzupełnia etapy 13–21.
+
+1. **Scenariusze** idą do klienta po akceptacji klona. Klient akceptuje albo daje uwagi; uwagi nanosimy i wysyłamy ponownie.
+2. **Pierwszy film** robimy sam, zanim powstanie reszta. Klient ocenia cięcia, przejścia i styl. Jego uwagi zapisujemy jako ustawienia klienta i stosujemy do wszystkich kolejnych filmów.
+3. **Kolejne filmy** powstają dopiero po akceptacji pierwszego i idą do klienta do akceptacji.
+4. **Publikacja:** zaakceptowane filmy planujemy w Metricoolu. Liczbę filmów bierzemy z karty klienta (wpisuje Michał); nie planujemy więcej, niż jest w karcie.
+5. **Kontrola po 2 opublikowanych filmach:** szybki rzut oka na wyniki. Jeśli są w normie, lecimy dalej bez zmian. Jeśli wyraźnie poniżej normy, wstrzymujemy planowanie kolejnych i zgłaszamy Markowi z propozycją zmiany.
+6. **Wnioski po 4 opublikowanych filmach:** co zadziałało, co poprawić pod zasięg i skuteczność. Wnioski trafiają do Groka (tematy, haczyki) i do ustawień klienta (styl). Jeśli wszystko jest w porządku, zapisujemy to i nic nie zmieniamy.
+
+„Norma” nie ma jeszcze liczby. W pilotażu ocenia ją Marek; po pierwszych klientach ustalimy próg z danych.
+
+**Jak klient ogląda filmy do akceptacji:** film z folderu klienta na Dysku wysyłamy przez Metricool na kanał YouTube marki „AI MODELS PARTNERS” jako niepubliczny (unlisted), link trafia na stronę klienta „Your videos”, a klient dostaje SMS z linkiem do tej strony. Nie wysyłamy gołego linku do YouTube'a, bo akceptacja i uwagi mają wracać przez stronę. Do czasu wdrożenia obsługi YouTube'a na stronie: plik MP4 w WordPressie.
+
+**Posty karuzelowe:** osobna ścieżka, do zaprojektowania po pilotażu. Nie wchodzą w ten przebieg.
+
 ## Wiadomości o wynikach („jest się czym pochwalić”)
 
 Do klienta wysyłamy wiadomość o wynikach tylko wtedy, gdy jest dobry powód, nie według kalendarza.

@@ -95,6 +95,17 @@ Link ze zgodą HeyGena jest ważny krótko, więc nie wysyłamy go w ciemno.
 
 Docelowo: stały link na naszej stronie, który tworzy świeży link HeyGena w chwili kliknięcia, wtedy umawianie nie jest potrzebne.
 
+## Wiadomości o wynikach („jest się czym pochwalić”)
+
+Do klienta wysyłamy wiadomość o wynikach tylko wtedy, gdy jest dobry powód, nie według kalendarza.
+
+- Kiedy: film wyraźnie przebił dotychczasową średnią klienta, padł rekord wyświetleń lub zasięgu, przyszło zapytanie od klienta końcowego, miesiąc zamknął się wzrostem.
+- Skąd dane: Metricool (klienci z podpiętymi kontami). U pozostałych tylko to, co klient sam zgłosi.
+- Treść: jedna konkretna liczba, który film, jedno zdanie „co z tego wynika”. Bez zaokrąglania w górę i bez liczb, których nie mamy w danych.
+- Częstotliwość: najwyżej jedna taka wiadomość na tydzień na klienta.
+- Słabych wyników nie wysyłamy jako „pochwały”; trafiają do Marka i Groka jako sygnał do zmiany tematów.
+- Kanał: pole „Kanał” w karcie klienta (SMS domyślnie; WhatsApp lub Telegram, jeśli klient go używa i się zgodził). Kolejka wysyłek ma pole kanału, więc szablon jest jeden, a zmienia się tylko droga.
+
 ## Przypomnienia
 
 - Brak reakcji klienta: przypomnienie po 2 i po 5 dniach.

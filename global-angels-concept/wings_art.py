@@ -1,0 +1,60 @@
+"""Swap the drawn butterfly for the painted-wings artwork: cut the cream
+ground away, split it into two halves that beat, and keep the glint."""
+import re, sys, io, base64, pathlib
+import numpy as np
+from PIL import Image, ImageFilter
+art, page = sys.argv[1], sys.argv[2]
+im = Image.open(art).convert("RGB").resize((900, 1200), Image.LANCZOS)
+a = np.asarray(im).astype(float)
+bg = np.asarray(im.filter(ImageFilter.GaussianBlur(90))).astype(float)
+edge = np.median(np.concatenate([a[:40].reshape(-1, 3), a[-40:].reshape(-1, 3)]), axis=0)
+dist = np.abs(a - edge).max(axis=2)
+key = np.clip((dist - 10) / 46, 0, 1)
+yy, xx = np.mgrid[0:1200, 0:900]
+r = np.sqrt(((xx - 450) / 470) ** 2 + ((yy - 560) / 640) ** 2)
+fade = np.clip((1 - r) / .22, 0, 1)
+alpha = np.clip(.2 + key * 1.0, 0, 1) * fade
+alpha = np.asarray(Image.fromarray((alpha * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(1.2)))
+out = Image.fromarray(np.dstack([a.astype("uint8"), alpha]), "RGBA")
+buf = io.BytesIO(); out.save(buf, "WEBP", quality=82, method=6)
+pathlib.Path("assets/painted-wings.webp").write_bytes(buf.getvalue())
+uri = "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode()
+print("art", len(buf.getvalue()) // 1024, "KB")
+
+def svg(k):
+    return f'''<svg class="pw" viewBox="0 0 900 1200" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <defs>
+      <image id="pwArt{k}" href="{uri}" width="900" height="1200"/>
+      <clipPath id="pwL{k}"><rect x="0" y="0" width="451" height="1200"/></clipPath>
+      <clipPath id="pwR{k}"><rect x="449" y="0" width="451" height="1200"/></clipPath>
+      <mask id="pwM{k}"><use href="#pwArt{k}"/></mask>
+      <linearGradient id="pwG{k}"><stop offset="0" stop-color="#FFF6D8" stop-opacity="0"/><stop offset=".5" stop-color="#FFF6D8" stop-opacity=".9"/><stop offset="1" stop-color="#FFF6D8" stop-opacity="0"/></linearGradient>
+    </defs>
+    <g class="pw-l" clip-path="url(#pwL{k})"><use href="#pwArt{k}"/></g>
+    <g class="pw-r" clip-path="url(#pwR{k})"><use href="#pwArt{k}"/></g>
+    <g mask="url(#pwM{k})"><rect class="mo-glint" x="-520" y="-40" width="300" height="1300" fill="url(#pwG{k})" transform="skewX(-18)"/></g>
+  </svg>'''
+CSS = '''
+/* painted wings artwork in place of the drawn butterfly */
+.wings svg.pw{width:min(600px,58vw);right:3%;top:1.5%;transform-origin:50% 62%;filter:saturate(1.12)}
+.wings.left svg.pw{left:-5%;right:auto;top:auto;bottom:-3%;width:min(470px,56vw)}
+.mo-on .wings svg.pw{animation:pwFloat 9s ease-in-out infinite}
+@keyframes pwFloat{0%,100%{rotate:-1.4deg}50%{rotate:1.4deg}}
+.pw-l,.pw-r{transform-box:view-box;transform-origin:450px 640px}
+.mo-on .wings .pw-l,.mo-on .wings .pw-r{opacity:0}
+.mo-on .wings.revealed .pw-l,.mo-on .wings.revealed .pw-r{animation:pwIn 2.4s cubic-bezier(.16,1,.3,1) .2s forwards,pwBeat 5.6s ease-in-out 2.6s infinite}
+@keyframes pwIn{from{opacity:0;scale:.5 .82}to{opacity:1;scale:1 1}}
+@keyframes pwBeat{0%,100%{scale:1 1}50%{scale:.86 1.02}}
+@media (max-width:760px){.wings svg.pw{width:104vw;right:-18%}.wings{opacity:.38}}
+@media (prefers-reduced-motion:reduce){.wings .pw-l,.wings .pw-r{opacity:1!important;animation:none!important}}
+'''
+s = pathlib.Path(page).read_text(encoding="utf-8")
+k = [0]
+def sw(m):
+    k[0] += 1
+    return m.group(1) + svg(k[0])
+s, n = re.subn(r'(<div class="wings[^"]*" aria-hidden="true">\s*)<svg viewBox="0 0 900 640".*?</svg>', sw, s, flags=re.S)
+assert n == 2, n
+i = s.rindex("</style>", 0, s.index("</head>"))
+s = s[:i] + CSS + s[i:]
+pathlib.Path(page).write_text(s, encoding="utf-8"); print("swapped", n, round(len(s) / 1e6, 2), "MB")

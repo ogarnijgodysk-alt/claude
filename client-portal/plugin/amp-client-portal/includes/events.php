@@ -132,12 +132,14 @@ add_action( 'ampcp_retry_events', 'ampcp_retry_events' );
 function ampcp_video_payload( $video ) {
 	$src = ampcp_video_source( $video );
 	return array(
-		'id'       => (int) $video->id,
-		'title'    => $video->title,
-		'is_pilot' => (bool) $video->is_pilot,
-		'version'  => (int) $video->version,
-		'status'   => $video->status,
-		'url'      => $src['open'],
+		'id'         => (int) $video->id,
+		'title'      => $video->title,
+		'is_pilot'   => (bool) $video->is_pilot,
+		'version'    => (int) $video->version,
+		'status'     => $video->status,
+		'source'     => $src['kind'],
+		'youtube_id' => 'youtube' === $src['kind'] ? $src['youtube_id'] : null,
+		'url'        => $src['open'],
 	);
 }
 

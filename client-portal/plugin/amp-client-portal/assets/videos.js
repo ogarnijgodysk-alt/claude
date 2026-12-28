@@ -60,7 +60,17 @@
     card.appendChild(el('div', { class: 'card-head' }, [tags, el('h2', { text: v.title })]));
 
     var video = null;
-    if (v.kind === 'drive') {
+    var player = null;
+    if (v.kind === 'youtube') {
+      var frame = el('iframe', {
+        src: v.src, title: v.title, loading: 'lazy', allowfullscreen: true,
+        allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen',
+        // YouTube wymaga nagłówka Referer; wysyłamy sam adres strony (bez ścieżki z tokenem klienta).
+        referrerpolicy: 'strict-origin-when-cross-origin'
+      });
+      card.appendChild(el('div', { class: 'player embed' + (v.vertical ? ' vertical' : '') }, [frame]));
+      player = youtubePlayer(frame);
+    } else if (v.kind === 'drive') {
       card.appendChild(el('div', { class: 'player drive' }, [
         el('iframe', { src: v.src, title: v.title, allow: 'autoplay; fullscreen', allowfullscreen: true, loading: 'lazy', referrerpolicy: 'no-referrer' })
       ]));
@@ -68,17 +78,65 @@
       // Końcówka #t=0.001 sprawia, że iPhone pokazuje pierwszą klatkę zamiast pustego prostokąta.
       video = el('video', { src: v.src + (v.poster ? '' : '#t=0.001'), controls: true, playsinline: true, preload: 'metadata', poster: v.poster || false, 'aria-label': v.title });
       card.appendChild(el('div', { class: 'player' }, [video]));
+      player = filePlayer(video);
     }
     if (v.open) {
       card.appendChild(el('p', { class: 'open-link' }, [
         'Trouble playing? ',
-        el('a', { href: v.open, target: '_blank', rel: 'noopener noreferrer', text: 'Open the video in a new tab' })
+        el('a', { href: v.open, target: '_blank', rel: 'noopener noreferrer', text: v.kind === 'youtube' ? 'Open it on YouTube' : 'Open the video in a new tab' })
       ]));
     }
 
-    if (v.status === 'review') card.appendChild(renderReview(v, video));
+    if (v.status === 'review') card.appendChild(renderReview(v, player));
     else card.appendChild(renderDecided(v));
     return card;
+  }
+
+  /* ---------- odtwarzacze: wspólny interfejs dla uwag przypiętych do momentu filmu ---------- */
+
+  function filePlayer(video) {
+    return {
+      hasTime: function () { return true; },
+      time: function () { return video.currentTime || 0; },
+      pause: function () { video.pause(); },
+      seek: function (sec) { video.currentTime = sec; },
+      onChange: function (cb) { video.addEventListener('timeupdate', cb); video.addEventListener('seeked', cb); }
+    };
+  }
+
+  // Odtwarzacz YouTube'a podaje bieżący czas wiadomościami z ramki (enablejsapi=1). Bez zewnętrznych skryptów.
+  // Dopóki ramka się nie odezwie, przycisk „Add a note at…” jest ukryty i klient wpisuje czas ręcznie.
+  var YT_ORIGIN = 'https://www.youtube-nocookie.com';
+  function youtubePlayer(frame) {
+    var state = { time: 0, known: false };
+    var listeners = [];
+    function send(obj) {
+      try { frame.contentWindow.postMessage(JSON.stringify(obj), YT_ORIGIN); } catch (e) { /* ramka jeszcze niegotowa */ }
+    }
+    function hello() { send({ event: 'listening', id: 1, channel: 'widget' }); }
+    frame.addEventListener('load', function () {
+      hello();
+      // Odtwarzacz bywa gotowy chwilę po załadowaniu ramki: ponawiamy powitanie kilka razy.
+      var tries = 0;
+      var timer = setInterval(function () { if (state.known || ++tries > 10) clearInterval(timer); else hello(); }, 1000);
+    });
+    window.addEventListener('message', function (ev) {
+      if (ev.origin !== YT_ORIGIN || ev.source !== frame.contentWindow) return;
+      var data;
+      try { data = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
+      var info = data && data.info;
+      if (!info || typeof info.currentTime !== 'number' || !isFinite(info.currentTime)) return;
+      state.time = info.currentTime;
+      state.known = true;
+      listeners.forEach(function (cb) { cb(); });
+    });
+    return {
+      hasTime: function () { return state.known; },
+      time: function () { return state.time; },
+      pause: function () { send({ event: 'command', func: 'pauseVideo', args: [] }); },
+      seek: function (sec) { send({ event: 'command', func: 'seekTo', args: [sec, true] }); },
+      onChange: function (cb) { listeners.push(cb); }
+    };
   }
 
   function renderDecided(v) {
@@ -100,7 +158,7 @@
     return box;
   }
 
-  function renderReview(v, video) {
+  function renderReview(v, player) {
     var wrap = el('div', { style: 'display:flex;flex-direction:column;gap:12px' });
     var state = { mode: '', pilot: {}, notes: [], busy: false };
     var error = el('p', { class: 'error', role: 'alert', hidden: true });
@@ -154,21 +212,25 @@
     // Uwagi: ogólne i do konkretnego momentu.
     var comment = el('textarea', { class: 'field', rows: 3, maxlength: 4000, id: 'ch-' + v.id, placeholder: 'e.g. Please change the opening line and make the captions bigger.' });
     var noteList = el('ul', { class: 'tnotes' });
-    var btnAddNote = video ? el('button', { type: 'button', class: 'btn secondary small', onclick: addNote }) : null;
-    function labelAddNote() { if (btnAddNote) btnAddNote.textContent = 'Add a note at ' + clock(video.currentTime || 0); }
-    if (video) {
-      labelAddNote();
-      video.addEventListener('timeupdate', labelAddNote);
-      video.addEventListener('seeked', labelAddNote);
+    var btnAddNote = player ? el('button', { type: 'button', class: 'btn secondary small', onclick: addNote }) : null;
+    var hintPin = el('p', { class: 'muted', text: 'Pause the video where something is off, then tap the button to pin a note to that moment.' });
+    var hintType = el('p', { class: 'muted', text: 'If it’s about a specific moment, tell us the time, e.g. “at 0:12”.' });
+    function labelAddNote() {
+      var can = !!player && player.hasTime();
+      hintPin.hidden = !can;
+      hintType.hidden = can;
+      if (btnAddNote) { btnAddNote.hidden = !can; btnAddNote.textContent = 'Add a note at ' + clock(player.time()); }
     }
+    labelAddNote();
+    if (player) player.onChange(labelAddNote);
     function addNote() {
       if (state.notes.length >= 40) return;
-      video.pause();
-      var note = { seconds: Math.round(video.currentTime || 0), text: '' };
+      player.pause();
+      var note = { seconds: Math.round(player.time()), text: '' };
       state.notes.push(note);
       var input = el('textarea', { class: 'field', rows: 2, maxlength: 1000, placeholder: 'What should change here?', 'aria-label': 'Note at ' + clock(note.seconds), oninput: function () { note.text = input.value; showError(''); } });
       var li = el('li', {}, [
-        el('button', { type: 'button', class: 'time', text: clock(note.seconds), title: 'Jump to this moment', onclick: function () { video.currentTime = note.seconds; } }),
+        el('button', { type: 'button', class: 'time', text: clock(note.seconds), title: 'Jump to this moment', onclick: function () { player.seek(note.seconds); } }),
         input,
         el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Remove note', html: ICON.x, onclick: function () { state.notes.splice(state.notes.indexOf(note), 1); li.remove(); } })
       ]);
@@ -180,7 +242,8 @@
       el('h3', { text: 'What should we change?' }),
       el('label', { class: 'field-label', for: 'ch-' + v.id, text: 'Your notes' }),
       comment,
-      video ? el('p', { class: 'muted', text: 'Pause the video where something is off, then tap the button to pin a note to that moment.' }) : el('p', { class: 'muted', text: 'If it’s about a specific moment, tell us the time, e.g. “at 0:12”.' }),
+      hintPin,
+      hintType,
       noteList,
       btnAddNote,
       btnSendNotes,

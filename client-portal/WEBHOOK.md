@@ -41,7 +41,7 @@ nie wklejaj ich w miejsca publiczne.
 ```json
 {
   "event": "video.approved",
-  "video": { "id": 2, "title": "3 mistakes first-time buyers make", "is_pilot": false, "version": 1, "status": "approved", "url": "https://…/second.mp4" },
+  "video": { "id": 2, "title": "3 mistakes first-time buyers make", "is_pilot": false, "version": 1, "status": "approved", "source": "youtube", "youtube_id": "dQw4w9WgXcQ", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
   "feedback": {
     "decision": "approved",
     "consent_to_publish": true,
@@ -58,7 +58,7 @@ nie wklejaj ich w miejsca publiczne.
 ```json
 {
   "event": "video.changes_requested",
-  "video": { "id": 1, "title": "Why I became a realtor", "is_pilot": true, "version": 1, "status": "changes", "url": "https://…/pilot.mp4" },
+  "video": { "id": 1, "title": "Why I became a realtor", "is_pilot": true, "version": 1, "status": "changes", "source": "file", "youtube_id": null, "url": "https://…/pilot.mp4" },
   "feedback": {
     "decision": "changes",
     "consent_to_publish": false,
@@ -72,8 +72,12 @@ nie wklejaj ich w miejsca publiczne.
 }
 ```
 
+- `video.source` (od 0.2.0): `youtube`, `file` (plik MP4 z biblioteki mediów albo bezpośredni adres) albo `drive` (Dysk Google).
+  `video.youtube_id` to identyfikator filmu na YouTubie albo `null`. `video.url` to adres do otwarcia filmu:
+  dla YouTube'a `https://www.youtube.com/watch?v=<id>` albo `https://www.youtube.com/shorts/<id>`.
+  Wersja 0.1.0 nie wysyłała pól `source` i `youtube_id`; reszta formatu jest bez zmian.
 - `video.version` rośnie, gdy obsługa wgra poprawioną wersję albo cofnie decyzję; klient decyduje wtedy od nowa.
-- `timed_notes`: uwagi przypięte do momentu filmu (tylko dla filmów odtwarzanych z pliku MP4, nie z Dysku).
+- `timed_notes`: uwagi przypięte do momentu filmu (pliki MP4 i YouTube, nie Dysk). Lista może być pusta.
 - `pilot_answers` jest wypełnione tylko dla filmu pilotażowego, także przy akceptacji:
   `sounds` i `content`: `yes` / `mostly` / `no`; `style`: `love` / `ok` / `change`; `always_never`: tekst (może być pusty).
 

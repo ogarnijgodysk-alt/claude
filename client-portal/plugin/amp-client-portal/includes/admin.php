@@ -65,6 +65,7 @@ function ampcp_admin_messages() {
 		'event_failed'   => array( 'Nie udało się wysłać zdarzenia. Szczegóły w dzienniku poniżej.', 'error' ),
 		'test_sent'      => array( 'Zdarzenie testowe wysłane na webhook.', 'success' ),
 		'err_name'       => array( 'Podaj imię klienta.', 'error' ),
+		'err_youtube'    => array( 'Nie rozpoznaję tego linku YouTube\'a. Wklej link do filmu w jednej z form: youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/… albo youtube.com/embed/…', 'error' ),
 		'err_video'      => array( 'Podaj tytuł i wybierz plik wideo albo wklej link zaczynający się od https://.', 'error' ),
 		'err_webhook'    => array( 'Najpierw wpisz adres webhooka.', 'error' ),
 	);
@@ -308,7 +309,16 @@ function ampcp_admin_video_form( $client, $video = null ) {
 				<button type="button" class="button-link ampcp-att-clear" <?php echo $att ? '' : 'hidden'; ?>>usuń wybór</button>
 				<p class="description">Zalecane: plik MP4 w bibliotece mediów. Odtwarza się pewnie na każdym telefonie i pozwala klientowi przypinać uwagi do momentu filmu. Największy plik, jaki przyjmie ten serwer: <strong><?php echo esc_html( size_format( wp_max_upload_size() ) ); ?></strong>.</p>
 			</td></tr>
-			<tr><th><label for="ampcp-url-<?php echo (int) $uid; ?>">albo link</label></th><td><input id="ampcp-url-<?php echo (int) $uid; ?>" name="source_url" type="url" class="large-text" maxlength="1000" placeholder="https://" value="<?php echo esc_attr( $video ? $video->source_url : '' ); ?>"><p class="description">Bezpośredni adres pliku MP4 albo link do pliku na Dysku Google. Plik na Dysku musi mieć dostęp „Każda osoba mająca link”; odtwarzanie z Dysku bywa zawodne na telefonach i nie obsługuje uwag do momentu.</p></td></tr>
+			<tr><th><label for="ampcp-url-<?php echo (int) $uid; ?>">albo link</label></th><td><input id="ampcp-url-<?php echo (int) $uid; ?>" name="source_url" type="url" class="large-text" maxlength="1000" placeholder="https://" value="<?php echo esc_attr( $video ? $video->source_url : '' ); ?>"><p class="description">Link do filmu na YouTubie (może być niepubliczny; nie prywatny): youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/…, youtube.com/embed/…<br>Albo bezpośredni adres pliku MP4, albo link do pliku na Dysku Google. Plik na Dysku musi mieć dostęp „Każda osoba mająca link”; odtwarzanie z Dysku bywa zawodne na telefonach i nie obsługuje uwag do momentu.</p></td></tr>
+			<tr><th><label for="ampcp-aspect-<?php echo (int) $uid; ?>">Format (YouTube)</label></th><td>
+				<?php $aspect = $video && isset( $video->aspect ) ? (string) $video->aspect : ''; ?>
+				<select id="ampcp-aspect-<?php echo (int) $uid; ?>" name="aspect">
+					<option value="" <?php selected( $aspect, '' ); ?>>Automatycznie (link do Shortsa = pionowy, inne = poziomy)</option>
+					<option value="vertical" <?php selected( $aspect, 'vertical' ); ?>>Pionowy 9:16</option>
+					<option value="horizontal" <?php selected( $aspect, 'horizontal' ); ?>>Poziomy 16:9</option>
+				</select>
+				<p class="description">Dotyczy tylko filmów z YouTube'a. Pionowy film wklejony jako zwykły link (watch?v=…) ustaw na „Pionowy”, inaczej będzie miał czarne pasy po bokach.</p>
+			</td></tr>
 			<tr><th>Rodzaj</th><td><label><input type="checkbox" name="is_pilot" value="1" <?php checked( $video && $video->is_pilot ); ?>> Film pilotażowy (klient dostaje dodatkowe pytania o treść i styl)</label></td></tr>
 			<?php if ( $video ) : ?>
 				<tr><th>Nowa wersja</th><td><label><input type="checkbox" name="new_version" value="1"> To jest poprawiona wersja: zwiększ numer wersji i poproś klienta o decyzję od nowa</label></td></tr>
@@ -351,6 +361,7 @@ function ampcp_admin_client_page( $client ) {
 					<?php echo $v->is_pilot ? '<span class="ampcp-tag">pilotażowy</span>' : ''; ?>
 					<span class="ampcp-tag">wersja <?php echo (int) $v->version; ?></span>
 					<?php echo 'drive' === $src['kind'] ? '<span class="ampcp-tag">z Dysku Google</span>' : ''; ?>
+					<?php echo 'youtube' === $src['kind'] ? '<span class="ampcp-tag">YouTube' . ( $src['vertical'] ? ' · pionowy' : ' · poziomy' ) . '</span>' : ''; ?>
 				</h3>
 				<p>
 					<a href="<?php echo esc_url( $src['open'] ); ?>" target="_blank" rel="noopener">Otwórz film</a>
@@ -466,12 +477,18 @@ function ampcp_handle_save_video() {
 	if ( '' === $title || ( ! $att && '' === $url ) ) {
 		ampcp_admin_back( 'err_video', $back );
 	}
+	// Link do YouTube'a musi wskazywać konkretny film; kanał, playlista albo ucięty link są odrzucane.
+	if ( ! $att && ampcp_is_youtube_url( $url ) && ! ampcp_youtube_parse( $url ) ) {
+		ampcp_admin_back( 'err_youtube', $back );
+	}
+	$aspect = ampcp_post( 'aspect' );
 	$now  = ampcp_now();
 	$data = array(
 		'title'         => $title,
 		'attachment_id' => $att,
 		'source_url'    => $att ? '' : $url,
 		'is_pilot'      => empty( $_POST['is_pilot'] ) ? 0 : 1, // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		'aspect'        => in_array( $aspect, array( 'vertical', 'horizontal' ), true ) ? $aspect : '',
 		'updated_at'    => $now,
 	);
 	if ( $video ) {

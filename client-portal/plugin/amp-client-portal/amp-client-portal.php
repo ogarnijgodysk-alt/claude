@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AI Models Partners – Client Portal
  * Description:       Strony klienta pod stałym, prywatnym linkiem: „Your videos” (akceptacja filmów i uwagi) oraz „Send us your footage” (wysyłka materiałów na Dysk Google). Panel obsługi: Portal klienta.
- * Version:           0.1.0
+ * Version:           0.2.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            AI Models Partners
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AMPCP_VERSION', '0.1.0' );
+define( 'AMPCP_VERSION', '0.2.0' );
 define( 'AMPCP_FILE', __FILE__ );
 define( 'AMPCP_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -127,6 +127,7 @@ function ampcp_video_view( $video ) {
 		'version'  => (int) $video->version,
 		'status'   => $video->status,
 		'kind'     => $src['kind'],
+		'vertical' => $src['vertical'],
 		'src'      => $src['src'],
 		'open'     => $src['open'],
 		'poster'   => $src['poster'],
@@ -140,14 +141,17 @@ function ampcp_video_view( $video ) {
 
 /**
  * Skąd odtwarzać film: plik MP4 (biblioteka mediów albo bezpośredni adres) w odtwarzaczu telefonu,
- * a link do Dysku Google w ramce podglądu Dysku (mniej pewne na telefonach).
+ * link YouTube'a w odtwarzaczu YouTube'a (youtube-nocookie.com), a link do Dysku Google w ramce podglądu Dysku
+ * (mniej pewne na telefonach).
  */
 function ampcp_video_source( $video ) {
 	$out = array(
-		'kind'   => 'file',
-		'src'    => '',
-		'open'   => '',
-		'poster' => '',
+		'kind'       => 'file',
+		'src'        => '',
+		'open'       => '',
+		'poster'     => '',
+		'vertical'   => false,
+		'youtube_id' => '',
 	);
 	if ( $video->attachment_id ) {
 		$url = wp_get_attachment_url( (int) $video->attachment_id );
@@ -161,7 +165,26 @@ function ampcp_video_source( $video ) {
 			return $out;
 		}
 	}
-	$url      = (string) $video->source_url;
+	$url = (string) $video->source_url;
+	$yt  = ampcp_youtube_parse( $url );
+	if ( $yt ) {
+		$aspect            = isset( $video->aspect ) ? (string) $video->aspect : '';
+		$out['kind']       = 'youtube';
+		$out['youtube_id'] = $yt['id'];
+		// Pion: wybór obsługi w panelu, a przy „automatycznie” link do Shortsa.
+		$out['vertical'] = 'vertical' === $aspect || ( 'horizontal' !== $aspect && $yt['shorts'] );
+		$out['src']      = 'https://www.youtube-nocookie.com/embed/' . $yt['id'] . '?' . http_build_query(
+			array(
+				'playsinline'    => 1,
+				'rel'            => 0,
+				'modestbranding' => 1,
+				'enablejsapi'    => 1,
+				'origin'         => ampcp_origin(),
+			)
+		);
+		$out['open']     = $yt['shorts'] ? 'https://www.youtube.com/shorts/' . $yt['id'] : 'https://www.youtube.com/watch?v=' . $yt['id'];
+		return $out;
+	}
 	$drive_id = ampcp_drive_id( $url );
 	if ( $drive_id ) {
 		$out['kind'] = 'drive';
@@ -172,6 +195,50 @@ function ampcp_video_source( $video ) {
 	$out['src']  = $url;
 	$out['open'] = $url;
 	return $out;
+}
+
+/**
+ * Adres strony bez ścieżki (schemat + host + port): tyle wolno zdradzić odtwarzaczowi YouTube'a.
+ */
+function ampcp_origin() {
+	$p = wp_parse_url( home_url() );
+	return ( isset( $p['scheme'] ) ? $p['scheme'] : 'https' ) . '://' . ( isset( $p['host'] ) ? $p['host'] : '' ) . ( isset( $p['port'] ) ? ':' . $p['port'] : '' );
+}
+
+function ampcp_is_youtube_url( $url ) {
+	$host = strtolower( (string) wp_parse_url( (string) $url, PHP_URL_HOST ) );
+	return in_array( $host, array( 'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'www.youtu.be', 'youtube-nocookie.com', 'www.youtube-nocookie.com' ), true );
+}
+
+/**
+ * Rozpoznaje link YouTube'a: watch?v=, youtu.be/, /shorts/, /embed/, /live/.
+ * Zwraca identyfikator filmu (11 znaków) i informację, czy to Shorts, albo null.
+ */
+function ampcp_youtube_parse( $url ) {
+	$url = trim( (string) $url );
+	if ( 0 !== strpos( $url, 'https://' ) || ! ampcp_is_youtube_url( $url ) ) {
+		return null;
+	}
+	$host   = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+	$path   = (string) wp_parse_url( $url, PHP_URL_PATH );
+	$id     = '';
+	$shorts = false;
+	if ( false !== strpos( $host, 'youtu.be' ) ) {
+		$id = strtok( ltrim( $path, '/' ), '/' );
+	} elseif ( preg_match( '#^/(shorts|embed|live|v)/([^/?&]+)#', $path, $m ) ) {
+		$id     = $m[2];
+		$shorts = 'shorts' === $m[1];
+	} elseif ( '/watch' === rtrim( $path, '/' ) ) {
+		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $q );
+		$id = isset( $q['v'] ) && is_string( $q['v'] ) ? $q['v'] : '';
+	}
+	if ( ! is_string( $id ) || ! preg_match( '/^[A-Za-z0-9_-]{11}$/', $id ) ) {
+		return null;
+	}
+	return array(
+		'id'     => $id,
+		'shorts' => $shorts,
+	);
 }
 
 function ampcp_drive_id( $url ) {

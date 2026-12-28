@@ -1,4 +1,4 @@
-# Client Portal – AI Models Partners (wersja 0.1.0)
+# Client Portal – AI Models Partners (wersja 0.2.0)
 
 Osobna wtyczka WordPress z dwiema stronami dla klienta pod stałym, prywatnym linkiem (bez logowania, po angielsku, pod telefon)
 i panelem dla obsługi (po polsku).
@@ -12,9 +12,12 @@ i panelem dla obsługi (po polsku).
 - **Portal klienta** w panelu WP: klienci, filmy, akceptacje i uwagi, materiały, kopiowanie linków, ustawienia, dziennik zdarzeń.
 - **Webhook**: akceptacja filmu, uwagi do filmu, nowe materiały. Format: [WEBHOOK.md](WEBHOOK.md).
 
+Zmiany w 0.2.0: link YouTube'a jako źródło filmu, pole „Format (YouTube)", pola `video.source` i `video.youtube_id` w zdarzeniach.
+
 ## Wdrożenie (około 15 minut)
 
-1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `dist/amp-client-portal-0.1.0.zip` → Włącz.
+1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `dist/amp-client-portal-0.2.0.zip` → Włącz.
+   Aktualizacja z 0.1.0: wgraj nowy zip i potwierdź zastąpienie wtyczki; dane i linki klientów zostają.
 2. **Portal klienta → Ustawienia**: kliknij „Kopiuj kod".
 3. [script.google.com](https://script.google.com/) na koncie z folderem „Client Uploads" → Nowy projekt → wklej kod w miejsce Code.gs.
    To jest **nowy, osobny skrypt**; skryptu Avatar Capture nie ruszamy.
@@ -28,8 +31,24 @@ i panelem dla obsługi (po polsku).
 
 ## Skąd odtwarzać filmy
 
-Zalecane: **plik MP4 w bibliotece mediów WordPressa** (przycisk „Wybierz albo wgraj plik MP4"). Odtwarza go wbudowany
-odtwarzacz telefonu, działa przewijanie i uwagi do momentu filmu.
+Trzy źródła, wybierane przy dodawaniu filmu:
+
+**Link YouTube'a** (od 0.2.0), dla filmów wysyłanych przez Metricoola na kanał jako niepubliczne. Pole „albo link" przyjmuje
+`youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…` i `youtube.com/embed/…`; link, z którego nie da się
+wyciągnąć identyfikatora filmu (kanał, playlista, ucięty link), jest odrzucany z komunikatem.
+
+- Film musi być **niepubliczny (unlisted) albo publiczny**. Film **prywatny** nie odtworzy się u klienta.
+  Na filmie musi też być włączone osadzanie („Zezwalaj na umieszczanie", domyślnie włączone).
+- Odtwarzacz: `youtube-nocookie.com`, `playsinline`, `rel=0` (po filmie YouTube pokazuje najwyżej inne filmy z tego samego
+  kanału; całkiem wyłączyć się tego nie da).
+- Format: link do Shortsa jest pionowy (9:16), pozostałe poziome (16:9). Pionowy film wklejony jako zwykły link ustaw
+  w polu „Format (YouTube)" na „Pionowy".
+- Uwagi do momentu filmu działają, gdy odtwarzacz podaje stronie bieżący czas; gdy nie podaje, klient widzi podpowiedź,
+  żeby wpisał czas ręcznie.
+- YouTube dostaje w nagłówku Referer sam adres strony (bez ścieżki z tokenem klienta); bez Referera odtwarzacz zgłasza błąd.
+
+**Plik MP4 w bibliotece mediów WordPressa** (przycisk „Wybierz albo wgraj plik MP4"). Odtwarza go wbudowany
+odtwarzacz telefonu, działa przewijanie i uwagi do momentu filmu. Dobre dla filmów, które nie trafiają na YouTube'a.
 
 Link do Dysku Google też jest obsługiwany (ramka podglądu Dysku), ale jest mniej pewny: plik musi mieć dostęp „Każda osoba
 mająca link", Dysk potrzebuje czasu na przetworzenie nowego wideo, na iPhone'ach ramka potrafi prosić o logowanie albo się

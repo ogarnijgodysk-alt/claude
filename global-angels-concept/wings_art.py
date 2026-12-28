@@ -25,13 +25,18 @@ def svg(k):
     return f'''<svg class="pw" viewBox="0 0 900 1200" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
     <defs>
       <image id="pwArt{k}" href="{uri}" width="900" height="1200"/>
-      <clipPath id="pwL{k}"><rect x="0" y="0" width="451" height="1200"/></clipPath>
-      <clipPath id="pwR{k}"><rect x="449" y="0" width="451" height="1200"/></clipPath>
+      <linearGradient id="pwLg{k}" gradientUnits="userSpaceOnUse" x1="372" x2="442"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+      <linearGradient id="pwRg{k}" gradientUnits="userSpaceOnUse" x1="458" x2="528"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>
+      <linearGradient id="pwBg{k}" gradientUnits="userSpaceOnUse" x1="372" x2="528"><stop offset="0" stop-color="#000"/><stop offset=".449" stop-color="#fff"/><stop offset=".551" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+      <mask id="pwL{k}" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1300" height="1600"><rect x="-200" y="-200" width="1300" height="1600" fill="url(#pwLg{k})"/></mask>
+      <mask id="pwR{k}" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1300" height="1600"><rect x="-200" y="-200" width="1300" height="1600" fill="url(#pwRg{k})"/></mask>
+      <mask id="pwB{k}" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="1200"><rect width="900" height="1200" fill="url(#pwBg{k})"/></mask>
       <mask id="pwM{k}"><use href="#pwArt{k}"/></mask>
       <linearGradient id="pwG{k}"><stop offset="0" stop-color="#FFF6D8" stop-opacity="0"/><stop offset=".5" stop-color="#FFF6D8" stop-opacity=".9"/><stop offset="1" stop-color="#FFF6D8" stop-opacity="0"/></linearGradient>
     </defs>
-    <g class="pw-l" clip-path="url(#pwL{k})"><use href="#pwArt{k}"/></g>
-    <g class="pw-r" clip-path="url(#pwR{k})"><use href="#pwArt{k}"/></g>
+    <g class="pw-l"><g mask="url(#pwL{k})"><use href="#pwArt{k}"/></g></g>
+    <g class="pw-r"><g mask="url(#pwR{k})"><use href="#pwArt{k}"/></g></g>
+    <g class="pw-b" mask="url(#pwB{k})"><use href="#pwArt{k}"/></g>
     <g mask="url(#pwM{k})"><rect class="mo-glint" x="-520" y="-40" width="300" height="1300" fill="url(#pwG{k})" transform="skewX(-18)"/></g>
   </svg>'''
 CSS = '''
@@ -41,14 +46,16 @@ CSS = '''
 .mo-on .wings svg.pw{animation:pwFloat 9s ease-in-out infinite}
 @keyframes pwFloat{0%,100%{rotate:-.8deg;scale:1}50%{rotate:.8deg;scale:1.012}}
 .pw-l,.pw-r{transform-box:view-box;transform-origin:450px 700px}
-.mo-on .wings .pw-l,.mo-on .wings .pw-r{opacity:0}
+.mo-on .wings .pw-l,.mo-on .wings .pw-r,.mo-on .wings .pw-b{opacity:0}
+.mo-on .wings.revealed .pw-b{animation:pwBody 1.8s ease .5s forwards}
+@keyframes pwBody{to{opacity:1}}
 .mo-on .wings.revealed .pw-l{animation:pwIn 2.4s cubic-bezier(.16,1,.3,1) .2s forwards,pwFlapL 4.4s cubic-bezier(.45,0,.3,1) 2.6s infinite}
 .mo-on .wings.revealed .pw-r{animation:pwIn 2.4s cubic-bezier(.16,1,.3,1) .2s forwards,pwFlapR 4.4s cubic-bezier(.45,0,.3,1) 2.6s infinite}
 @keyframes pwIn{from{opacity:0;scale:.5 .82}to{opacity:1;scale:1 1}}
 @keyframes pwFlapL{0%,100%{scale:1 1;rotate:0deg}38%{scale:.9 1.015;rotate:4.5deg}62%{scale:.92 1.01;rotate:3.6deg}}
 @keyframes pwFlapR{0%,100%{scale:1 1;rotate:0deg}38%{scale:.9 1.015;rotate:-4.5deg}62%{scale:.92 1.01;rotate:-3.6deg}}
 @media (max-width:760px){.wings svg.pw{width:104vw;right:-18%}.wings{opacity:.38}}
-@media (prefers-reduced-motion:reduce){.wings .pw-l,.wings .pw-r{opacity:1!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){.wings .pw-l,.wings .pw-r,.wings .pw-b{opacity:1!important;animation:none!important}}
 '''
 s = pathlib.Path(page).read_text(encoding="utf-8")
 k = [0]

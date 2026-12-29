@@ -165,3 +165,23 @@ Zmierzone w teście: 2 scenariusze w ścieżce A to 0,05 USD po stronie Groka (`
 ## Możliwe ulepszenie b-roll
 
 Pewniejsze od linków podawanych przez model jest wyszukiwanie przez API Pexels (darmowy klucz, licencja Pexels pozwala na użycie komercyjne): Grok podaje tylko hasła do wyszukania, a Make pobiera plik wprost z odpowiedzi API. Do zrobienia, gdy obecna wersja okaże się za mało skuteczna.
+
+## Przebieg dla Danny'ego Phuong Trana (2026-12-29, wieczór)
+
+Na wyraźną prośbę Marka test poszedł na prawdziwym kliencie, wyłącznie przez `brief_text` (formularz + przepisane odpowiedzi z nagrania, patrz `TRANSKRYPCJA-MAKE.md`), z `test: true` i zapisem do folderu testowego. Nic nie trafiło do jego `05_Scripts` ani do niego.
+
+Zmiany przed przebiegiem:
+
+- Dysk Google podpięty w A i B (połączenie 14421045). W tym przebiegu moduły Dysku wykonały się bez błędu; odczyt `brief.md` i `profil.md` z prawdziwego folderu klienta nadal nie był sprawdzany.
+- Instrukcja (pola `grok_1`, `grok_2`): Grok ma najpierw sprawdzić, co o kliencie wiadomo publicznie, oddzielić fakty ze źródłem od deklaracji klienta, nie zgadywać miast ani dzielnic, a w części C podać osobno pytania do klienta i fakty bez potwierdzenia.
+- Model w B zmieniony na `grok-4.3`. B nie był uruchamiany ponownie.
+
+Wynik: przebieg zakończony w 99 s (Grok 25 s, ChatGPT 45 s, Grok 20 s). Koszt Groka wg API: 0,0547 + 0,0160 USD. ChatGPT: 4932 tokeny wejścia, 3686 wyjścia (kwoty API nie podaje). Powstały dwa dokumenty w folderze testowym.
+
+Ocena treści:
+
+- Recenzja ChatGPT była rzeczowa: wyłapała dane rynkowe bez konkretnego źródła, za krótkie teksty i liczby podane jako fakt.
+- Grok w wersji poprawionej napisał, że przyjął wszystkie uwagi, ale części nie wykonał. W scenariuszach 2 i 4 zostało „over two hundred transactions" jako fakt, w 1 „more than two decades" i „million-dollar-plus", w 3 „programs from three point five percent". To łamie regułę o deklaracjach klienta.
+- Źródła z researchu to nazwy domen bez pełnych adresów; nikt ich nie otwierał.
+
+Wniosek: dwie rundy nie gwarantują, że Grok wykona recenzję. Wynik wymaga sprawdzenia z briefem przed wysyłką do klienta (to i tak jest następny krok w procesie). Do rozważenia: twardsze polecenie w `grok_2` albo oddanie ostatniego słowa ChatGPT; każda taka zmiana to kolejny płatny przebieg testowy.

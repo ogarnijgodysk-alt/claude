@@ -64,6 +64,9 @@ Zwykły tekst, bez tabel i bez znaków formatowania Markdown. Nagłówki wielkim
 ROLA: jesteś autorem. Najpierw zrób research, potem napisz scenariusze.
 
 RESEARCH (użyj wyszukiwania w sieci i na X)
+- Najpierw klient: sprawdź, co publicznie wiadomo o nim i jego rynku (jego strona, profil w biurze lub firmie, kanały z briefu, lokalny rynek, na którym działa). Wyraźnie oddziel to, co znalazłeś ze źródłem, od tego, czego nie udało się potwierdzić.
+- Deklaracje klienta z briefu (liczba transakcji, lata w zawodzie, wyniki) nie są faktami potwierdzonymi. Jeśli nie znajdziesz źródła, w scenariuszu wolno ich użyć tylko jako słów klienta i trzeba je wypisać w CZĘŚCI C jako „do potwierdzenia przed publikacją".
+- Nie zgaduj miast ani dzielnic. Jeśli obszar działania nie wynika ze źródeł ani z briefu, zapisz to jako pytanie do klienta.
 - Co w ostatnich 30 dniach dzieje się w lokalnym rynku i branży klienta z briefu: dane, zmiany przepisów, sezon, pytania, które ludzie zadają.
 - Jakie tematy i haczyki mają teraz zasięg w krótkich filmach w tej branży.
 - Zapisz 5–8 ustaleń, każde z adresem źródła i datą.
@@ -76,7 +79,7 @@ SCENARIUSZE
 UKŁAD ODPOWIEDZI
 CZĘŚĆ A: USTALENIA Z RESEARCHU (po polsku, ze źródłami)
 CZĘŚĆ B: SCENARIUSZE (po angielsku, uwagi po polsku)
-CZĘŚĆ C: BRAKI W BRIEFIE I PYTANIA (po polsku)
+CZĘŚĆ C: BRAKI W BRIEFIE I PYTANIA (po polsku): osobno lista pytań do klienta i lista faktów bez potwierdzenia
 <!-- koniec -->
 
 ## ChatGPT: recenzja i własne warianty
@@ -111,7 +114,7 @@ ROLA: jesteś autorem. Dostajesz swoją pierwszą wersję i recenzję. Oddajesz 
 UKŁAD ODPOWIEDZI
 CZĘŚĆ A: SCENARIUSZE KOŃCOWE (po angielsku, uwagi po polsku)
 CZĘŚĆ B: ODPOWIEDŹ NA RECENZJĘ (po polsku, punkt po punkcie)
-CZĘŚĆ C: CO MA SPRAWDZIĆ CZŁOWIEK (po polsku: fakty do potwierdzenia, braki w briefie)
+CZĘŚĆ C: CO MA SPRAWDZIĆ CZŁOWIEK (po polsku: osobno pytania do klienta i fakty bez potwierdzenia, braki w briefie)
 <!-- koniec -->
 
 ## Grok: materiały dodatkowe (b-roll) po akceptacji scenariusza

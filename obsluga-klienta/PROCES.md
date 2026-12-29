@@ -71,6 +71,18 @@ Od drugiego miesiąca: etapy 13–14 i 17–21, bez pilota. Posty i karuzele rus
 - 48 godzin obowiązuje, gdy klient zrobi swoje zgodnie z wytycznymi (poprawne nagranie, zdjęcia, zgoda). Czas, w którym czekamy na klienta, liczymy osobno.
 - Pozostałe czasy etapów ustalamy po pierwszym kliencie pilotażu.
 
+### Tempo: nie za szybko (ustalone z Markiem 29.12)
+
+Klient ma widzieć staranną pracę, nie automat. Pracę wykonujemy od razu, ale wysyłkę wstrzymujemy.
+
+- **Każdy efekt pracy** (wersje klona, scenariusze, pierwszy film, kolejne filmy) wychodzi nie wcześniej niż 24 godziny po zdarzeniu, które go uruchomiło: zakupie, nagraniu, akceptacji klona, akceptacji scenariuszy, akceptacji poprzedniego filmu.
+- **Scenariusze** nie wcześniej niż 24 godziny po zakupie, także u klienta, który ma już gotowego klona.
+- **Pierwszy film** nie wcześniej niż 24 godziny po akceptacji klona i scenariuszy.
+- **Najwyżej jeden efekt pracy na dobę.** Nie wysyłamy kilku materiałów w odstępie godziny czy dwóch.
+- **Wyjątki, które idą od razu:** powitanie, potwierdzenia („got it, thank you”), odpowiedzi na pytania, link ze zgodą o umówionej porze, przypomnienia.
+- Gotowy materiał czeka w kolejce wysyłek z wyznaczoną porą, w godzinach dziennych klienta. Górna granica zostaje: 48 godzin, gdy klient zrobił swoje.
+- Poprawki po uwagach klienta: tempo do ustalenia z Markiem (propozycja: nie wcześniej niż po kilku godzinach, ale tego samego albo następnego dnia).
+
 ## Zdjęcia: trzy drogi
 
 Na ekranie zdjęć po nagraniu klient wybiera jedną z trzech opcji, zapisaną w karcie:

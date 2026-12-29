@@ -33,6 +33,7 @@ Oba scenariusze czytają instrukcję z magazynu 314665 (moduł „Instrukcja dla
 Pola zamienne i dodatkowe:
 
 - `brief_text`: treść briefu wprost. Gdy jest, plik z Dysku nie jest potrzebny.
+- `profile_text`: treść profilu klienta wprost. Gdy jest, plik `profil.md` z Dysku nie jest czytany.
 - `scripts_folder_id`: id folderu `05_Scripts`. Gdy jest, scenariusz nie szuka go w folderze klienta.
 - `branza`: „Real Estate" albo „Home Services". `liczba_scenariuszy` domyślnie 8.
 - `test: true`: powiadomienia nie idą na Telegram, tylko na adres testowy (postman-echo). Reszta działa normalnie.
@@ -44,13 +45,20 @@ Z `brief_text` i `scripts_folder_id` ścieżka A działa bez połączenia Google
 1. Ustawienia (moduł 2): modele `grok-4.7` i `gpt-6.2-sol`, limity odpowiedzi 12 000 i 8 000 tokenów, limit 4 500 słów w poleceniu, Telegram. Zmiana modelu albo limitu to jedno pole w tym module.
 2. Instrukcja z magazynu danych.
 3. Brief i folder: ze zlecenia albo z Dysku (szuka `05_Scripts` w folderze klienta, pobiera `brief.md`). Gdy brak briefu albo folderu: powiadomienie i koniec, żaden model nie jest wywoływany.
-4. Grok, runda 1: research z wyszukiwaniem na żywo (narzędzia `web_search` i `x_search`) i pierwsza wersja.
-5. ChatGPT: recenzja i własne warianty.
-6. Grok, runda 2: wersja poprawiona z odpowiedzią na każdą uwagę (tylko `web_search`, do potwierdzania faktów).
-7. Zapis dwóch Dokumentów Google w `05_Scripts`: „Scenariusze – klient – data" i „Wymiana Grok–ChatGPT – klient – data" (trzy wypowiedzi, modele, koszt Groka podany przez API, tokeny ChatGPT).
-8. Telegram do Marka z linkami do obu plików.
+4. Profil klienta: pole `profile_text` ze zlecenia, a gdy go nie ma, plik `profil.md` z folderu klienta (obok `brief.md`). Profil jest dołączany do briefu w każdym z trzech wywołań jako sekcja „PROFIL KLIENTA". Gdy nie ma ani pola, ani pliku, modele dostają „(brak profilu)" i pracują na samym briefie; to nie jest błąd.
+5. Grok, runda 1: research z wyszukiwaniem na żywo (narzędzia `web_search` i `x_search`) i pierwsza wersja.
+6. ChatGPT: recenzja i własne warianty, w tym sprawdzenie, czy każdy fakt ma źródło.
+7. Grok, runda 2: wersja poprawiona z odpowiedzią na każdą uwagę (tylko `web_search`, do potwierdzania faktów).
+8. Zapis dwóch Dokumentów Google w `05_Scripts`: „Scenariusze – klient – data" i „Wymiana Grok–ChatGPT – klient – data" (trzy wypowiedzi, modele, koszt Groka podany przez API, tokeny ChatGPT).
+9. Telegram do Marka z linkami do obu plików.
 
-Dwie rundy, trzy wywołania, bez pętli.
+Dwie rundy, trzy wywołania, bez pętli: trzeciej rundy poprawek scenariusz nie potrafi uruchomić.
+
+### Profil klienta (`profil.md`)
+
+Stały plik tekstowy w folderze klienta, obok `brief.md`. Nazwa dokładnie `profil.md`. Co w nim trzymać: ton i sposób mówienia, tematy, które klient lubi, czego klient nie chce (tematy, sformułowania), tematy już nagrane, uwagi klienta do poprzednich filmów. Uzupełnia się go po każdej serii. Instrukcja dla modeli mówi, że profil jest wiążący na równi z briefem, a przy różnicy wygrywa profil.
+
+Odczyt pliku z Dysku wymaga połączenia Google Drive; do czasu jego założenia działa tylko pole `profile_text`.
 
 ### Błędy
 
@@ -105,6 +113,7 @@ Sprawdzone 2026-12-29 (kopia A z zaślepkami zamiast modeli oraz prawdziwe A i B
 - A, pełny przebieg: dwa Dokumenty Google w folderze, powiadomienie z linkami;
 - A, model nie odpowiedział: plik „PRZERWANE…", powiadomienie, zatrzymanie;
 - A, pusta odpowiedź modelu: wpis „BRAK TEKSTU…";
+- A, profil klienta (sam moduł, na podstawionych danych): pole `profile_text`, plik znaleziony na Dysku, brak profilu. Pełnego przebiegu z profilem nie puszczałem;
 - A w prawdziwym scenariuszu bez połączenia xAI: kończy się powiadomieniem „Grok nie odpowiedział", bez błędu scenariusza;
 - B, pełny przebieg z gotową odpowiedzią: odpowiedź w znacznikach ```json jest czyszczona, tabela i lista powstają, pozycje bez pliku mają „do pobrania ręcznie";
 - B, pobranie pliku z adresu (moduł pobierania) i rozpoznanie typu pliku;
@@ -114,7 +123,7 @@ Niesprawdzone, bo brak połączeń:
 
 - prawdziwe wywołania Groka i ChatGPT (nazwy modeli, format odpowiedzi na żywo, wyszukiwanie);
 - czas odpowiedzi: research z wyszukiwaniem może trwać kilka minut, a moduły wywołań API w Make mają limit czasu. Jeśli runda 1 będzie się urywać, pierwszym krokiem jest mniejsza liczba scenariuszy w zleceniu albo tańszy, szybszy model w module 2;
-- wszystko, co idzie przez aplikację Google Drive: szukanie `05_Scripts` i `06_Production`, pobranie `brief.md`, zakładanie folderów, zapis plików b-roll;
+- wszystko, co idzie przez aplikację Google Drive: szukanie `05_Scripts` i `06_Production`, pobranie `brief.md` i `profil.md`, zakładanie folderów, zapis plików b-roll;
 - limit wielkości pliku w Make przy dużych wideo (za duży plik trafi na listę jako „do pobrania ręcznie");
 - prawdziwa wysyłka na Telegram z tych scenariuszy (adres i czat są te same co w działających scenariuszach AIMP).
 
@@ -128,7 +137,7 @@ Po testach: dokumenty testowe i folder testowy usunięte, scenariusz testowy usu
 2. **OpenAI.** Klucz: `https://platform.openai.com/settings/organization/api-keys` → Create new secret key (konto wymaga doładowania, minimum 5 USD). W Make: Connections → Add → „OpenAI (ChatGPT, Sora, DALL-E, Whisper)" → pole „API Key" (pole „Organization ID" może zostać puste).
 3. **Google Drive.** W Make: Connections → Add → „Google Drive" → logowanie kontem, na którym jest „Client Uploads". Dla kont @gmail.com Make może zażądać własnego klienta OAuth z Google Cloud (pola Client ID i Client Secret); wtedy trzeba przejść instrukcję Make „Connect Google services using a custom OAuth client". Niepotwierdzone, okaże się przy zakładaniu.
 4. Podpiąć połączenia w modułach (albo poprosić o to sesję Claude, która zrobi to jednym poleceniem po id połączeń):
-   - A: Dysk w modułach 6 i 7, xAI w 11 i 17, OpenAI w 14;
+   - A: Dysk w modułach 6, 7, 51 i 53, xAI w 11 i 17, OpenAI w 14;
    - B: Dysk w 4, 7, 9, 11, 13, 21, xAI w 16.
 5. Włączyć oba scenariusze i puścić jedno zlecenie z `"test": true` i folderem testowym.
 

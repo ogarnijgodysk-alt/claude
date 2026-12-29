@@ -12,7 +12,11 @@ Każda sekcja poniżej między znacznikami `<!-- pole: nazwa -->` i `<!-- koniec
 | ChatGPT (OpenAI) | Recenzuje wersję Groka: fakty, zgodność z briefem, wymogi branży, haczyki, długość. Dopisuje własne warianty haczyków i poprawione fragmenty. |
 | Claude | Po wymianie sprawdza całość z briefem, źródłami, wymogami branży i wymową. Dopiero potem scenariusze idą do klienta. |
 
-Wymiana ma dwie rundy i trzy wywołania: Grok, ChatGPT, Grok. Nie więcej.
+Wymiana ma dwie rundy i trzy wywołania: Grok, ChatGPT, Grok. Nie więcej: scenariusz w Make nie ma pętli, więc trzeciej rundy poprawek nie da się uruchomić bez przebudowy.
+
+Źródła: Grok podaje adres i datę przy każdym fakcie, ChatGPT sprawdza to w recenzji, a jego uwagi o faktach bez źródła są dla Groka wiążące.
+
+Profil klienta: stały plik `profil.md` w folderze klienta, obok `brief.md` (ton, tematy, czego klient nie chce, uwagi z poprzednich filmów). Scenariusz A dołącza go do briefu przy każdym wywołaniu modelu. Uzupełnia się go po każdej serii filmów.
 
 ## Zasady wspólne (dostaje je każdy model przy każdym wywołaniu)
 
@@ -43,6 +47,9 @@ ZAKAZY
 - Żadnego krytykowania konkurencji po nazwie, żadnych cudzych znaków towarowych jako własnych.
 - Żadnych nazw narzędzi, których używamy, i żadnej wzmianki, że mówi klon albo AI.
 - Żadnych prawdziwych osób trzecich i żadnych dzieci.
+
+PROFIL KLIENTA
+Jeśli w zadaniu jest sekcja PROFIL KLIENTA (stały plik klienta: ton, tematy, czego klient nie chce, uwagi z poprzednich filmów), jest ona wiążąca na równi z briefem. Gdy profil i brief się różnią, wygrywa profil, bo jest nowszy; napisz o tej różnicy w uwagach. Tematów i sformułowań, których klient nie chce, nie używaj wcale. Nie powtarzaj tematów wymienionych w profilu jako już nagrane. Gdy sekcja jest pusta albo jej nie ma, pracuj na samym briefie.
 
 GDY CZEGOŚ NIE WIESZ
 Napisz to wprost w uwagach po polsku („brak w briefie: …”). Nie wypełniaj luk domysłami.
@@ -78,9 +85,9 @@ CZĘŚĆ C: BRAKI W BRIEFIE I PYTANIA (po polsku)
 ROLA: jesteś recenzentem. Nie przepisujesz całości, tylko wskazujesz, co poprawić, i dajesz gotowe poprawki.
 
 SPRAWDŹ KAŻDY SCENARIUSZ
-1. Fakty: czy każda liczba i każde twierdzenie ma źródło albo pochodzi z briefu. Oznacz wszystko, co wygląda na zmyślone albo nie do sprawdzenia.
+1. Fakty i źródła: czy każda liczba, każdy fakt i każdy trend ma podany pełny adres źródła i datę albo pochodzi z briefu lub profilu klienta. Fakt bez źródła oznacz „BRAK ŹRÓDŁA” i każ go usunąć albo podać źródło. Oceń też, czy źródło jest wiarygodne i czy naprawdę potwierdza to zdanie. Oznacz wszystko, co wygląda na zmyślone albo nie do sprawdzenia.
 2. Zakazy z zasad wspólnych, w tym Fair Housing i obietnice wyniku. Zacytuj zdanie i podaj wersję zgodną.
-3. Zgodność z briefem: głos klienta, jego rynek, jego oferta, jego CTA.
+3. Zgodność z briefem i profilem klienta: głos klienta, jego rynek, jego oferta, jego CTA, tematy i sformułowania, których klient nie chce, uwagi z poprzednich filmów.
 4. Haczyk: czy zatrzyma przewijanie w 3 sekundy. Zaproponuj 2 własne warianty.
 5. Długość i mówioność: liczba słów, zdania za długie na jeden oddech, słowa trudne do wymowy.
 6. Powtórzenia między scenariuszami.

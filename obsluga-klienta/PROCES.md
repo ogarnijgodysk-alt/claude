@@ -81,7 +81,7 @@ Klient ma widzieć staranną pracę, nie automat. Pracę wykonujemy od razu, ale
 - **Najwyżej jeden efekt pracy na dobę.** Nie wysyłamy kilku materiałów w odstępie godziny czy dwóch.
 - **Wyjątki, które idą od razu:** powitanie, potwierdzenia („got it, thank you”), odpowiedzi na pytania, link ze zgodą o umówionej porze, przypomnienia.
 - Gotowy materiał czeka w kolejce wysyłek z wyznaczoną porą, w godzinach dziennych klienta. Górna granica zostaje: 48 godzin, gdy klient zrobił swoje.
-- Poprawki po uwagach klienta: tempo do ustalenia z Markiem (propozycja: nie wcześniej niż po kilku godzinach, ale tego samego albo następnego dnia).
+- **Poprawki po uwagach klienta:** poprawiona wersja wychodzi nie wcześniej niż 12 godzin po uwagach i najpóźniej po 24 godzinach. (Tak zapisałem słowa Marka „12 godzin, co najmniej 24”; do potwierdzenia.)
 
 ## Zdjęcia: trzy drogi
 

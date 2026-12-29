@@ -78,7 +78,8 @@ Klient ma widzieć staranną pracę, nie automat. Pracę wykonujemy od razu, ale
 - **Każdy efekt pracy** (wersje klona, scenariusze, pierwszy film, kolejne filmy) wychodzi nie wcześniej niż 24 godziny po zdarzeniu, które go uruchomiło: zakupie, nagraniu, akceptacji klona, akceptacji scenariuszy, akceptacji poprzedniego filmu.
 - **Scenariusze** nie wcześniej niż 24 godziny po zakupie, także u klienta, który ma już gotowego klona.
 - **Pierwszy film** nie wcześniej niż 24 godziny po akceptacji klona i scenariuszy.
-- **Najwyżej jeden efekt pracy na dobę.** Nie wysyłamy kilku materiałów w odstępie godziny czy dwóch.
+- **Najwyżej jedna wysyłka efektów pracy na dobę.** Jedna wysyłka może zawierać kilka filmów naraz (paczkę); nie wysyłamy natomiast kilku osobnych wysyłek w odstępie godziny czy dwóch.
+- **Paczka kolejnych filmów** (zwykle 3, przy pakiecie 4 filmów): wychodzi jedną wysyłką około 48 godzin po akceptacji pierwszego filmu, nie wcześniej. Klient akceptuje każdy film z paczki osobno na swojej stronie.
 - **Wyjątki, które idą od razu:** powitanie, potwierdzenia („got it, thank you”), odpowiedzi na pytania, link ze zgodą o umówionej porze, przypomnienia.
 - Gotowy materiał czeka w kolejce wysyłek z wyznaczoną porą, w godzinach dziennych klienta. Górna granica zostaje: 48 godzin, gdy klient zrobił swoje.
 - **Poprawki po uwagach klienta:** poprawiona wersja wychodzi nie wcześniej niż 12 godzin po uwagach i najpóźniej po 24 godzinach. (Tak zapisałem słowa Marka „12 godzin, co najmniej 24”; do potwierdzenia.)

@@ -11,10 +11,10 @@ Ten plik opisuje tylko odbiór. Wysyłka SMS-ów nie jest tu zbudowana.
 | Scenariusz Make | „Obsługa klienta – Quo: SMS przychodzące na numer Marka → kolejka + Telegram", id `9474530`, https://eu1.make.com/2175967/scenarios/9474530 |
 | Magazyn danych (kolejka) | „Obsługa klienta – kolejka SMS (Marek)", id `308956` |
 | Struktura danych magazynu | id `780274` |
-| Webhook Quo w Make | id `4374656` (zdarzenie `message.received`, zasób `PNNaZxlIny`) |
+| Webhook Quo w Make | id `4379767` (zdarzenie `message.received`). Quo wysyła na niego wiadomości z obu numerów, odsiewa je filtr w scenariuszu |
 | Make | strefa eu1, organizacja `8414882`, zespół `2175967` |
 | Połączenie Quo w Make | `13912656` („Quo – rozmowy Michała", wspólne dla całego obszaru roboczego Quo) |
-| Telegram | ten sam bot i czat co w scenariuszach „Lejek – …" (czat `5272116036`) |
+| Telegram | ten sam bot i czat co w scenariuszach „Lejek – …" (bot `aimp_leads_bot`, czat `5272116036`, konto `m1ch4_l`) |
 
 ## Co robi scenariusz
 
@@ -45,14 +45,14 @@ Wykrywanie STOP jest celowo szerokie (szuka ciągu „stop" w dowolnym miejscu, 
 | `etap` | etap klienta (kolumna N) w chwili odebrania |
 | `typ` | `zwykla`, `STOP` albo `nieznany` |
 | `status` | `nowa` albo `obsłużona` |
-| `link_rozmowy` | link do rozmowy w Quo |
-| `id_rozmowy` | id rozmowy w Quo |
+| `link_rozmowy` | link do rozmowy w Quo (pole `deepLink` z Quo) |
+| `id_rozmowy` | zwykle puste: Quo nie podaje id rozmowy osobno, jest ono w linku |
 | `obsluzona_kiedy` | kiedy oznaczono jako obsłużoną (ISO, UTC) |
 | `notatka` | co zrobiono z wiadomością |
 
 ## Jak sesja Claude czyta nowe wiadomości
 
-Narzędzia łącznika Make (MCP):
+Narzędzia łącznika Make (MCP, nazwy `mcp__Make__…`):
 
 1. `data_store_record_list` z `dataStoreId: 308956`. Zwraca po 50 rekordów, od najstarszego, bez filtrowania. Pierwsze wywołanie podaje `total`; gdy jest ich więcej niż 50, kolejne strony przez `offset`.
 2. Z wyniku wybierz rekordy ze `status = "nowa"`. Sesja klienta bierze tylko te, w których `numer` albo `klient` należy do jej klienta.
@@ -84,6 +84,12 @@ Do tego czasu Marek dostaje każdą wiadomość od razu na Telegram i może sam 
 ## Ograniczenia i rzeczy niesprawdzone
 
 - Dopasowanie klienta działa po ostatnich 10 cyfrach numeru. Numery spoza USA/Kanady o innej długości też się dopasują, o ile w kolumnie D jest ten sam ciąg cyfr bez spacji i myślników. Numer wpisany w „Klienci" ze spacjami lub nawiasami się nie dopasuje i wiadomość przyjdzie jako „nieznany".
-- Link do rozmowy ma postać `https://my.quo.com/inbox/PNNaZxlIny/c/<id rozmowy>`. Format do potwierdzenia przy pierwszym prawdziwym SMS-ie.
+- Powiadomienia idą na czat Telegrama konta `m1ch4_l` (ten z lejka). Jeśli Marek ma je dostawać u siebie, trzeba podać id jego czatu z botem `aimp_leads_bot` i zmienić zmienną `tg_chat` w module 2.
+- Harmonogram scenariusza musi być „natychmiast" (`immediately`). Przy ustawieniu „co 15 minut" wiadomości stoją w kolejce webhooka i schodzą po jednej.
+- Quo podaje treść w polu `text`, a nie `body`, jak opisuje to moduł w Make. Scenariusz czyta oba.
 - Token bota Telegrama jest wpisany w scenariuszu tak samo jak w scenariuszach „Lejek – …".
 - Wyrażenia regularne w formułach Make nie działają przy zapisie przez łącznik (scenariusz nie startuje albo wzorzec jest ignorowany). Formuły w tym scenariuszu ich nie używają i tak ma zostać.
+
+## Test z 29.12.2026
+
+Marek wysłał SMS „Test odp" z +13322415600 na +13322918628. Wiadomość przeszła cały scenariusz: rekord w magazynie (typ `nieznany`, status `nowa`, poprawny link do rozmowy) i powiadomienie na Telegram (odpowiedź 200). Cztery wiadomości przychodzące w tym czasie na numer Michała zostały odrzucone przez filtr. Rekord testowy usunięto z magazynu. Po teście wymieniono webhook na `4379767` i ustawiono harmonogram „natychmiast"; natychmiastowe uruchomienie na nowym webhooku wymaga jeszcze jednego SMS-a kontrolnego.

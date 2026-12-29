@@ -112,6 +112,8 @@ Ustalone z Markiem 28.12. Uzupełnia etapy 13–21.
 
 **Materiały dodatkowe (b-roll): dopiero po akceptacji scenariuszy.** Grok nie szuka materiałów do scenariuszy, których klient jeszcze nie zaakceptował. Po akceptacji dla każdego scenariusza wyszukuje ujęcia i zdjęcia, a pliki trafiają do folderu klienta `06_Production/<nr scenariusza>/broll/` razem z listą: co to jest, skąd pochodzi, do której sceny. Bierzemy tylko materiały, do których mamy prawo (stock z licencją, materiały klienta, własne generacje); przy każdym pliku zapisujemy źródło. Ujęcia z wizerunkiem klienta powstają na koncie HeyGen z jego klonem.
 
+**Uwagi klienta: dwie drogi, jedno miejsce.** Klient może dać uwagi do filmu na stronie „Your videos” (akceptacja, prośba o zmiany, uwagi do momentu) albo zwykłym SMS-em. Obie drogi trafiają do karty klienta jako jedna lista uwag do danego filmu. Uwagę z SMS-a przypisujemy do filmu, który klient ostatnio dostał; gdy nie wiadomo, którego filmu dotyczy, dopytujemy jednym SMS-em. Akceptacja SMS-em („looks great, approved”) liczy się tak samo jak kliknięcie na stronie i zapisujemy jej treść w karcie. Po naniesieniu poprawek klient dostaje SMS z linkiem do nowej wersji.
+
 **Jak klient ogląda filmy do akceptacji:** film z folderu klienta na Dysku wysyłamy przez Metricool na kanał YouTube marki „AI MODELS PARTNERS” jako niepubliczny (unlisted), link trafia na stronę klienta „Your videos”, a klient dostaje SMS z linkiem do tej strony. Nie wysyłamy gołego linku do YouTube'a, bo akceptacja i uwagi mają wracać przez stronę. Do czasu wdrożenia obsługi YouTube'a na stronie: plik MP4 w WordPressie.
 
 **Posty karuzelowe:** osobna ścieżka, do zaprojektowania po pilotażu. Nie wchodzą w ten przebieg.

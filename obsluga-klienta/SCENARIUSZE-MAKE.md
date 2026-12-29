@@ -42,7 +42,7 @@ Z `brief_text` i `scripts_folder_id` ścieżka A działa bez połączenia Google
 
 ### Przebieg
 
-1. Ustawienia (moduł 2): modele `grok-4.7` i `gpt-6.2-sol`, limity odpowiedzi 12 000 i 8 000 tokenów, limit 4 500 słów w poleceniu, Telegram. Zmiana modelu albo limitu to jedno pole w tym module.
+1. Ustawienia (moduł 2): modele `grok-4.3` i `gpt-6.2-sol`, limity odpowiedzi 12 000 i 8 000 tokenów, limit 4 500 słów w poleceniu, Telegram. Zmiana modelu albo limitu to jedno pole w tym module.
 2. Instrukcja z magazynu danych.
 3. Brief i folder: ze zlecenia albo z Dysku (szuka `05_Scripts` w folderze klienta, pobiera `brief.md`). Gdy brak briefu albo folderu: powiadomienie i koniec, żaden model nie jest wywoływany.
 4. Profil klienta: pole `profile_text` ze zlecenia, a gdy go nie ma, plik `profil.md` z folderu klienta (obok `brief.md`). Profil jest dołączany do briefu w każdym z trzech wywołań jako sekcja „PROFIL KLIENTA". Gdy nie ma ani pola, ani pliku, modele dostają „(brak profilu)" i pracują na samym briefie; to nie jest błąd.
@@ -127,9 +127,24 @@ Niesprawdzone, bo brak połączeń:
 - limit wielkości pliku w Make przy dużych wideo (za duży plik trafi na listę jako „do pobrania ręcznie");
 - prawdziwa wysyłka na Telegram z tych scenariuszy (adres i czat są te same co w działających scenariuszach AIMP).
 
-Nazwy modeli (`grok-4.7`, `gpt-6.2-sol`) pochodzą z oficjalnych przykładów SDK, bez potwierdzenia wywołaniem. Jeśli API odrzuci nazwę, poprawia się ją w module 2.
+Nazwy modeli są wybrane z list zwróconych przez oba konta (`/v1/models`) 2026-12-29. Zmienia się je w module 2.
 
 Po testach: dokumenty testowe i folder testowy usunięte, scenariusz testowy usunięty. Żaden istniejący scenariusz Make nie był zmieniany.
+
+## Test z prawdziwymi modelami (2026-12-29)
+
+Połączenia podpięte: xAI 14421019 (A: moduły 11 i 17, B: moduł 16), OpenAI 14420792 (A: moduł 14). Google Drive nadal brak.
+
+**A: przeszedł w całości.** Zmyślony klient, brief i profil w zleceniu, 2 scenariusze, tryb `test`. Czas 89 s (Grok runda 1: 30 s, ChatGPT: 31 s, Grok runda 2: 19 s). Koszt Groka wg API: 0,039 + 0,011 = 0,050 USD (`grok-4.3`). ChatGPT (`gpt-6.2-sol`): 3402 tokeny wejścia, 2623 wyjścia; API OpenAI nie podaje kwoty. Powstały dwa Dokumenty Google w folderze testowym, powiadomienie poszło na adres testowy. Profil zadziałał: haczyki są pytaniami, tematy nagrane nie wróciły. Recenzja wskazała dwa punkty researchu bez źródła i trzy zdania scenariuszy bez pokrycia; Grok je usunął. Adresów źródeł podanych przez Groka nikt nie otwierał.
+
+**B: nie przeszedł, i był drogi.** Jeden scenariusz, model `grok-4.7`. Wywołanie trwało 294 s i kosztowało 1,73 USD, a lista wyszła pusta. Dwie przyczyny:
+
+- `grok-4.7` domyślnie rozumuje na poziomie „high" i wykonał wiele wyszukiwań; stąd czas i koszt. Model w B zmieniony na `grok-4.3` (w A ten model z wyszukiwaniem kosztował 0,04 USD za rundę). Skutek dla B niesprawdzony;
+- Grok przed wyszukiwaniem wysłał krótką wiadomość wstępną, a scenariusz brał pierwszą wiadomość z odpowiedzi zamiast ostatniej. Poprawione w A (moduły 12, 15, 18) i B (moduł 17), sprawdzone na podstawionej odpowiedzi z dwiema wiadomościami.
+
+Po poprawkach B nie był puszczany ponownie (decyzja o kolejnym płatnym przebiegu należy do Marka). Bez połączenia Google Drive B i tak nie zapisze plików, tylko listę z adnotacją „do pobrania ręcznie".
+
+Stan: A włączony (uruchamia go tylko webhook), B wyłączony. Dokumenty testowe zostały w folderze „TEST – Obsługa scenariusze Make (do wglądu Marka)" na Dysku.
 
 ## Co musi zrobić Marek
 
@@ -145,7 +160,7 @@ Kluczy nie wklejać do rozmowy ani do repozytorium, tylko w okno połączenia w 
 
 ## Koszt
 
-Rzetelnej kwoty ze źródłem nie ma: cenników nie dało się otworzyć z tej sesji, a ceny z wyników wyszukiwania są sprzeczne. Rząd wielkości dla zestawu 8 scenariuszy to mniej więcej 0,5–2 USD (trzy wywołania plus wyszukiwanie), bez gwarancji. Prawdziwy koszt Groka API podaje w każdej odpowiedzi i scenariusz zapisuje go w pliku wymiany oraz w powiadomieniu; po pierwszym zleceniu będzie znany dokładnie. Zużycie ChatGPT jest zapisywane w tokenach.
+Zmierzone w teście: 2 scenariusze w ścieżce A to 0,05 USD po stronie Groka (`grok-4.3`) plus około 3,4 tys. tokenów wejścia i 2,6 tys. wyjścia w ChatGPT. Jedno wywołanie B na `grok-4.7` kosztowało 1,73 USD, dlatego droższych modeli Groka nie należy ustawiać bez próby na jednym scenariuszu. Poniższy szacunek sprzed testu zostaje dla porządku. Rzetelnej kwoty ze źródłem nie ma: cenników nie dało się otworzyć z tej sesji, a ceny z wyników wyszukiwania są sprzeczne. Rząd wielkości dla zestawu 8 scenariuszy to mniej więcej 0,5–2 USD (trzy wywołania plus wyszukiwanie), bez gwarancji. Prawdziwy koszt Groka API podaje w każdej odpowiedzi i scenariusz zapisuje go w pliku wymiany oraz w powiadomieniu; po pierwszym zleceniu będzie znany dokładnie. Zużycie ChatGPT jest zapisywane w tokenach.
 
 ## Możliwe ulepszenie b-roll
 

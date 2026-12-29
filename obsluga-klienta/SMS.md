@@ -1,6 +1,6 @@
 # SMS-y do klienta: szablony
 
-Status: projekt do akceptacji Marka. Żaden z tych SMS-ów nie został jeszcze wysłany.
+Status: szablony 1 i 2 zatwierdzone przez Marka 29.12. Pozostałe to projekt do akceptacji. Żaden z tych SMS-ów nie został jeszcze wysłany.
 
 Zasady:
 
@@ -16,7 +16,7 @@ Zasady:
 
 > Hi {imie}, welcome aboard! Mark from our team will guide you through the next steps. He'll text you from {numer_marka}, so please save his number.
 
-## 1. Powitanie (bez linku)
+## 1. Powitanie (bez linku) — ZATWIERDZONY
 
 > Hi {imie}, Mark here from AI Models Partners. I'll be your contact for building your AI clone and getting your videos out. I have your first step ready. Just text me back so I know this reached you, and I'll send it right over. Reply STOP to opt out.
 
@@ -28,7 +28,7 @@ Każda odpowiedź klienta się liczy („ok", „got it", emoji), nie tylko konk
 
 Po drugim braku odpowiedzi nie piszemy trzeci raz: zadanie dla Michała, żeby zadzwonił.
 
-## 2. Link do nagrania (po odpowiedzi klienta)
+## 2. Link do nagrania (po odpowiedzi klienta) — ZATWIERDZONY
 
 > Thanks {imie}! First step is a short recording, about 10 minutes. Find a quiet spot with good light: {link}
 

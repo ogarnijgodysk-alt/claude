@@ -108,6 +108,10 @@ Ustalone z Markiem 28.12. Uzupełnia etapy 13–21.
 
 „Norma” nie ma jeszcze liczby. W pilotażu ocenia ją Marek; po pierwszych klientach ustalimy próg z danych.
 
+**Scenariusze: kto je pisze.** Grok robi research i pierwszą wersję, ChatGPT recenzuje, Grok poprawia (dwie rundy), Claude sprawdza zgodność z briefem, źródła, wymogi branży i wymowę. Docelowo wymianę prowadzi scenariusz w Make przez API obu modeli, uruchamiany zmianą etapu w karcie; stała instrukcja dla modeli leży w repozytorium. Do czasu zbudowania: po staremu, ręcznie.
+
+**Materiały dodatkowe (b-roll): dopiero po akceptacji scenariuszy.** Grok nie szuka materiałów do scenariuszy, których klient jeszcze nie zaakceptował. Po akceptacji dla każdego scenariusza wyszukuje ujęcia i zdjęcia, a pliki trafiają do folderu klienta `06_Production/<nr scenariusza>/broll/` razem z listą: co to jest, skąd pochodzi, do której sceny. Bierzemy tylko materiały, do których mamy prawo (stock z licencją, materiały klienta, własne generacje); przy każdym pliku zapisujemy źródło. Ujęcia z wizerunkiem klienta powstają na koncie HeyGen z jego klonem.
+
 **Jak klient ogląda filmy do akceptacji:** film z folderu klienta na Dysku wysyłamy przez Metricool na kanał YouTube marki „AI MODELS PARTNERS” jako niepubliczny (unlisted), link trafia na stronę klienta „Your videos”, a klient dostaje SMS z linkiem do tej strony. Nie wysyłamy gołego linku do YouTube'a, bo akceptacja i uwagi mają wracać przez stronę. Do czasu wdrożenia obsługi YouTube'a na stronie: plik MP4 w WordPressie.
 
 **Posty karuzelowe:** osobna ścieżka, do zaprojektowania po pilotażu. Nie wchodzą w ten przebieg.

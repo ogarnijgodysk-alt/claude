@@ -97,6 +97,8 @@ Docelowo: stały link na naszej stronie, który tworzy świeży link HeyGena w c
 
 ## Od scenariuszy do publikacji: kolejność i punkty kontrolne
 
+Automat w Make dla wymiany Grok–ChatGPT i dla b-roll: `SCENARIUSZE-MAKE.md`. Instrukcja dla modeli: `SCENARIUSZE-INSTRUKCJA.md`.
+
 Ustalone z Markiem 28.12. Uzupełnia etapy 13–21.
 
 1. **Scenariusze** idą do klienta po akceptacji klona. Klient akceptuje albo daje uwagi; uwagi nanosimy i wysyłamy ponownie.

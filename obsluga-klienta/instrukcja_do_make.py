@@ -9,7 +9,7 @@ import pathlib
 import re
 import sys
 
-POLA = ["wspolna", "grok_1", "chatgpt", "grok_2", "broll"]
+POLA = ["wspolna", "grok_1", "chatgpt", "grok_2", "chatgpt_2", "broll"]
 
 plik = pathlib.Path(__file__).with_name("SCENARIUSZE-INSTRUKCJA.md")
 tekst = plik.read_text(encoding="utf-8")

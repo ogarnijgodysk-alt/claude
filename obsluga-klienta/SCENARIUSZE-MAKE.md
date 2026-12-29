@@ -185,3 +185,15 @@ Ocena treści:
 - Źródła z researchu to nazwy domen bez pełnych adresów; nikt ich nie otwierał.
 
 Wniosek: dwie rundy nie gwarantują, że Grok wykona recenzję. Wynik wymaga sprawdzenia z briefem przed wysyłką do klienta (to i tak jest następny krok w procesie). Do rozważenia: twardsze polecenie w `grok_2` albo oddanie ostatniego słowa ChatGPT; każda taka zmiana to kolejny płatny przebieg testowy.
+
+## Czwarty krok: ChatGPT z ostatnim słowem (2026-12-29, późny wieczór)
+
+Decyzja Marka po przebiegu dla Danny'ego: ostatnie słowo ma ChatGPT. W scenariuszu A po poprawce Groka doszły moduły 55–58:
+
+- 55: zapytanie (brief, profil, recenzja ChatGPT, wersja poprawiona Groka) z polem instrukcji `chatgpt_2`;
+- 56: wywołanie OpenAI (połączenie 14420792, ten sam model co recenzja); przy błędzie scenariusz idzie dalej;
+- 58: tekst wersji końcowej. Gdy ChatGPT nic nie odda, do dokumentu trafia wersja Groka z wyraźnym ostrzeżeniem w nagłówku.
+
+Dokument „Scenariusze" zawiera teraz wersję końcową ChatGPT, a „Wymiana" wszystkie cztery kroki. Magazyn danych ma nowe pole `chatgpt_2` (redaktor sam nanosi niewykonane poprawki, usuwa z tekstu mówionego fakty bez źródła i deklaracje klienta, liczy słowa, wypisuje listę zmian i pytania do klienta).
+
+Stan: zbudowane, **nieprzetestowane**. Przebieg sprawdzający na briefie Danny'ego nie został uruchomiony. Koszt jednego zlecenia wzrośnie o jedno wywołanie OpenAI, a czas o około 45 s (szacunek z czasu recenzji).

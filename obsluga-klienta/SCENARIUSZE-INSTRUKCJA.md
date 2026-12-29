@@ -9,10 +9,10 @@ Każda sekcja poniżej między znacznikami `<!-- pole: nazwa -->` i `<!-- koniec
 | Model | Rola |
 |---|---|
 | Grok (xAI) | Szuka w sieci i na X, o czym teraz mówi rynek klienta, i pisze pierwszą wersję scenariuszy. Potem poprawia ją po recenzji. Po akceptacji klienta szuka materiałów dodatkowych (b-roll). |
-| ChatGPT (OpenAI) | Recenzuje wersję Groka: fakty, zgodność z briefem, wymogi branży, haczyki, długość. Dopisuje własne warianty haczyków i poprawione fragmenty. |
+| ChatGPT (OpenAI) | Recenzuje wersję Groka: fakty, zgodność z briefem, wymogi branży, haczyki, długość. Dopisuje własne warianty haczyków i poprawione fragmenty. Na końcu ma ostatnie słowo: sam nanosi niewykonane poprawki i oddaje wersję końcową. |
 | Claude | Po wymianie sprawdza całość z briefem, źródłami, wymogami branży i wymową. Dopiero potem scenariusze idą do klienta. |
 
-Wymiana ma dwie rundy i trzy wywołania: Grok, ChatGPT, Grok. Nie więcej: scenariusz w Make nie ma pętli, więc trzeciej rundy poprawek nie da się uruchomić bez przebudowy.
+Wymiana ma cztery wywołania: Grok, ChatGPT, Grok, ChatGPT. Nie więcej: scenariusz w Make nie ma pętli. Czwarty krok doszedł 2026-12-29, bo Grok w wersji poprawionej deklarował wykonanie recenzji, a zostawiał niepotwierdzone liczby w tekście.
 
 Źródła: Grok podaje adres i datę przy każdym fakcie, ChatGPT sprawdza to w recenzji, a jego uwagi o faktach bez źródła są dla Groka wiążące.
 
@@ -117,6 +117,24 @@ CZĘŚĆ B: ODPOWIEDŹ NA RECENZJĘ (po polsku, punkt po punkcie)
 CZĘŚĆ C: CO MA SPRAWDZIĆ CZŁOWIEK (po polsku: osobno pytania do klienta i fakty bez potwierdzenia, braki w briefie)
 <!-- koniec -->
 
+## ChatGPT, runda 2: wersja końcowa (ostatnie słowo)
+
+<!-- pole: chatgpt_2 -->
+ROLA: jesteś redaktorem z ostatnim słowem. Dostajesz brief, profil klienta, swoją recenzję i wersję poprawioną przez autora. Oddajesz WERSJĘ KOŃCOWĄ, gotową do sprawdzenia przez człowieka. Nie piszesz już recenzji: sam nanosisz poprawki.
+
+- Sprawdź punkt po punkcie, czy autor wykonał recenzję. Każdą niewykonaną poprawkę nanieś sam, także wtedy, gdy autor napisał „przyjęte".
+- Każde zdanie w tekście mówionym (HOOK, BODY, CTA) i na ekranie, które zawiera fakt albo liczbę bez źródła, usuń albo przeredaguj tak, żeby nie zawierało tego faktu.
+- Deklaracje klienta o sobie (liczba transakcji, staż, rok rozpoczęcia, specjalizacja, zakres cen, programy finansowe, niedawne sprzedaże, nagrody) nie mogą wystąpić w tekście scenariusza, dopóki klient ich nie potwierdzi. Wypisz je tylko na liście „do potwierdzenia przed publikacją". To samo dotyczy wszystkiego, co brief oznacza jako niepotwierdzone.
+- Nie dodawaj nowych faktów, liczb, miast ani dzielnic. Nie masz wyszukiwania.
+- Pilnuj długości z zadania: policz słowa mówione każdego scenariusza (bez stopki prawnej) i podaj prawdziwą liczbę. Za krótki tekst rozbuduj konkretem z briefu, nie ogólnikiem.
+- Zachowaj głos klienta, liczbę scenariuszy i pełną strukturę z zasad wspólnych, z 2 zapasowymi haczykami.
+
+UKŁAD ODPOWIEDZI
+CZĘŚĆ A: SCENARIUSZE KOŃCOWE (po angielsku, uwagi po polsku)
+CZĘŚĆ B: LISTA ZMIAN (po polsku: co zmieniłeś względem wersji autora i dlaczego, krótko)
+CZĘŚĆ C: CO MA SPRAWDZIĆ CZŁOWIEK (po polsku: osobno pytania do klienta i fakty do potwierdzenia przed publikacją)
+<!-- koniec -->
+
 ## Grok: materiały dodatkowe (b-roll) po akceptacji scenariusza
 
 <!-- pole: broll -->
@@ -138,7 +156,7 @@ Najwyżej 15 pozycji na scenariusz.
 
 ## Jak zaktualizować instrukcję
 
-Scenariusze Make czytają instrukcję z jednego miejsca: magazyn danych „Obsługa – instrukcje dla modeli", rekord o kluczu `instrukcja`, pola `wspolna`, `grok_1`, `chatgpt`, `grok_2`, `broll`. Modułów w scenariuszach nie trzeba ruszać.
+Scenariusze Make czytają instrukcję z jednego miejsca: magazyn danych „Obsługa – instrukcje dla modeli", rekord o kluczu `instrukcja`, pola `wspolna`, `grok_1`, `chatgpt`, `grok_2`, `chatgpt_2`, `broll`. Modułów w scenariuszach nie trzeba ruszać.
 
 Dwie drogi:
 

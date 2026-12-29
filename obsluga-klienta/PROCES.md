@@ -82,7 +82,7 @@ Klient ma widzieć staranną pracę, nie automat. Pracę wykonujemy od razu, ale
 - **Paczka kolejnych filmów** (zwykle 3, przy pakiecie 4 filmów): wychodzi jedną wysyłką około 48 godzin po akceptacji pierwszego filmu, nie wcześniej. Klient akceptuje każdy film z paczki osobno na swojej stronie.
 - **Wyjątki, które idą od razu:** powitanie, potwierdzenia („got it, thank you”), odpowiedzi na pytania, link ze zgodą o umówionej porze, przypomnienia.
 - Gotowy materiał czeka w kolejce wysyłek z wyznaczoną porą, w godzinach dziennych klienta. Górna granica zostaje: 48 godzin, gdy klient zrobił swoje.
-- **Poprawki po uwagach klienta:** poprawiona wersja wychodzi nie wcześniej niż 12 godzin po uwagach i najpóźniej po 24 godzinach. (Tak zapisałem słowa Marka „12 godzin, co najmniej 24”; do potwierdzenia.)
+- **Poprawki po uwagach klienta:** poprawiona wersja wychodzi następnego dnia po uwagach, w godzinach dziennych klienta. Nie tego samego dnia, nawet gdy jest gotowa wcześniej.
 
 ## Zdjęcia: trzy drogi
 

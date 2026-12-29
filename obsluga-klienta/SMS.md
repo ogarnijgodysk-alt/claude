@@ -18,7 +18,15 @@ Zasady:
 
 ## 1. Powitanie (bez linku)
 
-> Hi {imie}, this is Mark from AI Models Partners. I'll be guiding you through creating your AI clone and making sure your videos get results. Great to have you on board! Reply YES and I'll send you the first step. Reply STOP to opt out.
+> Hi {imie}, Mark here from AI Models Partners. I'll be your contact for building your AI clone and getting your videos out. I have your first step ready. Just text me back so I know this reached you, and I'll send it right over. Reply STOP to opt out.
+
+Każda odpowiedź klienta się liczy („ok", „got it", emoji), nie tylko konkretne słowo. Dopóki klient nie odpisze, nie wysyłamy żadnego linku.
+
+## 1b. Brak odpowiedzi na powitanie (po 1 dniu, nadal bez linku)
+
+> Hi {imie}, Mark again. Just making sure my texts are reaching you. Send me a quick reply and I'll share your first step.
+
+Po drugim braku odpowiedzi nie piszemy trzeci raz: zadanie dla Michała, żeby zadzwonił.
 
 ## 2. Link do nagrania (po odpowiedzi klienta)
 

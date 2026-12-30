@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AI Models Partners – Team Panel
  * Description:       Wewnętrzny panel obsługi klientów: etap każdego klienta, terminy, zadania na dziś, obsługa miesięczna. Dane przychodzą z arkusza „CRM Michała” przez Make.
- * Version:           0.2.0
+ * Version:           0.3.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            AI Models Partners
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AMPTP_VERSION', '0.2.0' );
+define( 'AMPTP_VERSION', '0.3.0' );
 define( 'AMPTP_FILE', __FILE__ );
 define( 'AMPTP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AMPTP_CAP', 'amptp_view' );

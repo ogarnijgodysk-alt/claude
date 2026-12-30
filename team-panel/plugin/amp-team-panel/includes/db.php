@@ -82,6 +82,9 @@ function amptp_install_tables() {
 		body text NOT NULL,
 		created_at datetime NOT NULL,
 		sent_at datetime DEFAULT NULL,
+		rcpt varchar(10) NOT NULL DEFAULT 'marek',
+		tries int(11) NOT NULL DEFAULT 0,
+		tried_at datetime DEFAULT NULL,
 		PRIMARY KEY  (id),
 		UNIQUE KEY akey (akey)
 	) $charset;"
@@ -142,6 +145,7 @@ function amptp_clients_evaluated( $now = null ) {
 			'id'     => (int) $c->id,
 			'name'   => $c->name,
 			'client' => $c,
+			'heygen' => amptp_client_cell( $c, 'kontoheygen' ),
 			'eval'   => amptp_client_eval( $c, $now ),
 		);
 	}
@@ -211,5 +215,5 @@ function amptp_all_tasks( $now ) {
 	foreach ( $rows as $row ) {
 		$tasks = array_merge( $tasks, amptp_weekly_tasks( $row, $row['service']['weekly'], amptp_today( $now, $tz ) ) );
 	}
-	return $tasks;
+	return amptp_merge_heygen( $tasks );
 }

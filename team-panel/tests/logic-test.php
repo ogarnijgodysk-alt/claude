@@ -286,5 +286,25 @@ eq( $svc['phase_late'], true, 'obsługa: wdrożenie dłuższe niż plan' );
 $svc = amptp_service( array( 'stage_no' => 18, 'purchase' => '2031-04-22', 'bought' => 'do potwierdzenia' ), array(), $lim, $at( '2031-05-20 12:00' ), $tz );
 eq( array( $svc['bought'], $svc['bought_raw'], $svc['phase_no'] ), array( null, 'do potwierdzenia', 2 ), 'obsługa: brak liczby kupionych' );
 
+
+// ---------- 0.3: HeyGen, odbiorcy, ponawianie ----------
+ok( amptp_is_heygen_switch( 'Przełącz HeyGen na Konto B dla Jan Testowy' ), 'rozpoznanie zadania HeyGen' );
+ok( ! amptp_is_heygen_switch( 'Render w HeyGen' ) && ! amptp_is_heygen_switch( 'Przełącz widok' ), 'inne kroki to nie przełączenie HeyGen' );
+$hrow = function ( $id, $name, $acc, $due ) use ( $lim, $tbd, $at, $tz ) {
+	return array(
+		'id'     => $id,
+		'name'   => $name,
+		'heygen' => $acc,
+		'eval'   => amptp_evaluate( array( 'stage_no' => 17, 'stage_label' => '17', 'stage_since' => '2031-05-19', 'waiting' => 'Marek', 'next_step' => "przełącz HeyGen na $acc dla $name", 'due' => $due ), $lim, $tbd, $at( '2031-05-21 09:00' ), $tz ),
+	);
+};
+$ht = amptp_merge_heygen( amptp_tasks( array( $hrow( 1, 'Jan Testowy', 'Konto B', '' ), $hrow( 2, 'Anna Przykładowa', 'Konto B', '2031-05-20' ), $hrow( 3, 'Ewa Fikcyjna', 'Konto A', '' ) ), $at( '2031-05-21 09:00' ), $tz ) );
+eq( count( $ht ), 2, 'HeyGen: zadania połączone po koncie' );
+eq( array( $ht[0]['client'], $ht[0]['what'], $ht[0]['bucket'], $ht[0]['late_days'], $ht[0]['who'] ), array( 'Jan Testowy, Anna Przykładowa', '🔁 Przełącz HeyGen na Konto B', 'late', 1, 'Marek' ), 'HeyGen: klienci razem, najpilniejszy termin' );
+eq( $ht[1]['client'], 'Ewa Fikcyjna', 'HeyGen: inne konto osobno' );
+eq( amptp_recipients( 'new' ), array( 'marek', 'michal' ), 'nowy klient: obaj' );
+eq( array( amptp_recipients( 'digest' ), amptp_recipients( 'wait' ), amptp_recipients( 'late' ) ), array( array( 'marek' ), array( 'marek' ), array( 'marek' ) ), 'po zakupie wszystko do Marka' );
+eq( array( amptp_may_retry( 0, 0, 1000 ), amptp_may_retry( 1, 1000, 1500 ), amptp_may_retry( 1, 1000, 1600 ), amptp_may_retry( 5, 1000, 99999 ) ), array( true, false, true, false ), 'ponawianie: co 10 minut, najwyżej 5 prób' );
+
 echo "logika: $pass z " . ( $pass + $fail ) . " asercji\n";
 exit( $fail ? 1 : 0 );

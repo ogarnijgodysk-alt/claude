@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Adresy dla Make (wszystkie wymagają nagłówka `X-AMPTP-Secret` z ustawień wtyczki):
  *   POST /wp-json/amptp/v1/sync    – stan zakładek „Klienci” i „Filmy”
  *   GET  /wp-json/amptp/v1/outbox  – wiadomości na Telegram do wysłania
+ *   POST /wp-json/amptp/v1/outbox/ack – potwierdzenie wysłania wiadomości (pole `id`)
  *   GET  /wp-json/amptp/v1/ping    – sprawdzenie połączenia i sekretu
  */
 function amptp_register_routes() {
@@ -25,6 +26,15 @@ function amptp_register_routes() {
 		array(
 			'methods'             => 'GET',
 			'callback'            => 'amptp_rest_outbox',
+			'permission_callback' => 'amptp_rest_auth',
+		)
+	);
+	register_rest_route(
+		'amptp/v1',
+		'/outbox/ack',
+		array(
+			'methods'             => 'POST',
+			'callback'            => 'amptp_rest_outbox_ack',
 			'permission_callback' => 'amptp_rest_auth',
 		)
 	);
@@ -73,6 +83,14 @@ function amptp_rest_outbox() {
 	);
 }
 
+function amptp_rest_outbox_ack( WP_REST_Request $request ) {
+	$id = (int) $request->get_param( 'id' );
+	if ( $id < 1 ) {
+		return new WP_Error( 'amptp_bad_id', 'Brak pola id.', array( 'status' => 400 ) );
+	}
+	return rest_ensure_response( array( 'ok' => true, 'acked' => amptp_ack_message( $id, amptp_now() ) ) );
+}
+
 function amptp_rest_ping() {
 	$last = get_option( 'amptp_last_sync', array() );
 	return rest_ensure_response(
@@ -81,6 +99,7 @@ function amptp_rest_ping() {
 			'version'   => AMPTP_VERSION,
 			'last_sync' => ! empty( $last['ts'] ) ? gmdate( 'c', (int) $last['ts'] ) : null,
 			'chat_set'  => '' !== amptp_chat_id(),
+			'outbox'    => amptp_outbox_problems(),
 		)
 	);
 }

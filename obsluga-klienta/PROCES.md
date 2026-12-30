@@ -32,6 +32,8 @@ Stan: wersja pilotażowa dla 2–3 klientów. Część kroków jest ręczna i je
 
 18. **Nie pytamy klientów o liczbę zapytań** (decyzja Marka 30.12). Żadnych wiadomości w rodzaju „ile osób się odezwało po filmach?” ani o słabych wynikach: jeśli nikt nie pisze, sami zwracamy na to uwagę i źle nastawiamy klienta. Do klientów piszemy o tym, co zrobiliśmy i co wyszło dobrze. Zapytania oceniamy z danych (komentarze, kliknięcia, wiadomości, o których klient sam napisze).
 19. **SMS z efektami** (decyzja Marka 30.12). Zamiast pytać, wysyłamy klientowi krótką, motywującą wiadomość o wynikach: najwyżej raz na 7 dni i tylko gdy jest konkretny dobry wynik z Metricoola (próg wyświetleń, najlepszy film do tej pory, wzrost tydzień do tygodnia). 2–3 zdania po angielsku, prawdziwe liczby z nazwą filmu i kanału, na końcu co wychodzi dalej. Bez linków, bez nazw narzędzi, bez obietnic. Gdy nie ma się czym pochwalić, nie naciągamy liczb. Projekt przygotowuje nadzorca, zatwierdza Marek.
+20. **Rozruch: 4 filmy tygodniowo dla każdego klienta** (decyzja Marka 30.12, do odwołania). Dajemy więcej niż w umowie, żeby rozruszać konta, zadowolić klientów i mieć przykłady. Nadzorca pilnuje, żeby każdy klient miał 4 filmy zaplanowane na najbliższe 7 dni i zapas co najmniej 4 zatwierdzonych scenariuszy.
+21. **Scenariusze z wyników.** Nadzorca przygotowuje dla Groka i ChatGPT raport „Wyniki z Metricoola” (lista filmów z liczbami, wzorce konkurencji, tematy już użyte). Modele wyciągają własne wnioski i proponują następne filmy; nadzorca ocenia paczkę (przyjęty / do poprawy / odrzucony) i dopiero przyjęte idą do Marka i klienta.
 
 ## Role
 

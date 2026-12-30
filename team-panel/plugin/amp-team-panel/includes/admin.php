@@ -87,6 +87,27 @@ function amptp_render_sync_note() {
 		$text .= ' Uwaga: ostatnia synchronizacja była ponad 3 godziny temu.';
 	}
 	printf( '<p class="amptp-note%s" data-amptp="sync-note">%s</p>', $age > 3 * HOUR_IN_SECONDS ? ' is-warn' : '', esc_html( $text ) );
+	amptp_render_refresh();
+}
+
+/** Przycisk „Odśwież teraz” i wynik ostatniego kliknięcia. Widoczny tylko, gdy w Ustawieniach jest adres webhooka. */
+function amptp_render_refresh() {
+	$state = isset( $_GET['refreshed'] ) ? sanitize_key( wp_unslash( $_GET['refreshed'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$notes = array(
+		'ok'   => array( '', 'Odświeżone: dane z arkusza są aktualne.' ),
+		'sent' => array( '', 'Prośba o odświeżenie wysłana do Make. Dane pojawią się za chwilę – odśwież stronę.' ),
+		'fail' => array( ' is-warn', 'Nie udało się wywołać Make. Sprawdź adres webhooka w Ustawieniach i czy scenariusz jest włączony.' ),
+		'off'  => array( ' is-warn', 'Odświeżanie na żądanie nie jest ustawione (brak adresu webhooka w Ustawieniach).' ),
+	);
+	if ( isset( $notes[ $state ] ) ) {
+		printf( '<p class="amptp-note%s" data-amptp="refresh-note">%s</p>', esc_attr( $notes[ $state ][0] ), esc_html( $notes[ $state ][1] ) );
+	}
+	if ( '' === amptp_refresh_url() ) {
+		return;
+	}
+	printf( '<form method="post" action="%s" class="amptp-refresh"><input type="hidden" name="action" value="amptp_refresh">', esc_url( admin_url( 'admin-post.php' ) ) );
+	wp_nonce_field( 'amptp_refresh' );
+	echo '<button class="button" data-amptp="refresh">Odśwież teraz</button></form>';
 }
 
 function amptp_badge( $status, $extra = '' ) {
@@ -152,7 +173,7 @@ function amptp_render_task_group( $person, array $list ) {
 			esc_html( $t['client'] ),
 			esc_html( amptp_task_due_label( $t ) ),
 			esc_html( $t['what'] ),
-			esc_html( 'Etap ' . $t['stage'] )
+			esc_html( preg_match( '/^\d/', $t['stage'] ) ? 'Etap ' . $t['stage'] : ucfirst( $t['stage'] ) )
 		);
 	}
 	echo '</section>';
@@ -313,6 +334,10 @@ function amptp_render_client( $id ) {
 			if ( '' !== $f->link ) {
 				echo '<span>' . amptp_linkify( $f->link ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			}
+			$pack = amptp_film_array( $f )['extra'];
+			if ( ! empty( $pack['paczka'] ) ) {
+				printf( '<span class="amptp-muted">Paczka %s</span>', esc_html( $pack['paczka'] ) );
+			}
 			if ( '' !== $f->notes ) {
 				printf( '<span class="amptp-muted">%s</span>', esc_html( $f->notes ) );
 			}
@@ -351,14 +376,20 @@ function amptp_render_settings() {
 	printf( '<label>Adres synchronizacji<input type="text" readonly value="%s" onfocus="this.select()"></label>', esc_attr( rest_url( 'amptp/v1/sync' ) ) );
 	printf( '<label>Adres wiadomości na Telegram<input type="text" readonly value="%s" onfocus="this.select()"></label>', esc_attr( rest_url( 'amptp/v1/outbox' ) ) );
 	printf( '<label>Sekret (nagłówek <code>X-AMPTP-Secret</code>)<input type="text" readonly name="amptp_secret_view" value="%s" onfocus="this.select()"></label>', esc_attr( (string) get_option( 'amptp_secret' ) ) );
+	printf( '<label>Adres webhooka Make dla „Odśwież teraz” (puste = bez przycisku)<input type="url" name="amptp_refresh_url" value="%s" placeholder="https://hook.eu1.make.com/…"></label>', esc_attr( amptp_refresh_url() ) );
 	echo '<p><button class="button" name="amptp_new_secret" value="1" onclick="return confirm(\'Wygenerować nowy sekret? Stary przestanie działać, trzeba go podmienić w Make.\')">Wygeneruj nowy sekret</button></p>';
 	echo '</div>';
 
 	echo '<h2 class="amptp-h2">Telegram</h2><div class="amptp-card">';
 	printf( '<label>Identyfikator rozmowy Marka (chat ID)<input type="text" inputmode="numeric" name="amptp_tg_chat" value="%s" placeholder="puste = nic nie jest wysyłane"></label>', esc_attr( amptp_chat_id() ) );
+	printf( '<label>Identyfikator rozmowy Michała (tylko „nowy klient”; puste = nie wysyłaj)<input type="text" inputmode="numeric" name="amptp_tg_chat_michal" value="%s"></label>', esc_attr( amptp_chat_id_michal() ) );
 	printf( '<label>Poranne zestawienie od godziny (czas polski)<input type="number" min="0" max="23" name="amptp_digest_hour" value="%d"></label>', (int) amptp_digest_hour() );
 	printf( '<label>Cisza od godziny (do porannego zestawienia)<input type="number" min="1" max="24" name="amptp_quiet_from" value="%d"></label>', (int) amptp_quiet_from() );
-	echo '<p class="amptp-muted">Dopóki pole z identyfikatorem jest puste, panel nie przygotowuje żadnych wiadomości.</p></div>';
+	$prob = amptp_outbox_problems();
+	if ( $prob['retrying'] || $prob['failed'] ) {
+		printf( '<p class="amptp-note is-warn" data-amptp="outbox-problems">Wiadomości bez potwierdzenia wysyłki: %d czeka na ponowienie, %d porzuconych po 5 próbach. Sprawdź scenariusz Telegrama w Make.</p>', (int) $prob['retrying'], (int) $prob['failed'] );
+	}
+	echo '<p class="amptp-muted">Dopóki pole z identyfikatorem rozmowy Marka jest puste, panel nie przygotowuje żadnych wiadomości. Wiadomość bez potwierdzenia z Make jest wydawana ponownie po 10 minutach, najwyżej 5 razy.</p></div>';
 
 	echo '<h2 class="amptp-h2">Limity dni na etap</h2><div class="amptp-card"><p class="amptp-muted">0 = bez limitu. Odznaczone „ustalone” pokazuje w panelu dopisek „do ustalenia”.</p><table class="amptp-limits"><thead><tr><th>Etap</th><th>Dni</th><th>Ustalone</th></tr></thead><tbody>';
 	foreach ( amptp_stages() as $no => $s ) {

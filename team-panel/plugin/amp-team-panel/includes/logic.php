@@ -386,6 +386,10 @@ function amptp_tasks( array $rows, $now, DateTimeZone $tz ) {
 			'late_days' => 0,
 			'today'     => $today,
 		);
+		if ( amptp_is_heygen_switch( $e['next_step'] ) ) {
+			$task['type']    = 'heygen';
+			$task['account'] = isset( $row['heygen'] ) ? trim( (string) $row['heygen'] ) : '';
+		}
 		if ( '' !== $e['due_ymd'] ) {
 			if ( $e['due_ts'] && $now > $e['due_ts'] ) {
 				$task['bucket']    = 'late';
@@ -909,4 +913,59 @@ function amptp_service( array $c, array $films, array $limits, $now, DateTimeZon
 		'weekly'        => amptp_weekly( $purchase, $bought, $films, $today, $tz ),
 		'results'       => amptp_results( $films ),
 	);
+}
+
+/* ---------- 0.3: przełączenie konta HeyGen (zasada 16), odbiorcy powiadomień (zasada 17) ---------- */
+
+/** Czy „Następny krok” to prośba o przełączenie konta HeyGen. */
+function amptp_is_heygen_switch( $text ) {
+	$t = amptp_fold( $text );
+	return false !== strpos( $t, 'heygen' ) && false !== strpos( $t, 'przelacz' );
+}
+
+/**
+ * Zadania „przełącz HeyGen” dla tego samego konta i tej samej osoby łączy w jedno,
+ * żeby konto przełączać jak najrzadziej. Zostaje najpilniejszy termin.
+ */
+function amptp_merge_heygen( array $tasks ) {
+	$rank  = array( 'late' => 0, 'today' => 1, 'later' => 2, 'nodate' => 3 );
+	$out   = array();
+	$index = array();
+	foreach ( $tasks as $t ) {
+		if ( ! isset( $t['type'] ) || 'heygen' !== $t['type'] ) {
+			$out[] = $t;
+			continue;
+		}
+		$key = $t['who'] . '|' . amptp_fold( $t['account'] );
+		if ( ! isset( $index[ $key ] ) ) {
+			$t['clients']  = array( $t['client'] );
+			$t['what']     = '🔁 Przełącz HeyGen na ' . ( '' !== $t['account'] ? $t['account'] : 'konto klienta (brak „Konto HeyGen” w karcie)' );
+			$t['stage']    = 'konto HeyGen';
+			$index[ $key ] = count( $out );
+			$out[]         = $t;
+			continue;
+		}
+		$i                    = $index[ $key ];
+		$out[ $i ]['clients'][] = $t['client'];
+		$out[ $i ]['client']    = implode( ', ', $out[ $i ]['clients'] );
+		if ( $rank[ $t['bucket'] ] < $rank[ $out[ $i ]['bucket'] ] || ( $t['bucket'] === $out[ $i ]['bucket'] && $t['late_days'] > $out[ $i ]['late_days'] ) ) {
+			foreach ( array( 'bucket', 'late_days', 'due_ymd', 'due_time' ) as $k ) {
+				$out[ $i ][ $k ] = $t[ $k ];
+			}
+		}
+	}
+	return $out;
+}
+
+/**
+ * Kto dostaje wiadomość danego rodzaju (zasada 17 z PROCES.md). W panelu są tylko klienci po zakupie,
+ * więc zadania, terminy i zestawienia idą do Marka; „nowy klient” dostają obaj.
+ */
+function amptp_recipients( $kind ) {
+	return 'new' === $kind ? array( 'marek', 'michal' ) : array( 'marek' );
+}
+
+/** Czy niedostarczoną wiadomość można wydać ponownie: najwyżej 5 prób, nie częściej niż co 10 minut. */
+function amptp_may_retry( $tries, $tried_ts, $now ) {
+	return $tries < 5 && ( ! $tried_ts || $now - $tried_ts >= 600 );
 }

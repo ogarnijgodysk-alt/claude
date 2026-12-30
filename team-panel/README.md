@@ -7,9 +7,9 @@ czy mieści się w planie, następny krok i termin. Zrobiony pod telefon.
 Źródłem prawdy jest arkusz Google „CRM Michała” (zakładki „Klienci” i „Filmy”). Automaty i Claude piszą do arkusza,
 Make co godzinę wysyła jego stan do wtyczki, panel tylko pokazuje. W panelu niczego się nie edytuje.
 
-Paczka do wgrania: `dist/amp-team-panel-0.2.0.zip`. Zrzuty ekranu (dane zmyślone): `docs/`.
+Paczka do wgrania: `dist/amp-team-panel-0.3.0.zip`. Zrzuty ekranu (dane zmyślone): `docs/`.
 
-## Co jest w wersji 0.2
+## Co jest w wersji 0.3
 
 - **Dziś** – zadania na dziś i zaległe, pogrupowane po osobie (Marek, Michał, Claude, Grok, „czekamy na klienta”).
 - **Klienci** – lista: etap, od kiedy, dni w etapie i limit, na kogo czeka, status (w terminie / zagrożone / po terminie), następny krok, termin.
@@ -21,18 +21,23 @@ Paczka do wgrania: `dist/amp-team-panel-0.2.0.zip`. Zrzuty ekranu (dane zmyślon
 - **Wyniki** (od 0.2) – publikacje, zasięg, wyświetlenia po 7 dniach, zapytania: razem i na klienta. Liczby wpisuje się ręcznie w zakładce „Filmy”; automatycznego pobierania jeszcze nie ma.
 - Faza klienta (Wdrożenie / Pierwsza paczka / Obsługa miesięczna) jest też na liście klientów i na karcie.
 
-Aktualizacja z 0.1: wgrać nowy zip przez „Dodaj nową → Wyślij wtyczkę” i potwierdzić zastąpienie. Ustawienia, sekret i historia zostają.
+- Od 0.3: przycisk **„Odśwież teraz”** (gdy w Ustawieniach jest adres webhooka Make), **ponawianie wysyłki** na Telegram, **dwie rozmowy** (Marek i Michał) z regułą wyboru odbiorcy, zadanie **„Przełącz HeyGen”** łączone po koncie, numer **paczki** przy filmie.
+
+Aktualizacja z 0.1 lub 0.2: wgrać nowy zip przez „Dodaj nową → Wyślij wtyczkę” i potwierdzić zastąpienie. Ustawienia, sekret i historia zostają.
 
 ## Instalacja w 5 krokach
 
-1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `amp-team-panel-0.2.0.zip` → Włącz.
+1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `amp-team-panel-0.3.0.zip` → Włącz.
 2. W menu pojawia się **Team Panel**. Wejdź w zakładkę **Ustawienia** i skopiuj **Sekret**.
 3. W Make otwórz scenariusz „Team Panel – synchronizacja…” (id 9507343), kliknij ostatni moduł („Wyślij do Team Panelu”),
    w nagłówku `X-AMPTP-Secret` zamień `WKLEJ_SEKRET_Z_USTAWIEN_WTYCZKI` na skopiowany sekret, zapisz.
-   To samo w pierwszym module scenariusza „Team Panel – Telegram dla Marka…” (id 9507430).
+   To samo w scenariuszu „Team Panel – Telegram dla Marka…” (id 9507430): w pierwszym i w ostatnim module (potwierdzenie wysyłki),
+   oraz w ostatnim module scenariusza „Odśwież teraz” (id 9507744). Sekret jest więc w czterech miejscach.
 4. W scenariuszu synchronizacji kliknij **Run once**. W panelu u góry powinno się pojawić „Dane z arkusza: … (klienci: 1, filmy: 0)”.
    Jeśli tak, włącz ten scenariusz (przełącznik ON).
 5. Telegram (dopiero gdy jest rozmowa Marka, patrz niżej): wpisz identyfikator rozmowy w Ustawieniach wtyczki i włącz scenariusz „Team Panel – Telegram dla Marka…”.
+
+Przycisk „Odśwież teraz” (opcjonalnie): w scenariuszu 9507744 kliknij pierwszy moduł, skopiuj adres webhooka, wklej go w Ustawieniach wtyczki („Adres webhooka Make…”) i włącz ten scenariusz. Wtyczka nie trzyma żadnego tokenu Make; woła tylko ten adres.
 
 Dostęp dla Michała: załóż mu konto WordPress (rola np. Subskrybent), potem w Ustawieniach panelu zaznacz go w sekcji „Dostęp”.
 Wtyczka używa własnego uprawnienia `amptp_view`; administratorzy mają je zawsze. Ustawienia widzi tylko administrator.
@@ -74,6 +79,7 @@ Jeden wiersz na film.
 | I | Opublikowany | Data publikacji. |
 | J | Link | Link do filmu. |
 | K | Uwagi | Dowolnie. |
+| P | Paczka | Numer paczki, w której film poszedł do akceptacji (klient akceptuje paczkami, zwykle po 4). Pokazywany przy filmie na karcie klienta. |
 | L–O | Wyświetlenia 48h, Wyświetlenia 7 dni, Zasięg, Zapytania | Widok „Wyniki”. Wpisywane ręcznie; puste pole to brak danych, nie zero. |
 
 ## Jak panel liczy status i zadania
@@ -98,12 +104,13 @@ Jeden wiersz na film.
 
 ## Scenariusze Make (zespół 2175967, eu1)
 
-Wszystkie trzy są utworzone i **wyłączone**. Sekretu wtyczki nie ma w repozytorium; wkleja się go w Make (krok 3).
+Wszystkie cztery są utworzone i **wyłączone**. Sekretu wtyczki nie ma w repozytorium; wkleja się go w Make (krok 3).
 
 | Scenariusz | Id | Co robi |
 |---|---|---|
 | Team Panel – synchronizacja arkusza „Klienci” + „Filmy” → panel (co godzinę) | 9507343 | 1) Google Sheets „Make an API Call”: `values:batchGet` dla `Klienci!A1:AZ1000` i `Filmy!A1:AZ3000` (połączenie 11895745). 2) Zamiana na JSON. 3) `POST https://aimodelspartners.com/wp-json/amptp/v1/sync` z nagłówkiem `X-AMPTP-Secret`. Na żądanie: „Run once” w Make albo `scenario_run` z sesji Claude. |
-| Team Panel – Telegram dla Marka: „Dziś do zrobienia” + powiadomienia (co 15 min) | 9507430 | 1) `GET …/amptp/v1/outbox` z sekretem. 2) Iterator po `messages`. 3) Telegram `sendMessage` na `chat_id` z wiadomości. Filtr: jest chat ID i nie jest to rozmowa Michała (5272116036). |
+| Team Panel – Telegram dla Marka: „Dziś do zrobienia” + powiadomienia (co 15 min) | 9507430 | 1) `GET …/amptp/v1/outbox` z sekretem. 2) Iterator po `messages`. 3) Telegram `sendMessage` na `chat_id` z wiadomości; błąd Telegrama jest pomijany, żeby pozostałe wiadomości poszły. 4) `POST …/amptp/v1/outbox/ack` z `id` – potwierdzenie po udanej wysyłce (sekret wkleja się też tutaj). Filtr przed 3: jest chat ID i nie jest to rozmowa Michała (5272116036); filtr trzeba zdjąć, jeśli „nowy klient” ma iść z panelu także do Michała. |
+| Team Panel – „Odśwież teraz”: synchronizacja arkusza na żądanie (webhook z panelu) | 9507744 | 1) Webhook (adres widać w pierwszym module; wkleja się go w Ustawieniach wtyczki, nie jest zapisany w repozytorium). 2–4) To samo co synchronizacja godzinna. Sekret wtyczki wkleja się w module 4. |
 | Team Panel – Telegram: sprawdzenie chat ID Marka (ręcznie, nic nie wysyła) | 9507394 | Jeden moduł: Telegram `getChat` dla wpisanego ID. Odpowiedź z imieniem = bot zna tę rozmowę. |
 
 Treść i moment wiadomości ustala wtyczka, Make tylko je przenosi:
@@ -111,7 +118,9 @@ Treść i moment wiadomości ustala wtyczka, Make tylko je przenosi:
 - **Poranne „Dziś do zrobienia”**: pierwsze zapytanie po godzinie z Ustawień (domyślnie 7:00 czasu polskiego), raz dziennie. Po osobie: klient, co, etap, termin; zaległe z ⚠️.
 - **Od razu**: „Na kogo czeka” zmieniło się na Marka (wykrywane przy synchronizacji, czyli do godziny po zmianie w arkuszu) oraz minął termin z godziną. Terminy bez godziny i limity etapów mijają o północy, więc trafiają do porannego zestawienia.
 - **Cisza** od 22:00 do porannego zestawienia: wiadomości czekają do rana.
-- Każda wiadomość wychodzi raz. Wtyczka oznacza ją jako wysłaną w chwili wydania do Make; gdyby Telegram wtedy nie odpowiedział, wiadomość przepada (stan i tak jest w panelu).
+- **Ponawianie**: wiadomość zostaje w kolejce, dopóki Make nie potwierdzi wysyłki (`/outbox/ack`). Bez potwierdzenia wtyczka wydaje ją ponownie po 10 minutach, najwyżej 5 razy; potem pokazuje ją w Ustawieniach jako niedostarczoną. Skutek uboczny: gdy Telegram przyjmie wiadomość, a potwierdzenie nie dojdzie, wiadomość przyjdzie drugi raz.
+- **Kto dostaje** (zasada 17 z PROCES.md): w panelu są tylko klienci po zakupie, więc zadania, terminy i zestawienia idą do Marka. „Nowy klient w panelu” idzie do Marka i – jeśli w Ustawieniach jest rozmowa Michała – także do Michała. Scenariusz 9386100 już zawiadamia Michała o zakupie, więc pole Michała można zostawić puste. Pierwsza synchronizacja nie zgłasza „nowych”.
+- **HeyGen** (zasada 16): gdy „Następny krok” zawiera „przełącz HeyGen…”, panel łączy takie zadania po koncie z kolumny „Konto HeyGen” w jedno: „🔁 Przełącz HeyGen na <konto>” z listą klientów.
 
 ### Telegram: rozmowa Marka
 
@@ -132,15 +141,16 @@ Wszystkie wymagają nagłówka `X-AMPTP-Secret`.
 | Adres | Co robi |
 |---|---|
 | `POST /wp-json/amptp/v1/sync` | Przyjmuje odpowiedź `values:batchGet` (albo `{"klienci": [[…]], "filmy": [[…]]}`; pierwszy wiersz to nagłówki). Bez zakładki „Klienci” albo bez kolumny „Etap” odrzuca (422) i nic nie zmienia. Brak zakładki „Filmy” w ładunku zostawia filmy bez zmian. |
-| `GET /wp-json/amptp/v1/outbox` | Wydaje czekające wiadomości: `{"messages": [{"chat_id", "text", "kind"}]}`. |
+| `GET /wp-json/amptp/v1/outbox` | Wydaje czekające wiadomości: `{"messages": [{"id", "chat_id", "text", "kind", "try"}]}`. |
+| `POST /wp-json/amptp/v1/outbox/ack` | `{"id": 12}` – wiadomość wysłana, nie wydawaj jej więcej. |
 | `GET /wp-json/amptp/v1/ping` | Sprawdzenie sekretu: wersja, czas ostatniej synchronizacji. |
 
 ## Budowanie i testy
 
 ```
 tools/build.sh            # składnia PHP, testy logiki, zip w dist/
-php tests/logic-test.php  # 138 asercji
-node tests/e2e.js         # 125 asercji, opis w tests/README.md
+php tests/logic-test.php  # 146 asercji
+node tests/e2e.js         # 154 asercji, opis w tests/README.md
 ```
 
 Nie sprawdzone: działanie na serwerze aimodelspartners.com i pełny przebieg Make → wtyczka → Telegram (wymaga instalacji i sekretu).

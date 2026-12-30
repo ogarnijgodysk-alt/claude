@@ -51,6 +51,24 @@ function amptp_chat_id() {
 	return trim( (string) get_option( 'amptp_tg_chat', '' ) );
 }
 
+function amptp_chat_id_michal() {
+	return trim( (string) get_option( 'amptp_tg_chat_michal', '' ) );
+}
+
+/** Identyfikator rozmowy odbiorcy: „marek” albo „michal”. */
+function amptp_chat_for( $rcpt ) {
+	return 'michal' === $rcpt ? amptp_chat_id_michal() : amptp_chat_id();
+}
+
+/** Adres webhooka Make, który uruchamia synchronizację na żądanie. Pusty = brak przycisku „Odśwież teraz”. */
+function amptp_refresh_url() {
+	return trim( (string) get_option( 'amptp_refresh_url', '' ) );
+}
+
+function amptp_refresh_url_ok( $url ) {
+	return (bool) apply_filters( 'amptp_refresh_url_ok', 1 === preg_match( '#^https://hook\.[a-z0-9.]+\.make\.com/[A-Za-z0-9]+$#', $url ), $url );
+}
+
 function amptp_digest_hour() {
 	return min( 23, max( 0, (int) get_option( 'amptp_digest_hour', 7 ) ) );
 }
@@ -91,6 +109,10 @@ function amptp_save_settings() {
 
 	$chat = isset( $_POST['amptp_tg_chat'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['amptp_tg_chat'] ) ) ) : '';
 	update_option( 'amptp_tg_chat', preg_match( '/^-?\d{4,20}$/', $chat ) ? $chat : '', false );
+	$chat2 = isset( $_POST['amptp_tg_chat_michal'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['amptp_tg_chat_michal'] ) ) ) : '';
+	update_option( 'amptp_tg_chat_michal', preg_match( '/^-?\d{4,20}$/', $chat2 ) ? $chat2 : '', false );
+	$hook = isset( $_POST['amptp_refresh_url'] ) ? trim( esc_url_raw( wp_unslash( $_POST['amptp_refresh_url'] ) ) ) : '';
+	update_option( 'amptp_refresh_url', amptp_refresh_url_ok( $hook ) ? $hook : '', false );
 	update_option( 'amptp_digest_hour', isset( $_POST['amptp_digest_hour'] ) ? min( 23, max( 0, (int) $_POST['amptp_digest_hour'] ) ) : 7, false );
 	update_option( 'amptp_quiet_from', isset( $_POST['amptp_quiet_from'] ) ? min( 24, max( 1, (int) $_POST['amptp_quiet_from'] ) ) : 22, false );
 
@@ -111,3 +133,36 @@ function amptp_save_settings() {
 	exit;
 }
 add_action( 'admin_post_amptp_save_settings', 'amptp_save_settings' );
+
+/** Przycisk „Odśwież teraz”: woła webhook Make, a Make od razu przysyła świeży stan arkusza. */
+function amptp_refresh_now() {
+	if ( ! current_user_can( AMPTP_CAP ) ) {
+		wp_die( 'Brak uprawnień.', 403 );
+	}
+	check_admin_referer( 'amptp_refresh' );
+	$url    = amptp_refresh_url();
+	$result = 'off';
+	if ( '' !== $url && amptp_refresh_url_ok( $url ) ) {
+		$before = get_option( 'amptp_last_sync', array() );
+		$resp   = wp_remote_post(
+			$url,
+			array(
+				'timeout' => 25,
+				'headers' => array( 'Content-Type' => 'application/json' ),
+				'body'    => wp_json_encode( array( 'source' => 'team-panel', 'action' => 'refresh' ) ),
+			)
+		);
+		$code   = is_wp_error( $resp ) ? 0 : (int) wp_remote_retrieve_response_code( $resp );
+		$result = $code >= 200 && $code < 300 ? 'sent' : 'fail';
+		if ( 'sent' === $result ) {
+			wp_cache_delete( 'amptp_last_sync', 'options' );
+			$after = get_option( 'amptp_last_sync', array() );
+			if ( ! empty( $after['ts'] ) && ( empty( $before['ts'] ) || $after['ts'] > $before['ts'] ) ) {
+				$result = 'ok';
+			}
+		}
+	}
+	wp_safe_redirect( amptp_panel_url( array( 'refreshed' => $result ) ) );
+	exit;
+}
+add_action( 'admin_post_amptp_refresh', 'amptp_refresh_now' );

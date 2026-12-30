@@ -25,7 +25,9 @@ function amptp_sync( $payload ) {
 	$tz      = amptp_tz();
 	$today   = amptp_today( $now, $tz );
 	$t       = amptp_table( 'clients' );
-	$seen    = array();
+	$seen     = array();
+	$last     = get_option( 'amptp_last_sync', array() );
+	$had_sync = ! empty( $last['ts'] );
 	$by_name = array();
 	$by_tel  = array();
 	$stats   = array(
@@ -83,6 +85,14 @@ function amptp_sync( $payload ) {
 			amptp_add_history( $id, $stage_no, $stage_label, $since_ymd ? $since_ymd['ymd'] : $today, $since_ymd ? 'arkusz' : 'panel', $now );
 			$stats['new_clients']++;
 			$was_who = '';
+			// Pierwsza synchronizacja wczytuje całą listę naraz – wtedy nie zgłaszamy „nowych”.
+			if ( $had_sync ) {
+				$text = "🆕 Nowy klient w panelu: {$data['name']}\nEtap: " . ( $stage_no ? $stage_no . '. ' : '' ) . $stage_label
+					. "\n" . amptp_panel_url( array( 'tab' => 'client', 'id' => $id ) );
+				if ( amptp_queue_message( 'new:' . $id, 'new', $text, $now ) ) {
+					$stats['queued']++;
+				}
+			}
 		} else {
 			$id = (int) $old->id;
 			$wpdb->update( $t, $data, array( 'id' => $id ) );

@@ -9,6 +9,32 @@ add_filter(
 		return $fake > 0 ? $fake : $now;
 	}
 );
+// Zamiast prawdziwego webhooka Make: adresy hook.test.example są przechwytywane i liczone.
+add_filter(
+	'amptp_refresh_url_ok',
+	function ( $ok, $url ) {
+		return $ok || 0 === strpos( $url, 'https://hook.test.example/' );
+	},
+	10,
+	2
+);
+add_filter(
+	'pre_http_request',
+	function ( $pre, $args, $url ) {
+		if ( 0 !== strpos( $url, 'https://hook.test.example/' ) ) {
+			return $pre;
+		}
+		update_option( 'amptp_test_hook_calls', (int) get_option( 'amptp_test_hook_calls', 0 ) + 1, false );
+		if ( false !== strpos( $url, 'resync' ) ) {
+			$last       = get_option( 'amptp_last_sync', array() );
+			$last['ts'] = amptp_now();
+			update_option( 'amptp_last_sync', $last, false );
+		}
+		return array( 'response' => array( 'code' => false !== strpos( $url, 'fail' ) ? 500 : 200, 'message' => '' ), 'body' => 'Accepted', 'headers' => array(), 'cookies' => array() );
+	},
+	10,
+	3
+);
 add_action(
 	'rest_api_init',
 	function () {
@@ -35,7 +61,7 @@ add_action(
 					foreach ( array( 'clients', 'history', 'films', 'outbox' ) as $t ) {
 						$wpdb->query( 'DELETE FROM ' . amptp_table( $t ) );
 					}
-					foreach ( array( 'amptp_last_sync', 'amptp_tg_chat', 'amptp_limits', 'amptp_limits_tbd', 'amptp_test_now', 'amptp_digest_hour', 'amptp_quiet_from' ) as $o ) {
+					foreach ( array( 'amptp_last_sync', 'amptp_tg_chat', 'amptp_limits', 'amptp_limits_tbd', 'amptp_test_now', 'amptp_digest_hour', 'amptp_quiet_from', 'amptp_tg_chat_michal', 'amptp_refresh_url', 'amptp_test_hook_calls' ) as $o ) {
 						delete_option( $o );
 					}
 					$u = get_user_by( 'login', 'michal' );
@@ -56,6 +82,7 @@ add_action(
 					global $wpdb;
 					return array(
 						'secret'  => get_option( 'amptp_secret' ),
+						'hooks'   => (int) get_option( 'amptp_test_hook_calls', 0 ),
 						'history' => $wpdb->get_results( 'SELECT h.*, c.name FROM ' . amptp_table( 'history' ) . ' h JOIN ' . amptp_table( 'clients' ) . ' c ON c.id = h.client_id ORDER BY h.id' ),
 						'outbox'  => $wpdb->get_results( 'SELECT * FROM ' . amptp_table( 'outbox' ) . ' ORDER BY id' ),
 						'clients' => $wpdb->get_results( 'SELECT id, name, stage_no, who, active FROM ' . amptp_table( 'clients' ) . ' ORDER BY id' ),

@@ -34,7 +34,10 @@ const payload = (clients, films) => ({ spreadsheetId: 'test', valueRanges: [{ ra
   const setNow = (s) => post('amptp-test/v1/now', { ts: pl(s) });
   const state = async () => (await api.get('/wp-json/amptp-test/v1/state')).json();
   const sync = (body, s = secret) => post('amptp/v1/sync', body, { 'X-AMPTP-Secret': s });
-  const outbox = async () => (await api.get('/wp-json/amptp/v1/outbox', { headers: { 'X-AMPTP-Secret': secret } })).json();
+  const outboxRaw = async () => (await api.get('/wp-json/amptp/v1/outbox', { headers: { 'X-AMPTP-Secret': secret } })).json();
+  const ack = (id, s = secret) => post('amptp/v1/outbox/ack', { id }, { 'X-AMPTP-Secret': s });
+  // Jak scenariusz Make: odbiera wiadomości i potwierdza każdą po wysłaniu.
+  const outbox = async () => { const o = await outboxRaw(); for (const m of o.messages) { await ack(m.id); } return o; };
   await setNow('2031-03-14 08:00');
 
   console.log('1. Sekret i walidacja synchronizacji');
@@ -346,6 +349,88 @@ const payload = (clients, films) => ({ spreadsheetId: 'test', valueRanges: [{ ra
   await shot('6-wyniki');
   resp = await mi.page.goto('/wp-admin/admin.php?page=amptp&tab=month');
   ok(resp.status() === 200 && (await mi.page.locator('[data-amptp="service"]').count()) === 5, 'Michał widzi obsługę miesięczną');
+
+
+  console.log('13. Ponawianie wysyłki, odbiorcy, HeyGen, „Odśwież teraz”');
+  await setNow('2031-05-21 09:00');
+  const KASIA2 = { ...KASIA, 'Na kogo czeka': 'Marek', 'Następny krok': 'Przełącz HeyGen na Konto B dla Kasia Bajkowa', 'Konto HeyGen': 'Konto B' };
+  const ZOSIA2 = { ...ZOSIA, 'Na kogo czeka': 'Marek', 'Następny krok': 'przełącz HeyGen na Konto B dla Zosia Legendarna', 'Konto HeyGen': 'Konto B', 'Termin': '2031-05-20' };
+  const ADAM2 = { ...ADAM, 'Na kogo czeka': 'Marek', 'Następny krok': 'Przełącz HeyGen na Konto A dla Adam Mityczny', 'Konto HeyGen': 'Konto A' };
+  await sync(payload([KASIA2, TOMEK, ZOSIA2, IGA, ADAM2], films2));
+  await outbox();
+  await page.goto('/wp-admin/admin.php?page=amptp');
+  const mk = (await cards('Marek')).map((x) => x.replace(/\s+/g, ' '));
+  const hg = mk.filter((x) => x.includes('Przełącz HeyGen'));
+  eq(hg.length, 2, 'HeyGen: jedno zadanie na konto, nie na klienta');
+  ok(hg[0].includes('Kasia Bajkowa, Zosia Legendarna') && hg[0].includes('Przełącz HeyGen na Konto B') && hg[0].includes('zaległe'), 'HeyGen: klienci z tego samego konta razem, najpilniejszy termin: ' + hg[0]);
+  ok(hg[1].includes('Adam Mityczny') && hg[1].includes('Konto A'), 'HeyGen: drugie konto osobno');
+  await noOverflow('dziś z HeyGen');
+
+  eq((await api.post('/wp-json/amptp/v1/outbox/ack', { data: { id: 1 } })).status(), 401, 'potwierdzenie bez sekretu: 401');
+  eq((await ack(0)).status(), 400, 'potwierdzenie bez id: 400');
+  const NOWY = { 'Data zakupu': '2031-05-21', 'Imię': 'Nela', 'Nazwisko': 'Świeża', 'Telefon': '+15550100016', 'Filmy / mies.': '8', 'Etap': '1', 'Etap od': '2031-05-21', 'Na kogo czeka': 'Claude' };
+  j = await (await sync(payload([KASIA2, TOMEK, ZOSIA2, IGA, ADAM2, NOWY], films2))).json();
+  eq(j.queued, 1, 'nowy klient trafia do kolejki');
+  o = await outboxRaw();
+  ok(o.count === 1 && o.messages[0].kind === 'new' && o.messages[0].chat_id === '700000001' && o.messages[0].try === 1 && o.messages[0].text.includes('Nowy klient w panelu: Nela Świeża'), 'nowy klient: wiadomość do Marka, bez rozmowy Michała tylko jedna');
+  const mid = o.messages[0].id;
+  eq((await outboxRaw()).count, 0, 'bez potwierdzenia: nie wcześniej niż po 10 minutach');
+  await setNow('2031-05-21 09:11');
+  o = await outboxRaw();
+  ok(o.count === 1 && o.messages[0].id === mid && o.messages[0].try === 2, 'bez potwierdzenia: ta sama wiadomość wydana ponownie');
+  let pg = await (await api.get('/wp-json/amptp/v1/ping', { headers: { 'X-AMPTP-Secret': secret } })).json();
+  eq(pg.outbox, { retrying: 1, failed: 0 }, 'ping pokazuje wiadomość czekającą na ponowienie');
+  for (const t of ['09:22', '09:33', '09:44']) { await setNow('2031-05-21 ' + t); o = await outboxRaw(); }
+  eq(o.messages[0].try, 5, 'piąta próba');
+  await setNow('2031-05-21 09:55');
+  eq((await outboxRaw()).count, 0, 'po pięciu próbach wiadomość nie jest już wydawana');
+  await page.goto('/wp-admin/admin.php?page=amptp&tab=settings');
+  ok((await page.locator('[data-amptp="outbox-problems"]').innerText()).includes('1 porzuconych'), 'ustawienia pokazują niedostarczoną wiadomość');
+  eq((await (await ack(mid)).json()).acked, true, 'potwierdzenie oznacza wiadomość jako wysłaną');
+  eq((await (await ack(mid)).json()).acked, false, 'powtórne potwierdzenie nic nie zmienia');
+  await page.fill('input[name="amptp_tg_chat_michal"]', '700000002');
+  await page.fill('input[name="amptp_refresh_url"]', 'https://zly.example/hook');
+  await page.click('button[name="amptp_save"]');
+  await page.waitForSelector('[data-amptp="saved"]');
+  eq(await page.inputValue('input[name="amptp_refresh_url"]'), '', 'adres spoza Make odrzucony');
+  await page.goto('/wp-admin/admin.php?page=amptp');
+  eq(await page.locator('[data-amptp="refresh"]').count(), 0, 'bez adresu webhooka nie ma przycisku');
+  const NOWY2 = { ...NOWY, 'Imię': 'Ola', 'Nazwisko': 'Dzisiejsza', 'Telefon': '+15550100017' };
+  await sync(payload([KASIA2, TOMEK, ZOSIA2, IGA, ADAM2, NOWY, NOWY2], films2));
+  o = await outbox();
+  eq(o.messages.filter((m) => m.kind === 'new').map((m) => m.chat_id).sort(), ['700000001', '700000002'], 'nowy klient: wiadomość do obu rozmów');
+  ok(o.messages.filter((m) => m.kind !== 'new').every((m) => m.chat_id === '700000001'), 'pozostałe wiadomości tylko do Marka');
+
+  await page.goto('/wp-admin/admin.php?page=amptp&tab=settings');
+  await page.fill('input[name="amptp_refresh_url"]', 'https://hook.test.example/resync');
+  await page.click('button[name="amptp_save"]');
+  await page.waitForSelector('[data-amptp="saved"]');
+  const hooks0 = (await state()).hooks;
+  await setNow('2031-05-21 15:00');
+  await page.goto('/wp-admin/admin.php?page=amptp');
+  ok((await page.locator('[data-amptp="sync-note"]').innerText()).includes('ponad 3 godziny temu'), 'przed odświeżeniem: stare dane');
+  await page.click('[data-amptp="refresh"]');
+  await page.waitForSelector('[data-amptp="refresh-note"]');
+  ok((await page.locator('[data-amptp="refresh-note"]').innerText()).includes('Odświeżone'), 'Odśwież teraz: potwierdzenie');
+  ok(!(await page.locator('[data-amptp="sync-note"]').innerText()).includes('ponad 3 godziny'), 'Odśwież teraz: dane świeże');
+  eq((await state()).hooks, hooks0 + 1, 'webhook wywołany dokładnie raz');
+  await noOverflow('dziś z przyciskiem');
+  await shot('7-odswiez');
+  await page.goto('/wp-admin/admin.php?page=amptp&tab=settings');
+  await page.fill('input[name="amptp_refresh_url"]', 'https://hook.test.example/fail');
+  await page.click('button[name="amptp_save"]');
+  await page.waitForSelector('[data-amptp="saved"]');
+  await page.goto('/wp-admin/admin.php?page=amptp');
+  await page.click('[data-amptp="refresh"]');
+  await page.waitForSelector('[data-amptp="refresh-note"]');
+  ok((await page.locator('[data-amptp="refresh-note"]').innerText()).includes('Nie udało się'), 'Odśwież teraz: błąd Make jest widoczny');
+  resp = await ad.ctx.request.post(BASE + '/wp-admin/admin-post.php', { form: { action: 'amptp_refresh' } });
+  eq(resp.status(), 403, 'odświeżenie bez nonce odrzucone');
+  await mi.page.goto('/wp-admin/admin.php?page=amptp');
+  await mi.page.click('[data-amptp="refresh"]');
+  await mi.page.waitForSelector('[data-amptp="refresh-note"]');
+  ok(true, 'Michał może odświeżyć');
+  ok(!(await mi.page.content()).includes('hook.test.example'), 'adres webhooka nie jest widoczny poza Ustawieniami');
 
   await browser.close();
   console.log(`e2e: ${pass} z ${pass + fail} asercji`);

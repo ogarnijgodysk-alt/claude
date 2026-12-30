@@ -7,9 +7,9 @@ czy mieści się w planie, następny krok i termin. Zrobiony pod telefon.
 Źródłem prawdy jest arkusz Google „CRM Michała” (zakładki „Klienci” i „Filmy”). Automaty i Claude piszą do arkusza,
 Make co godzinę wysyła jego stan do wtyczki, panel tylko pokazuje. W panelu niczego się nie edytuje.
 
-Paczka do wgrania: `dist/amp-team-panel-0.1.0.zip`. Zrzuty ekranu (dane zmyślone): `docs/`.
+Paczka do wgrania: `dist/amp-team-panel-0.2.0.zip`. Zrzuty ekranu (dane zmyślone): `docs/`.
 
-## Co jest w wersji 0.1
+## Co jest w wersji 0.2
 
 - **Dziś** – zadania na dziś i zaległe, pogrupowane po osobie (Marek, Michał, Claude, Grok, „czekamy na klienta”).
 - **Klienci** – lista: etap, od kiedy, dni w etapie i limit, na kogo czeka, status (w terminie / zagrożone / po terminie), następny krok, termin.
@@ -17,11 +17,15 @@ Paczka do wgrania: `dist/amp-team-panel-0.1.0.zip`. Zrzuty ekranu (dane zmyślon
 - **Ustawienia** – sekret dla Make, limity dni na etap, identyfikator rozmowy Telegrama, dostęp dla kont bez roli administratora.
 - Synchronizacja z arkusza i kolejka wiadomości na Telegram (poranne „Dziś do zrobienia” i powiadomienia).
 
-W 0.2: obsługa miesięczna (pakiet a scenariusze i filmy w miesiącu) i wyniki (publikacje, zasięgi, zapytania).
+- **Miesiąc** (od 0.2) – obsługa miesięczna na klienta: faza, kupione filmy, miesiąc od zakupu, zapas w tygodniach, zaległe publikacje z przyczyną, pasek ostatnich 8 tygodni, a dla każdego miesiąca scenariusze zaakceptowane / filmy wysłane / zaakceptowane / opublikowane wobec kupionych i co zalega.
+- **Wyniki** (od 0.2) – publikacje, zasięg, wyświetlenia po 7 dniach, zapytania: razem i na klienta. Liczby wpisuje się ręcznie w zakładce „Filmy”; automatycznego pobierania jeszcze nie ma.
+- Faza klienta (Wdrożenie / Pierwsza paczka / Obsługa miesięczna) jest też na liście klientów i na karcie.
+
+Aktualizacja z 0.1: wgrać nowy zip przez „Dodaj nową → Wyślij wtyczkę” i potwierdzić zastąpienie. Ustawienia, sekret i historia zostają.
 
 ## Instalacja w 5 krokach
 
-1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `amp-team-panel-0.1.0.zip` → Włącz.
+1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `amp-team-panel-0.2.0.zip` → Włącz.
 2. W menu pojawia się **Team Panel**. Wejdź w zakładkę **Ustawienia** i skopiuj **Sekret**.
 3. W Make otwórz scenariusz „Team Panel – synchronizacja…” (id 9507343), kliknij ostatni moduł („Wyślij do Team Panelu”),
    w nagłówku `X-AMPTP-Secret` zamień `WKLEJ_SEKRET_Z_USTAWIEN_WTYCZKI` na skopiowany sekret, zapisz.
@@ -60,7 +64,7 @@ Jeden wiersz na film.
 | Kolumna | Nagłówek | Co wpisać |
 |---|---|---|
 | A | Klient | „Imię Nazwisko” dokładnie jak w „Klienci” (albo numer telefonu klienta). |
-| B | Miesiąc | Miesiąc obsługi: `2027-01`. |
+| B | Miesiąc | Numer miesiąca rozliczeniowego liczonego od daty zakupu: `1`, `2`, `3`… (panel przyjmie też `2027-01`, wtedy porównuje z miesiącem kalendarzowym). |
 | C | Nr | Numer filmu w miesiącu: 1, 2, 3… |
 | D | Tytuł | Roboczy tytuł. |
 | E | Status scenariusza | `w pracy`, `wysłany`, `poprawki`, `zaakceptowany`. |
@@ -70,7 +74,7 @@ Jeden wiersz na film.
 | I | Opublikowany | Data publikacji. |
 | J | Link | Link do filmu. |
 | K | Uwagi | Dowolnie. |
-| L–O | Wyświetlenia 48h, Wyświetlenia 7 dni, Zasięg, Zapytania | Pod widok „Wyniki” w 0.2; na razie puste albo ręcznie. |
+| L–O | Wyświetlenia 48h, Wyświetlenia 7 dni, Zasięg, Zapytania | Widok „Wyniki”. Wpisywane ręcznie; puste pole to brak danych, nie zero. |
 
 ## Jak panel liczy status i zadania
 
@@ -80,6 +84,17 @@ Jeden wiersz na film.
 - **Dziś do zrobienia**: sprawa czekająca na kogoś z nas bez wpisanego terminu jest na dziś (limit etapu pokazuje „najpóźniej”); sprawa z terminem w przyszłości i sprawy czekające na klienta są pod „Później”. Gdy klient milczy 2 i 5 dni, Claude dostaje „Przypomnienie do klienta”; od 7 dni Michał dostaje „Zadzwoń do klienta”.
 - **Historia etapów**: wtyczka zapisuje wejście w etap, gdy przy synchronizacji widzi inny etap niż poprzednio. Data to „Etap od”, jeśli zmieniono ją razem z etapem, inaczej dzień synchronizacji. Etapy sprzed instalacji panelu nie mają dat.
 - Klient usunięty z arkusza znika z list; historia zostaje.
+
+### Fazy, miesiące i rozliczenie tygodniowe (0.2, według PROCES.md)
+
+- **Kupione** = liczba z kolumny „Filmy / mies.”. Tekst bez liczby albo puste pole to **brak danych do uzupełnienia przez Michała**, nie zero; panel nie liczy wtedy zaległości ani zadań z rozliczenia.
+- **Faza 1 Wdrożenie**: etapy 1–16; panel pokazuje dzień od zakupu i plan (suma limitów etapów 1–16 z Ustawień). **Faza 2 Pierwsza paczka**: od etapu 17, dopóki opublikowanych filmów jest mniej niż kupionych na miesiąc. **Faza 3 Obsługa miesięczna**: potem.
+- **Stan filmu** panel bierze z dat (Wysłany, Zaakceptowany, Opublikowany), a gdy ich nie ma, ze statusu. Film wysłany liczy się jako scenariusz zaakceptowany.
+- **Miesiąc**: zakończony miesiąc z brakami wobec kupionych jest „po terminie”; w trwającym braki są „do zrobienia”.
+- **Tygodnie** liczone od daty zakupu, obowiązek tygodniowy = kupione ÷ 4. Obowiązek zaczyna biec w tygodniu pierwszej akceptacji filmu przez klienta (założenie panelu, **do potwierdzenia przez Marka**). Zaległość = wymagane do końca zeszłego tygodnia minus opublikowane; niedobór przechodzi na kolejne tygodnie.
+- **Zapas** = filmy zaakceptowane i nieopublikowane ÷ obowiązek tygodniowy. Poniżej 1 tygodnia powstaje zadanie na dziś: przypomnienie klientowi (gdy materiały czekają u niego), kontrola filmów dla Marka (gdy paczka stoi na kontroli) albo nowa paczka do akceptacji.
+- **Przyczyna zaległości**: „na nas” (zaakceptowane filmy czekają na publikację albo brak nowej paczki), „czeka na klienta”, „czeka na Marka”. Panel wnioskuje ją ze statusów filmów.
+- Zadania z rozliczenia trafiają do widoku „Dziś” i do porannej wiadomości na Telegram.
 
 ## Scenariusze Make (zespół 2175967, eu1)
 
@@ -124,8 +139,8 @@ Wszystkie wymagają nagłówka `X-AMPTP-Secret`.
 
 ```
 tools/build.sh            # składnia PHP, testy logiki, zip w dist/
-php tests/logic-test.php  # 80 asercji
-node tests/e2e.js         # 90 asercji, opis w tests/README.md
+php tests/logic-test.php  # 138 asercji
+node tests/e2e.js         # 125 asercji, opis w tests/README.md
 ```
 
 Nie sprawdzone: działanie na serwerze aimodelspartners.com i pełny przebieg Make → wtyczka → Telegram (wymaga instalacji i sekretu).

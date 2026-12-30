@@ -147,3 +147,69 @@ function amptp_clients_evaluated( $now = null ) {
 	}
 	return $out;
 }
+
+/** Wartość komórki z karty klienta po kluczu nagłówka (np. „datazakupu”). */
+function amptp_client_cell( $client, $key ) {
+	$cells = json_decode( $client->data, true );
+	foreach ( is_array( $cells ) ? $cells : array() as $cell ) {
+		if ( amptp_header_key( $cell[0] ) === $key ) {
+			return (string) $cell[1];
+		}
+	}
+	return '';
+}
+
+/** Wiersz filmu z bazy → tablica dla logiki; „extra” to wszystkie kolumny po kluczu nagłówka. */
+function amptp_film_array( $f ) {
+	$extra = array();
+	$cells = json_decode( $f->data, true );
+	foreach ( is_array( $cells ) ? $cells : array() as $cell ) {
+		$extra[ amptp_header_key( $cell[0] ) ] = (string) $cell[1];
+	}
+	return array_merge( get_object_vars( $f ), array( 'extra' => $extra ) );
+}
+
+/** Filmy pogrupowane po kliencie: client_id → lista tablic. */
+function amptp_films_by_client() {
+	$out = array();
+	foreach ( amptp_get_films() as $f ) {
+		$out[ (int) $f->client_id ][] = amptp_film_array( $f );
+	}
+	return $out;
+}
+
+function amptp_client_service( $client, array $films, $now = null ) {
+	return amptp_service(
+		array(
+			'stage_no' => (int) $client->stage_no,
+			'purchase' => amptp_client_cell( $client, 'datazakupu' ),
+			'bought'   => amptp_client_cell( $client, 'filmymies' ),
+		),
+		$films,
+		amptp_limits(),
+		null === $now ? amptp_now() : $now,
+		amptp_tz()
+	);
+}
+
+/** Aktywni klienci z oceną etapu i obrazem obsługi: jak amptp_clients_evaluated() + „service”. */
+function amptp_clients_serviced( $now = null ) {
+	$now   = null === $now ? amptp_now() : $now;
+	$films = amptp_films_by_client();
+	$rows  = amptp_clients_evaluated( $now );
+	foreach ( $rows as $i => $row ) {
+		$rows[ $i ]['service'] = amptp_client_service( $row['client'], isset( $films[ $row['id'] ] ) ? $films[ $row['id'] ] : array(), $now );
+	}
+	return $rows;
+}
+
+/** Wszystkie zadania: z etapów i z rozliczenia tygodniowego. */
+function amptp_all_tasks( $now ) {
+	$tz    = amptp_tz();
+	$rows  = amptp_clients_serviced( $now );
+	$tasks = amptp_tasks( $rows, $now, $tz );
+	foreach ( $rows as $row ) {
+		$tasks = array_merge( $tasks, amptp_weekly_tasks( $row, $row['service']['weekly'], amptp_today( $now, $tz ) ) );
+	}
+	return $tasks;
+}

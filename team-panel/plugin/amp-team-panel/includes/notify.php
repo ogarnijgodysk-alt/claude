@@ -47,7 +47,7 @@ function amptp_prepare_messages( $now ) {
 
 	if ( $hour >= amptp_digest_hour() ) {
 		$key = 'digest:' . $local->format( 'Y-m-d' );
-		$txt = amptp_digest_text( amptp_tasks( $rows, $now, $tz ), $now, $tz, amptp_panel_url() );
+		$txt = amptp_digest_text( amptp_all_tasks( $now ), $now, $tz, amptp_panel_url() );
 		if ( amptp_queue_message( $key, 'digest', $txt, $now ) ) {
 			// Zaległości są już w zestawieniu – nie wysyłamy ich drugi raz osobno.
 			global $wpdb;

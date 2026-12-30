@@ -165,5 +165,126 @@ ok( isset( $t['klienci'] ) && ! isset( $t['ok'] ), 'prosta postać ładunku' );
 eq( amptp_payload_tables( 'tekst' ), array(), 'ładunek nie-tablica' );
 eq( amptp_urls( 'brak brief.md; transkrypcja: https://example.com/a/b?x=1, i https://example.org/c.' ), array( 'https://example.com/a/b?x=1', 'https://example.org/c' ), 'adresy z komórki' );
 
+
+// ---------- 0.2: filmy, miesiące, fazy, rozliczenie tygodniowe, wyniki ----------
+eq( amptp_bought( '8' ), 8, 'kupione: liczba' );
+eq( amptp_bought( ' 4 filmy' ), 4, 'kupione: liczba z opisem' );
+eq( amptp_bought( 'do potwierdzenia' ), null, 'kupione: tekst to brak danych, nie zero' );
+eq( amptp_bought( '' ), null, 'kupione: puste to brak danych' );
+eq( amptp_int( '3 400' ), 3400, 'liczba ze spacją' );
+eq( amptp_int( '' ), null, 'pusta liczba to brak danych' );
+
+$film = function ( $month, $num, $script, $status, $sent = '', $acc = '', $pub = '', $extra = array() ) {
+	return array( 'month' => $month, 'num' => $num, 'title' => 'T' . $num, 'script_status' => $script, 'film_status' => $status, 'sent_on' => $sent, 'accepted_on' => $acc, 'published_on' => $pub, 'link' => '', 'extra' => $extra );
+};
+$fl = amptp_film_flags( $film( '1', '1', 'wysłany', '' ) );
+eq( array( $fl['script_ok'], $fl['script_sent'], $fl['sent'] ), array( false, true, false ), 'scenariusz wysłany, niezaakceptowany' );
+$fl = amptp_film_flags( $film( '1', '1', '', 'Wysłany do akceptacji', '2031-05-01' ) );
+eq( array( $fl['script_ok'], $fl['sent'], $fl['accepted'], $fl['at_client'] ), array( true, true, false, true ), 'film u klienta; scenariusz liczony jako zaakceptowany' );
+$fl = amptp_film_flags( $film( '1', '1', '', 'poprawki', '2031-05-01' ) );
+eq( $fl['at_client'], false, 'poprawki: nie czeka na klienta' );
+$fl = amptp_film_flags( $film( '1', '1', 'zaakceptowany', 'kontrola Marka' ) );
+eq( array( $fl['at_marek'], $fl['sent'] ), array( true, false ), 'kontrola Marka' );
+$fl = amptp_film_flags( $film( '1', '1', '', 'Opublikowany' ) );
+eq( array( $fl['sent'], $fl['accepted'], $fl['published'] ), array( true, true, true ), 'opublikowany ze statusu, bez dat' );
+$fl = amptp_film_flags( $film( '1', '1', '', '', '', '2031-05-02' ) );
+eq( array( $fl['accepted'], $fl['published'] ), array( true, false ), 'zaakceptowany z daty' );
+
+// Kasia: 8 filmów / mies., zakup 1.03.2031, dziś 20.05.2031.
+$kasia = array();
+for ( $i = 1; $i <= 8; $i++ ) {
+	$kasia[] = $film( '1', (string) $i, 'zaakceptowany', $i <= 6 ? 'opublikowany' : 'zaakceptowany', '2031-03-18', '2031-03-20', $i <= 6 ? '2031-03-' . ( 20 + $i ) : '' );
+}
+$kasia[] = $film( '2', '1', 'zaakceptowany', 'wysłany', '2031-05-18' );
+$kasia[] = $film( '2', '2', 'zaakceptowany', 'w produkcji' );
+$kasia[] = $film( '2', '3', 'zaakceptowany', '' );
+$ms = amptp_month_stats( $kasia );
+eq( $ms['1'], array( 'films' => 8, 'scripts_ok' => 8, 'sent' => 8, 'accepted' => 8, 'published' => 6 ), 'miesiąc 1: liczniki' );
+eq( $ms['2'], array( 'films' => 3, 'scripts_ok' => 3, 'sent' => 1, 'accepted' => 0, 'published' => 0 ), 'miesiąc 2: liczniki' );
+eq( amptp_month_gaps( $ms['1'], 8 ), array( 'zaakceptowane do publikacji: 2' ), 'miesiąc 1: co zalega' );
+eq( amptp_month_gaps( $ms['2'], 8 ), array( 'scenariusze do akceptacji: 5', 'filmy do wysłania: 7', 'czekają na akceptację klienta: 1' ), 'miesiąc 2: co zalega' );
+eq( amptp_month_gaps( $ms['2'], null ), array( 'brak liczby kupionych filmów w karcie (Michał)' ), 'brak kupionych: brak danych' );
+eq( amptp_month_gaps( array( 'films' => 4, 'scripts_ok' => 4, 'sent' => 4, 'accepted' => 4, 'published' => 4 ), 4 ), array(), 'komplet: nic nie zalega' );
+
+eq( amptp_billing_month( '2031-03-01', '2031-03-01' ), 1, 'miesiąc rozliczeniowy: dzień zakupu' );
+eq( amptp_billing_month( '2031-03-01', '2031-03-31' ), 1, 'miesiąc rozliczeniowy: ostatni dzień pierwszego' );
+eq( amptp_billing_month( '2031-03-01', '2031-04-01' ), 2, 'miesiąc rozliczeniowy: pierwszy dzień drugiego' );
+eq( amptp_billing_month( '2031-03-01', '2031-05-20' ), 3, 'miesiąc rozliczeniowy: trzeci' );
+eq( amptp_billing_month( '', '2031-05-20' ), null, 'miesiąc rozliczeniowy: brak daty zakupu' );
+eq( amptp_billing_range( '2031-03-01', 3 ), array( '2031-05-01', '2031-05-31' ), 'zakres miesiąca rozliczeniowego' );
+eq( amptp_month_state( '1', 3, '2031-05-20' ), 'past', 'miesiąc 1 przy trzecim: zakończony' );
+eq( amptp_month_state( '3', 3, '2031-05-20' ), 'current', 'miesiąc 3: trwa' );
+eq( amptp_month_state( '2031-06', 3, '2031-05-20' ), 'future', 'miesiąc kalendarzowy w przyszłości' );
+eq( amptp_month_state( 'wiosna', 3, '2031-05-20' ), 'unknown', 'miesiąc w nieznanym zapisie' );
+
+eq( amptp_phase( 11, 8, 0, 1 ), array( 1, 'Wdrożenie' ), 'faza 1: etapy 1–16' );
+eq( amptp_phase( 17, 8, 6, 3 ), array( 2, 'Pierwsza paczka' ), 'faza 2: opublikowane mniej niż kupione' );
+eq( amptp_phase( 21, 8, 8, 2 ), array( 3, 'Obsługa miesięczna' ), 'faza 3: pierwsza paczka dostarczona' );
+eq( amptp_phase( 18, null, 3, 1 ), array( 2, 'Pierwsza paczka' ), 'faza bez liczby kupionych: pierwszy miesiąc' );
+eq( amptp_phase( 18, null, 3, 4 ), array( 3, 'Obsługa miesięczna' ), 'faza bez liczby kupionych: kolejne miesiące' );
+
+$w = amptp_weekly( '2031-03-01', 8, $kasia, '2031-05-20', $tz );
+eq( array( $w['ready'], $w['quota'], $w['required'], $w['published'], $w['arrears'], $w['buffer'], $w['buffer_weeks'] ), array( true, 2, 18, 6, 12, 2, 1.0 ), 'tygodnie: obowiązek 2/tydz., zaległe 12, zapas 1 tydz.' );
+eq( $w['cause'], 'na nas: zaakceptowane filmy czekają na publikację', 'przyczyna zaległości: publikacja po naszej stronie' );
+eq( count( $w['weeks'] ), 8, 'pokazujemy ostatnie 8 tygodni' );
+$last = end( $w['weeks'] );
+eq( array( $last['n'], $last['from'], $last['to'], $last['current'] ), array( 12, '2031-05-17', '2031-05-23', true ), 'bieżący tydzień od daty zakupu' );
+$wt = amptp_weekly_tasks( array( 'id' => 7, 'name' => 'Kasia Bajkowa' ), $w, '2031-05-20' );
+eq( count( $wt ), 1, 'zapas równy tygodniowi: tylko zadanie o zaległych publikacjach' );
+eq( array( $wt[0]['who'], $wt[0]['bucket'], amptp_task_due_label( $wt[0] ) ), array( 'Claude', 'late', 'zaległe' ), 'zadanie o zaległych publikacjach' );
+ok( false !== strpos( $wt[0]['what'], 'Zaległe publikacje: 12' ), 'treść zadania o zaległych publikacjach' );
+
+// Zosia: 4 / mies., zakup 6.05.2031; 2 opublikowane, 2 czekają u klienta.
+$zosia = array(
+	$film( '1', '1', 'zaakceptowany', 'opublikowany', '2031-05-09', '2031-05-10', '2031-05-12', array( 'wyswietlenia48h' => '1200', 'wyswietlenia7dni' => '3 400', 'zasieg' => '5000', 'zapytania' => '2' ) ),
+	$film( '1', '2', 'zaakceptowany', 'opublikowany', '2031-05-09', '2031-05-10', '2031-05-19' ),
+	$film( '1', '3', 'zaakceptowany', 'wysłany', '2031-05-18' ),
+	$film( '1', '4', 'zaakceptowany', 'wysłany', '2031-05-18' ),
+);
+$w = amptp_weekly( '2031-05-06', 4, $zosia, '2031-05-20', $tz );
+eq( array( $w['ready'], $w['required'], $w['published'], $w['arrears'], $w['buffer_weeks'], $w['at_client'] ), array( true, 2, 2, 0, 0.0, 2 ), 'Zosia: bez zaległości, zapas 0' );
+eq( $w['cause'], 'czeka na klienta: materiały do akceptacji', 'niski zapas: przyczyna po stronie klienta' );
+$wt = amptp_weekly_tasks( array( 'id' => 8, 'name' => 'Zosia Legendarna' ), $w, '2031-05-20' );
+eq( array( count( $wt ), $wt[0]['who'], $wt[0]['bucket'], $wt[0]['what'] ), array( 1, 'Claude', 'today', 'Przypomnienie klientowi: materiały czekają na akceptację – zapas 0 tyg.' ), 'zapas poniżej tygodnia: przypomnienie klientowi' );
+
+$zosia_m = $zosia;
+$zosia_m[2] = $film( '1', '3', 'zaakceptowany', 'kontrola Marka' );
+$zosia_m[3] = $film( '1', '4', 'zaakceptowany', 'kontrola Marka' );
+$w  = amptp_weekly( '2031-05-06', 4, $zosia_m, '2031-05-20', $tz );
+$wt = amptp_weekly_tasks( array( 'id' => 8, 'name' => 'Zosia Legendarna' ), $w, '2031-05-20' );
+eq( array( $wt[0]['who'], $w['cause'] ), array( 'Marek', 'czeka na Marka: kontrola filmów' ), 'paczka stoi na kontroli: zadanie dla Marka' );
+$w  = amptp_weekly( '2031-05-06', 4, array_slice( $zosia, 0, 2 ), '2031-05-20', $tz );
+$wt = amptp_weekly_tasks( array( 'id' => 8, 'name' => 'Zosia Legendarna' ), $w, '2031-05-20' );
+eq( $wt[0]['what'], 'Nowa paczka do akceptacji – zapas 0 tyg.', 'nic w drodze: nowa paczka' );
+
+$w = amptp_weekly( '2031-05-06', null, $zosia, '2031-05-20', $tz );
+ok( ! $w['ready'] && false !== strpos( $w['why'], 'Brak liczby kupionych' ), 'tygodnie: brak liczby kupionych to brak danych' );
+eq( amptp_weekly_tasks( array( 'id' => 8, 'name' => 'x' ), $w, '2031-05-20' ), array(), 'brak danych: żadnych zadań z rozliczenia' );
+$w = amptp_weekly( '2031-05-06', 4, array( $film( '1', '1', 'zaakceptowany', 'wysłany', '2031-05-18' ) ), '2031-05-20', $tz );
+ok( ! $w['ready'] && false !== strpos( $w['why'], 'nie zaakceptował' ), 'tygodnie: przed pierwszą akceptacją obowiązek nie biegnie' );
+$w = amptp_weekly( '', 4, $zosia, '2031-05-20', $tz );
+ok( ! $w['ready'] && false !== strpos( $w['why'], 'Brak daty zakupu' ), 'tygodnie: brak daty zakupu' );
+
+$res = amptp_results( $zosia );
+eq( array( $res['published'], $res['reach'], $res['views7'], $res['inquiries'], $res['filled'] ), array( 2, 5000, 3400, 2, 1 ), 'wyniki: sumy i liczba filmów z danymi' );
+eq( array( $res['films'][0]['views48'], $res['films'][1]['reach'] ), array( 1200, null ), 'wyniki: puste zostaje puste' );
+$res = amptp_results( array_slice( $zosia, 2 ) );
+eq( array( $res['published'], $res['reach'] ), array( 0, null ), 'wyniki: brak publikacji' );
+eq( array( amptp_num( null ), amptp_num( 12345 ) ), array( '–', '12 345' ), 'zapis liczb' );
+
+$svc = amptp_service( array( 'stage_no' => 20, 'purchase' => '2031-03-01', 'bought' => '8' ), $kasia, $lim, $at( '2031-05-20 12:00' ), $tz );
+eq( array( $svc['phase_no'], $svc['phase_detail'], $svc['billing_month'], $svc['billing_range'] ), array( 2, 'zaakceptowane 8 z 8, opublikowane 6 z 8', 3, array( '2031-05-01', '2031-05-31' ) ), 'obsługa: faza 2 i miesiąc rozliczeniowy' );
+eq( array( $svc['months']['1']['overdue'], $svc['months']['2']['overdue'], $svc['months']['2']['state'] ), array( true, true, 'past' ), 'obsługa: zakończone miesiące z brakami są po terminie' );
+$svc = amptp_service( array( 'stage_no' => 3, 'purchase' => '15.05.2031', 'bought' => '4' ), array(), $lim, $at( '2031-05-20 12:00' ), $tz );
+$plan = 0;
+for ( $i = 1; $i <= 16; $i++ ) {
+	$plan += $lim[ $i ];
+}
+eq( array( $svc['phase_no'], $svc['phase_detail'], $svc['phase_late'] ), array( 1, 'dzień 5 od zakupu, plan ' . $plan . ' dni', false ), 'obsługa: faza 1 liczy dni od zakupu' );
+$svc = amptp_service( array( 'stage_no' => 3, 'purchase' => '2031-01-01', 'bought' => '4' ), array(), $lim, $at( '2031-05-20 12:00' ), $tz );
+eq( $svc['phase_late'], true, 'obsługa: wdrożenie dłuższe niż plan' );
+$svc = amptp_service( array( 'stage_no' => 18, 'purchase' => '2031-04-22', 'bought' => 'do potwierdzenia' ), array(), $lim, $at( '2031-05-20 12:00' ), $tz );
+eq( array( $svc['bought'], $svc['bought_raw'], $svc['phase_no'] ), array( null, 'do potwierdzenia', 2 ), 'obsługa: brak liczby kupionych' );
+
 echo "logika: $pass z " . ( $pass + $fail ) . " asercji\n";
 exit( $fail ? 1 : 0 );

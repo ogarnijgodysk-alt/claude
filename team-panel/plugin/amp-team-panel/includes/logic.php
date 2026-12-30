@@ -470,6 +470,9 @@ function amptp_group_tasks( array $tasks, array $buckets ) {
 }
 
 function amptp_task_due_label( array $t ) {
+	if ( isset( $t['label'] ) ) {
+		return $t['label'];
+	}
 	if ( 'late' === $t['bucket'] ) {
 		return $t['late_days'] > 0 ? 'zaległe ' . amptp_days_label( $t['late_days'] ) : 'termin minął dziś';
 	}
@@ -562,4 +565,348 @@ function amptp_client_key( array $cells ) {
 
 function amptp_client_name( array $cells ) {
 	return trim( ( isset( $cells['imie'] ) ? $cells['imie'] : '' ) . ' ' . ( isset( $cells['nazwisko'] ) ? $cells['nazwisko'] : '' ) );
+}
+
+/* ---------- 0.2: fazy, obsługa miesięczna, rozliczenie tygodniowe, wyniki ---------- */
+
+/** „8” albo „8 filmów” → 8. Tekst bez liczby („do potwierdzenia”) → null: brak danych, nie zero. */
+function amptp_bought( $text ) {
+	return preg_match( '/^\s*(\d{1,3})\b/', (string) $text, $m ) ? (int) $m[1] : null;
+}
+
+function amptp_int( $text ) {
+	$digits = preg_replace( '/[^\d]/', '', (string) $text );
+	return '' === $digits ? null : (int) $digits;
+}
+
+/**
+ * Gdzie jest film. Daty mają pierwszeństwo, status je uzupełnia.
+ *
+ * @param array $f script_status, film_status, sent_on, accepted_on, published_on.
+ */
+function amptp_film_flags( array $f ) {
+	$script    = amptp_fold( isset( $f['script_status'] ) ? $f['script_status'] : '' );
+	$film      = amptp_fold( isset( $f['film_status'] ) ? $f['film_status'] : '' );
+	$has       = function ( $key ) use ( $f ) {
+		return isset( $f[ $key ] ) && '' !== trim( (string) $f[ $key ] );
+	};
+	$published = $has( 'published_on' ) || false !== strpos( $film, 'opublik' );
+	$accepted  = $published || $has( 'accepted_on' ) || false !== strpos( $film, 'zaakcept' );
+	$sent      = $accepted || $has( 'sent_on' ) || false !== strpos( $film, 'wyslan' ) || false !== strpos( $film, 'poprawk' );
+	$script_ok = $sent || false !== strpos( $script, 'zaakcept' );
+	return array(
+		'script_ok'   => $script_ok,
+		'script_sent' => ! $script_ok && false !== strpos( $script, 'wyslan' ),
+		'sent'        => $sent,
+		'accepted'    => $accepted,
+		'published'   => $published,
+		'at_client'   => $sent && ! $accepted && false === strpos( $film, 'poprawk' ),
+		'at_marek'    => ! $sent && false !== strpos( $film, 'kontrola' ),
+	);
+}
+
+/** Liczniki filmów po miesiącu: miesiąc → films, scripts_ok, sent, accepted, published. */
+function amptp_month_stats( array $films ) {
+	$out = array();
+	foreach ( $films as $f ) {
+		$month = isset( $f['month'] ) && '' !== trim( (string) $f['month'] ) ? trim( (string) $f['month'] ) : '(bez miesiąca)';
+		if ( ! isset( $out[ $month ] ) ) {
+			$out[ $month ] = array( 'films' => 0, 'scripts_ok' => 0, 'sent' => 0, 'accepted' => 0, 'published' => 0 );
+		}
+		$fl = amptp_film_flags( $f );
+		$out[ $month ]['films']++;
+		foreach ( array( 'scripts_ok' => 'script_ok', 'sent' => 'sent', 'accepted' => 'accepted', 'published' => 'published' ) as $k => $flag ) {
+			if ( $fl[ $flag ] ) {
+				$out[ $month ][ $k ]++;
+			}
+		}
+	}
+	uksort( $out, 'strnatcmp' );
+	return $out;
+}
+
+/** Co zalega w miesiącu względem liczby kupionej. Zwraca listę zdań; pusta = komplet. */
+function amptp_month_gaps( array $s, $bought ) {
+	$out = array();
+	if ( null === $bought ) {
+		return array( 'brak liczby kupionych filmów w karcie (Michał)' );
+	}
+	if ( $s['scripts_ok'] < $bought ) {
+		$out[] = 'scenariusze do akceptacji: ' . ( $bought - $s['scripts_ok'] );
+	}
+	if ( $s['sent'] < $bought ) {
+		$out[] = 'filmy do wysłania: ' . ( $bought - $s['sent'] );
+	}
+	if ( $s['accepted'] < $s['sent'] ) {
+		$out[] = 'czekają na akceptację klienta: ' . ( $s['sent'] - $s['accepted'] );
+	}
+	if ( $s['published'] < $s['accepted'] ) {
+		$out[] = 'zaakceptowane do publikacji: ' . ( $s['accepted'] - $s['published'] );
+	}
+	return $out;
+}
+
+/** Numer miesiąca rozliczeniowego liczonego od daty zakupu (1 = pierwszy). */
+function amptp_billing_month( $purchase_ymd, $today ) {
+	if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $purchase_ymd ) || $today < $purchase_ymd ) {
+		return null;
+	}
+	$a = new DateTime( $purchase_ymd, new DateTimeZone( 'UTC' ) );
+	$b = new DateTime( $today, new DateTimeZone( 'UTC' ) );
+	$d = $a->diff( $b );
+	return $d->y * 12 + $d->m + 1;
+}
+
+/**
+ * Trzy fazy z PROCES.md: 1. Wdrożenie (etapy 1–16), 2. Pierwsza paczka (do opublikowania tylu filmów,
+ * ile klient kupił na pierwszy miesiąc), 3. Obsługa miesięczna.
+ */
+function amptp_phase( $stage_no, $bought, $published_total, $billing_month ) {
+	if ( $stage_no >= 1 && $stage_no <= 16 ) {
+		return array( 1, 'Wdrożenie' );
+	}
+	if ( $stage_no < 1 ) {
+		return array( 0, 'faza nieznana' );
+	}
+	if ( null !== $bought ? $published_total < $bought : ( null === $billing_month || $billing_month <= 1 ) ) {
+		return array( 2, 'Pierwsza paczka' );
+	}
+	return array( 3, 'Obsługa miesięczna' );
+}
+
+/**
+ * Rozliczenie tygodniowe. Tygodnie liczymy od daty zakupu, obowiązek tygodniowy = kupione / 4.
+ * Obowiązek publikacji zaczyna się w tygodniu pierwszej akceptacji filmu przez klienta
+ * (wcześniej trwa wdrożenie i nie ma czego publikować).
+ */
+function amptp_weekly( $purchase_ymd, $bought, array $films, $today, DateTimeZone $tz ) {
+	$out = array(
+		'ready'        => false,
+		'why'          => '',
+		'quota'        => 0,
+		'weeks'        => array(),
+		'required'     => 0,
+		'published'    => 0,
+		'arrears'      => 0,
+		'buffer'       => 0,
+		'buffer_weeks' => null,
+		'at_client'    => 0,
+		'at_marek'     => 0,
+		'cause'        => '',
+	);
+	$first = '';
+	$dates = array();
+	foreach ( $films as $f ) {
+		$fl = amptp_film_flags( $f );
+		if ( $fl['published'] ) {
+			$out['published']++;
+			$p = amptp_parse_date( isset( $f['published_on'] ) ? $f['published_on'] : '', $tz );
+			if ( $p ) {
+				$dates[] = $p['ymd'];
+			}
+		} elseif ( $fl['accepted'] ) {
+			$out['buffer']++;
+		}
+		if ( $fl['at_client'] || $fl['script_sent'] ) {
+			$out['at_client']++;
+		}
+		if ( $fl['at_marek'] ) {
+			$out['at_marek']++;
+		}
+		$a = amptp_parse_date( isset( $f['accepted_on'] ) ? $f['accepted_on'] : '', $tz );
+		if ( $a && ( '' === $first || $a['ymd'] < $first ) ) {
+			$first = $a['ymd'];
+		}
+	}
+	if ( null === $bought || $bought < 1 ) {
+		$out['why'] = 'Brak liczby kupionych filmów w karcie (kolumna „Filmy / mies.”, uzupełnia Michał).';
+		return $out;
+	}
+	if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $purchase_ymd ) ) {
+		$out['why'] = 'Brak daty zakupu w karcie.';
+		return $out;
+	}
+	$out['quota']        = $bought / 4;
+	$out['buffer_weeks'] = round( $out['buffer'] / $out['quota'], 1 );
+	if ( '' === $first ) {
+		$out['why'] = 'Klient nie zaakceptował jeszcze żadnego filmu – obowiązek publikacji nie biegnie.';
+		return $out;
+	}
+	$out['ready'] = true;
+	$week_of      = function ( $ymd ) use ( $purchase_ymd ) {
+		return (int) floor( amptp_days_between( $purchase_ymd, $ymd ) / 7 ) + 1;
+	};
+	$start   = max( 1, $week_of( $first ) );
+	$current = max( $start, $week_of( $today ) );
+	for ( $n = max( $start, $current - 7 ); $n <= $current; $n++ ) {
+		$from  = amptp_add_days( $purchase_ymd, 7 * ( $n - 1 ) );
+		$to    = amptp_add_days( $purchase_ymd, 7 * $n - 1 );
+		$count = 0;
+		foreach ( $dates as $d ) {
+			if ( $d >= $from && $d <= $to ) {
+				$count++;
+			}
+		}
+		$out['weeks'][] = array( 'n' => $n, 'from' => $from, 'to' => $to, 'published' => $count, 'current' => $n === $current );
+	}
+	// Zaległość narasta: liczą się tylko tygodnie już zakończone, a niedobór przechodzi na kolejne.
+	$out['required'] = (int) floor( $out['quota'] * ( $current - $start ) + 0.0001 );
+	$out['arrears']  = max( 0, $out['required'] - $out['published'] );
+	if ( $out['arrears'] > 0 || $out['buffer_weeks'] < 1 ) {
+		if ( $out['buffer'] > 0 && $out['arrears'] > 0 ) {
+			$out['cause'] = 'na nas: zaakceptowane filmy czekają na publikację';
+		} elseif ( $out['at_client'] > 0 ) {
+			$out['cause'] = 'czeka na klienta: materiały do akceptacji';
+		} elseif ( $out['at_marek'] > 0 ) {
+			$out['cause'] = 'czeka na Marka: kontrola filmów';
+		} else {
+			$out['cause'] = 'na nas: brak nowej paczki';
+		}
+	}
+	return $out;
+}
+
+/** Zadania z rozliczenia tygodniowego: zapas poniżej tygodnia i zaległe publikacje. */
+function amptp_weekly_tasks( array $row, array $w, $today ) {
+	$tasks = array();
+	if ( ! $w['ready'] ) {
+		return $tasks;
+	}
+	$base = array(
+		'client_id' => $row['id'],
+		'client'    => $row['name'],
+		'stage'     => 'rozliczenie tygodniowe',
+		'due_ymd'   => $today,
+		'due_time'  => '',
+		'bucket'    => 'today',
+		'late_days' => 0,
+		'today'     => $today,
+	);
+	$who = 0 === strpos( $w['cause'], 'czeka na Marka' ) ? 'Marek' : 'Claude';
+	if ( $w['arrears'] > 0 ) {
+		$tasks[] = array_merge( $base, array( 'who' => $who, 'bucket' => 'late', 'label' => 'zaległe', 'what' => 'Zaległe publikacje: ' . $w['arrears'] . ' (' . $w['cause'] . ')' ) );
+	}
+	if ( $w['buffer_weeks'] < 1 ) {
+		$what    = $w['at_client'] > 0 ? 'Przypomnienie klientowi: materiały czekają na akceptację' : ( $w['at_marek'] > 0 ? 'Kontrola filmów (paczka czeka)' : 'Nowa paczka do akceptacji' );
+		$tasks[] = array_merge( $base, array( 'who' => $w['at_client'] < 1 && $w['at_marek'] > 0 ? 'Marek' : 'Claude', 'what' => $what . ' – zapas ' . str_replace( '.', ',', (string) $w['buffer_weeks'] ) . ' tyg.' ) );
+	}
+	return $tasks;
+}
+
+/** Wyniki klienta: lista opublikowanych filmów z liczbami i sumy. Puste liczby zostają puste (null). */
+function amptp_results( array $films ) {
+	$out = array( 'films' => array(), 'published' => 0, 'reach' => null, 'views7' => null, 'inquiries' => null, 'filled' => 0 );
+	foreach ( $films as $f ) {
+		if ( ! amptp_film_flags( $f )['published'] ) {
+			continue;
+		}
+		$extra = isset( $f['extra'] ) && is_array( $f['extra'] ) ? $f['extra'] : array();
+		$item  = array(
+			'title'     => trim( ( isset( $f['num'] ) && '' !== $f['num'] ? 'Film ' . $f['num'] : 'Film' ) . ( ! empty( $f['title'] ) ? ' – ' . $f['title'] : '' ) ),
+			'month'     => isset( $f['month'] ) ? $f['month'] : '',
+			'date'      => isset( $f['published_on'] ) ? $f['published_on'] : '',
+			'link'      => isset( $f['link'] ) ? $f['link'] : '',
+			'views48'   => amptp_int( isset( $extra['wyswietlenia48h'] ) ? $extra['wyswietlenia48h'] : '' ),
+			'views7'    => amptp_int( isset( $extra['wyswietlenia7dni'] ) ? $extra['wyswietlenia7dni'] : '' ),
+			'reach'     => amptp_int( isset( $extra['zasieg'] ) ? $extra['zasieg'] : '' ),
+			'inquiries' => amptp_int( isset( $extra['zapytania'] ) ? $extra['zapytania'] : '' ),
+		);
+		$out['published']++;
+		$any = false;
+		foreach ( array( 'reach', 'views7', 'inquiries' ) as $k ) {
+			if ( null !== $item[ $k ] ) {
+				$out[ $k ] = (int) $out[ $k ] + $item[ $k ];
+				$any       = true;
+			}
+		}
+		if ( $any || null !== $item['views48'] ) {
+			$out['filled']++;
+		}
+		$out['films'][] = $item;
+	}
+	return $out;
+}
+
+function amptp_num( $n ) {
+	return null === $n ? '–' : number_format( (int) $n, 0, ',', ' ' );
+}
+
+/** Stan miesiąca z zakładki „Filmy”: numer miesiąca rozliczeniowego (1, 2, 3…) albo RRRR-MM. */
+function amptp_month_state( $label, $billing_month, $today ) {
+	$label = trim( (string) $label );
+	if ( preg_match( '/^\d{1,3}$/', $label ) && null !== $billing_month ) {
+		$n = (int) $label;
+		return $n < $billing_month ? 'past' : ( $n === $billing_month ? 'current' : 'future' );
+	}
+	if ( preg_match( '/^(\d{4})-(\d{1,2})$/', $label, $m ) ) {
+		$ym  = sprintf( '%04d-%02d', $m[1], $m[2] );
+		$now = substr( $today, 0, 7 );
+		return $ym < $now ? 'past' : ( $ym === $now ? 'current' : 'future' );
+	}
+	return 'unknown';
+}
+
+/** Zakres dat miesiąca rozliczeniowego nr n (od daty zakupu). */
+function amptp_billing_range( $purchase_ymd, $n ) {
+	$tz = new DateTimeZone( 'UTC' );
+	$a  = new DateTime( $purchase_ymd, $tz );
+	$b  = new DateTime( $purchase_ymd, $tz );
+	$a->modify( '+' . ( $n - 1 ) . ' month' );
+	$b->modify( '+' . $n . ' month' )->modify( '-1 day' );
+	return array( $a->format( 'Y-m-d' ), $b->format( 'Y-m-d' ) );
+}
+
+/**
+ * Cały obraz obsługi jednego klienta: faza, miesiące, rozliczenie tygodniowe, wyniki.
+ *
+ * @param array $c     stage_no, purchase (tekst z karty), bought (tekst z karty).
+ * @param array $films Filmy klienta jako tablice (pola jak w amptp_film_flags + month, num, title, link, extra).
+ */
+function amptp_service( array $c, array $films, array $limits, $now, DateTimeZone $tz ) {
+	$today    = amptp_today( $now, $tz );
+	$p        = amptp_parse_date( isset( $c['purchase'] ) ? $c['purchase'] : '', $tz );
+	$purchase = $p ? $p['ymd'] : '';
+	$bought   = amptp_bought( isset( $c['bought'] ) ? $c['bought'] : '' );
+	$bm       = amptp_billing_month( $purchase, $today );
+	$totals   = array( 'films' => 0, 'scripts_ok' => 0, 'sent' => 0, 'accepted' => 0, 'published' => 0 );
+	$months   = array();
+	foreach ( amptp_month_stats( $films ) as $label => $s ) {
+		foreach ( $totals as $k => $v ) {
+			$totals[ $k ] += $s[ $k ];
+		}
+		$state = amptp_month_state( $label, $bm, $today );
+		$gaps  = 'future' === $state ? array() : amptp_month_gaps( $s, $bought );
+		$months[ $label ] = array_merge( $s, array( 'state' => $state, 'gaps' => $gaps, 'overdue' => 'past' === $state && $gaps ) );
+	}
+	$stage = (int) $c['stage_no'];
+	$phase = amptp_phase( $stage, $bought, $totals['published'], $bm );
+	$plan  = 0;
+	for ( $i = 1; $i <= 16; $i++ ) {
+		$plan += isset( $limits[ $i ] ) ? (int) $limits[ $i ] : 0;
+	}
+	$day = '' !== $purchase && $today >= $purchase ? amptp_days_between( $purchase, $today ) : null;
+	if ( 1 === $phase[0] ) {
+		$detail = null === $day ? 'brak daty zakupu w karcie' : 'dzień ' . $day . ' od zakupu, plan ' . $plan . ' dni';
+	} elseif ( 2 === $phase[0] ) {
+		$detail = null === $bought ? 'brak liczby kupionych filmów' : 'zaakceptowane ' . $totals['accepted'] . ' z ' . $bought . ', opublikowane ' . $totals['published'] . ' z ' . $bought;
+	} elseif ( 3 === $phase[0] ) {
+		$detail = null === $bm ? '' : 'miesiąc ' . $bm . ' od zakupu';
+	} else {
+		$detail = '';
+	}
+	return array(
+		'purchase'      => $purchase,
+		'bought'        => $bought,
+		'bought_raw'    => isset( $c['bought'] ) ? trim( (string) $c['bought'] ) : '',
+		'billing_month' => $bm,
+		'billing_range' => null !== $bm ? amptp_billing_range( $purchase, $bm ) : null,
+		'phase_no'      => $phase[0],
+		'phase'         => $phase[1],
+		'phase_detail'  => $detail,
+		'phase_late'    => 1 === $phase[0] && null !== $day && $day > $plan,
+		'months'        => $months,
+		'totals'        => $totals,
+		'weekly'        => amptp_weekly( $purchase, $bought, $films, $today, $tz ),
+		'results'       => amptp_results( $films ),
+	);
 }

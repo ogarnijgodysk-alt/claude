@@ -205,7 +205,7 @@ const payload = (clients, films) => ({ spreadsheetId: 'test', valueRanges: [{ ra
   await page.waitForSelector('[data-amptp="saved"]');
   resp = await mi.page.goto('/wp-admin/admin.php?page=amptp');
   ok(resp.status() === 200 && (await mi.page.locator('.amptp').innerText()).includes('Dziś do zrobienia'), 'po nadaniu dostępu Michał widzi panel');
-  eq(await mi.page.locator('.amptp-tab').allInnerTexts(), ['Dziś', 'Klienci'], 'Michał nie widzi zakładki Ustawienia');
+  eq(await mi.page.locator('.amptp-tab').allInnerTexts(), ['Dziś', 'Klienci', 'Miesiąc', 'Wyniki'], 'Michał nie widzi zakładki Ustawienia');
   await mi.page.goto('/wp-admin/admin.php?page=amptp&tab=settings');
   ok(!(await mi.page.content()).includes(secret), 'Michał nie zobaczy sekretu');
   resp = await mi.ctx.request.post(BASE + '/wp-admin/admin-post.php', { form: { action: 'amptp_save_settings', amptp_tg_chat: '123456' } });
@@ -266,6 +266,86 @@ const payload = (clients, films) => ({ spreadsheetId: 'test', valueRanges: [{ ra
   await setNow('2031-03-17 12:00');
   await page.goto('/wp-admin/admin.php?page=amptp');
   ok((await page.locator('[data-amptp="sync-note"]').innerText()).includes('ponad 3 godziny temu'), 'ostrzeżenie o starych danych');
+
+
+  console.log('11. Obsługa miesięczna, fazy, rozliczenie tygodniowe');
+  await setNow('2031-05-20 12:00');
+  const F2 = [...FHEAD, 'Wyświetlenia 48h', 'Wyświetlenia 7 dni', 'Zasięg', 'Zapytania'];
+  const KASIA = { 'Data zakupu': '2031-03-01', 'Imię': 'Kasia', 'Nazwisko': 'Bajkowa', 'Telefon': '+15550100011', 'Filmy / mies.': '8', 'Etap': '20', 'Etap od': '2031-05-19', 'Na kogo czeka': 'klient' };
+  const TOMEK = { 'Data zakupu': '2031-04-22', 'Imię': 'Tomek', 'Nazwisko': 'Baśniowy', 'Telefon': '+15550100012', 'Filmy / mies.': 'do potwierdzenia', 'Etap': '18', 'Etap od': '2031-05-19', 'Na kogo czeka': 'klient' };
+  const ZOSIA = { 'Data zakupu': '2031-05-06', 'Imię': 'Zosia', 'Nazwisko': 'Legendarna', 'Telefon': '+15550100013', 'Filmy / mies.': '4', 'Etap': '17', 'Etap od': '2031-05-19', 'Na kogo czeka': 'klient' };
+  const IGA = { 'Data zakupu': '2031-05-15', 'Imię': 'Iga', 'Nazwisko': 'Nowa', 'Telefon': '+15550100014', 'Filmy / mies.': '4', 'Etap': '3', 'Etap od': '2031-05-19', 'Na kogo czeka': 'klient' };
+  const ADAM = { 'Data zakupu': '2031-04-25', 'Imię': 'Adam', 'Nazwisko': 'Mityczny', 'Telefon': '+15550100015', 'Filmy / mies.': '4', 'Etap': '21', 'Etap od': '2031-05-19', 'Na kogo czeka': 'klient' };
+  const films2 = [F2];
+  for (let i = 1; i <= 8; i++) films2.push(['Kasia Bajkowa', '1', String(i), 'Bajka ' + i, 'zaakceptowany', i <= 6 ? 'opublikowany' : 'zaakceptowany', '2031-03-18', '2031-03-20', i <= 6 ? '2031-03-' + (20 + i) : '']);
+  films2.push(['Kasia Bajkowa', '2', '1', 'Bajka 9', 'zaakceptowany', 'wysłany', '2031-05-18'], ['Kasia Bajkowa', '2', '2', 'Bajka 10', 'zaakceptowany', 'w produkcji'], ['Kasia Bajkowa', '2', '3', 'Bajka 11', 'zaakceptowany', '']);
+  films2.push(['Tomek Baśniowy', '1', '1', 'Baśń 1', 'zaakceptowany', 'opublikowany', '2031-05-01', '2031-05-02', '2031-05-03']);
+  films2.push(['Zosia Legendarna', '1', '1', 'Legenda 1', 'zaakceptowany', 'opublikowany', '2031-05-09', '2031-05-10', '2031-05-12', 'https://example.com/legenda1', '', '1200', '3 400', '5000', '2']);
+  films2.push(['Zosia Legendarna', '1', '2', 'Legenda 2', 'zaakceptowany', 'opublikowany', '2031-05-09', '2031-05-10', '2031-05-19']);
+  films2.push(['Zosia Legendarna', '1', '3', 'Legenda 3', 'zaakceptowany', 'wysłany', '2031-05-18'], ['Zosia Legendarna', '1', '4', 'Legenda 4', 'zaakceptowany', 'wysłany', '2031-05-18']);
+  for (let i = 1; i <= 4; i++) films2.push(['Adam Mityczny', '1', String(i), 'Mit ' + i, 'zaakceptowany', 'opublikowany', '2031-05-10', '2031-05-12', '2031-05-' + (12 + i), '', '', '', '', '1000', '']);
+  for (let i = 1; i <= 2; i++) films2.push(['Adam Mityczny', '2', String(i), 'Mit ' + (4 + i), 'zaakceptowany', 'zaakceptowany', '2031-05-15', '2031-05-17', '']);
+  j = await (await sync(payload([KASIA, TOMEK, ZOSIA, IGA, ADAM], films2))).json();
+  eq([j.clients, j.films], [5, 22], 'synchronizacja danych obsługi');
+  await page.goto('/wp-admin/admin.php?page=amptp&tab=clients');
+  ok((await card('Iga Nowa')).includes('Faza 1 · Wdrożenie') && (await card('Iga Nowa')).includes('dzień 5 od zakupu'), 'lista: faza 1 z dniami od zakupu');
+  ok((await card('Kasia Bajkowa')).includes('Faza 2 · Pierwsza paczka') && (await card('Kasia Bajkowa')).includes('opublikowane 6 z 8'), 'lista: faza 2 z licznikiem');
+  ok((await card('Adam Mityczny')).includes('Faza 3 · Obsługa miesięczna') && (await card('Adam Mityczny')).includes('miesiąc 1 od zakupu'), 'lista: faza 3');
+  await noOverflow('klienci z fazami');
+
+  await page.goto('/wp-admin/admin.php?page=amptp&tab=month');
+  eq(await page.locator('.amptp-tab.is-current').innerText(), 'Miesiąc', 'zakładka Miesiąc');
+  eq(await page.locator('[data-amptp="service"]').count(), 5, 'obsługa: karta dla każdego klienta');
+  eq((await page.locator('h3[data-amptp-svc]').allInnerTexts())[0], 'Kasia Bajkowa', 'obsługa: klient z zaległościami na górze');
+  const svc = async (name) => (await page.locator(`h3[data-amptp-svc]:has-text("${name}") + [data-amptp="service"]`).innerText()).replace(/\s+/g, ' ');
+  let k = await svc('Kasia Bajkowa');
+  ok(k.includes('8 filmów / mies. · 2 / tydz.'), 'Kasia: kupione i obowiązek tygodniowy: ' + k);
+  ok(k.includes('3 (01.05.2031 – 31.05.2031)'), 'Kasia: miesiąc rozliczeniowy od daty zakupu');
+  ok(k.includes('1 tyg.') && k.includes('2 zaakceptowanych, nieopublikowanych'), 'Kasia: zapas w tygodniach');
+  ok(k.includes('6 z 18 wymaganych') && k.includes('zaległe 12'), 'Kasia: zaległe publikacje');
+  ok(k.includes('na nas: zaakceptowane filmy czekają na publikację'), 'Kasia: przyczyna zaległości');
+  const m1 = (await page.locator('h3[data-amptp-svc]:has-text("Kasia Bajkowa") + [data-amptp="service"] [data-amptp-month="1"]').innerText()).replace(/\s+/g, ' ');
+  ok(m1.includes('8 / 8 8 / 8 8 / 8 6 / 8'), 'Kasia: wiersz miesiąca 1: ' + m1);
+  ok(k.includes('Po terminie: zaakceptowane do publikacji: 2') && k.includes('scenariusze do akceptacji: 5; filmy do wysłania: 7; czekają na akceptację klienta: 1'), 'Kasia: co zalega w miesiącach');
+  eq(await page.locator('h3[data-amptp-svc]:has-text("Kasia Bajkowa") + [data-amptp="service"] .amptp-week').count(), 8, 'Kasia: pasek ośmiu tygodni');
+  k = await svc('Tomek Baśniowy');
+  ok(k.includes('brak danych – uzupełnia Michał') && k.includes('do potwierdzenia') && !k.includes('0 filmów'), 'Tomek: brak liczby kupionych to brak danych, nie zero');
+  ok(k.includes('Brak liczby kupionych filmów w karcie'), 'Tomek: rozliczenie tygodniowe czeka na dane');
+  k = await svc('Zosia Legendarna');
+  ok(k.includes('0 tyg.') && k.includes('2 z 2 wymaganych') && !k.includes('zaległe') && k.includes('czeka na klienta'), 'Zosia: brak zaległości, zapas poniżej tygodnia: ' + k);
+  k = await svc('Iga Nowa');
+  ok(k.includes('nie zaakceptował jeszcze żadnego filmu') && k.includes('Brak filmów tego klienta'), 'Iga: wdrożenie, obowiązek nie biegnie');
+  await noOverflow('miesiąc');
+  await shot('5-miesiac');
+
+  await page.goto('/wp-admin/admin.php?page=amptp');
+  const cl = (await cards('Claude')).map((x) => x.replace(/\s+/g, ' '));
+  ok(cl.some((x) => x.includes('Kasia Bajkowa') && x.includes('Zaległe publikacje: 12') && x.includes('zaległe')), 'dziś: zaległe publikacje jako zadanie');
+  ok(cl.some((x) => x.includes('Zosia Legendarna') && x.includes('Przypomnienie klientowi') && x.includes('zapas 0 tyg.')), 'dziś: zadanie przy zapasie poniżej tygodnia');
+  ok(!cl.some((x) => x.includes('Tomek Baśniowy') && x.includes('publikacj')), 'dziś: bez zadań z rozliczenia, gdy brak danych');
+  o = await outbox();
+  const dg2 = (o.messages.find((m) => m.kind === 'digest') || { text: '' }).text;
+  ok(dg2.includes('Zaległe publikacje: 12') && dg2.includes('zapas 0 tyg.'), 'zestawienie na Telegram zawiera zadania z rozliczenia tygodniowego');
+
+  await page.goto('/wp-admin/admin.php?page=amptp&tab=client&id=' + (await state()).clients.find((x) => x.name === 'Zosia Legendarna').id);
+  ok((await page.locator('[data-amptp="service"]').innerText()).includes('Pierwsza paczka'), 'karta klienta: sekcja Obsługa z fazą');
+  await noOverflow('karta z obsługą');
+
+  console.log('12. Wyniki');
+  await page.goto('/wp-admin/admin.php?page=amptp&tab=results');
+  eq(await page.locator('.amptp-tab.is-current').innerText(), 'Wyniki', 'zakładka Wyniki');
+  const tiles = async (loc) => (await loc.locator('.amptp-tile').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim().toLowerCase());
+  eq(await tiles(page.locator('[data-amptp="results-total"]')), ['publikacje 13', 'zasięg 9 000', 'wyświetlenia 7 dni 3 400', 'zapytania 2'], 'wyniki: razem');
+  eq(await tiles(page.locator('h3[data-amptp-res]:has-text("Zosia Legendarna") + [data-amptp="results-client"]')), ['publikacje 2', 'zasięg 5 000', 'wyświetlenia 7 dni 3 400', 'zapytania 2'], 'wyniki: klient z liczbami');
+  eq(await tiles(page.locator('h3[data-amptp-res]:has-text("Tomek Baśniowy") + [data-amptp="results-client"]')), ['publikacje 1', 'zasięg –', 'wyświetlenia 7 dni –', 'zapytania –'], 'wyniki: puste pola to kreski, nie zera');
+  const body = (await page.locator('.amptp').innerText()).replace(/\s+/g, ' ');
+  ok(body.includes('Liczby wpisane dla 1 z 2 opublikowanych filmów'), 'wyniki: informacja o brakujących liczbach');
+  ok(body.includes('Iga Nowa Brak publikacji.'), 'wyniki: klient bez publikacji');
+  await page.locator('h3[data-amptp-res]:has-text("Zosia Legendarna") ~ details summary').first().click();
+  await noOverflow('wyniki');
+  await shot('6-wyniki');
+  resp = await mi.page.goto('/wp-admin/admin.php?page=amptp&tab=month');
+  ok(resp.status() === 200 && (await mi.page.locator('[data-amptp="service"]').count()) === 5, 'Michał widzi obsługę miesięczną');
 
   await browser.close();
   console.log(`e2e: ${pass} z ${pass + fail} asercji`);

@@ -53,6 +53,15 @@ Ustalone z Markiem 30.12. Nad 21 etapami jest prosty podział:
 
 „Kupione” bierzemy z zamówienia (Lejek → karta klienta, kolumna Filmy/mies.), nie z pamięci. Brak tej liczby to brak danych do uzupełnienia przez Michała, nie zero.
 
+### Rozliczenie tygodniowe
+
+Ustalone z Markiem 30.12. Liczbę kupioną na miesiąc dzielimy na cztery tygodnie: to tygodniowy obowiązek publikacji (8 filmów na miesiąc = 2 na tydzień). Rozliczamy się co tydzień, licząc tygodnie od daty zakupu.
+
+- Klient akceptuje filmy paczkami, zwykle po 4, nie pojedynczo. Jedna zaakceptowana paczka to zapas na kolejne tygodnie.
+- **Zapas** = filmy zaakceptowane, a jeszcze nieopublikowane, przeliczone na tygodnie. Cel: co najmniej jeden pełny tydzień zapasu u każdego klienta.
+- Gdy zapas spada poniżej tygodnia, powstaje zadanie: nowa paczka do akceptacji (albo przypomnienie klientowi, jeśli paczka czeka u niego).
+- Tydzień bez wymaganej liczby publikacji to zaległość widoczna w panelu, z przyczyną: czeka na klienta, na nas czy na Marka. Zaległość z winy klienta nie przepada, przechodzi na kolejne tygodnie.
+
 Każdy etap ma: co się dzieje, kto to robi, co kończy etap.
 
 | Nr | Etap | Kto | Koniec etapu |

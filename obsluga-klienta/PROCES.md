@@ -41,6 +41,18 @@ Stan: wersja pilotażowa dla 2–3 klientów. Część kroków jest ręczna i je
 
 ## Etapy
 
+### Trzy fazy (główny status klienta w panelu)
+
+Ustalone z Markiem 30.12. Nad 21 etapami jest prosty podział:
+
+| Faza | Od – do | Co mierzymy |
+|---|---|---|
+| 1. Wdrożenie | zakup → zaakceptowany pierwszy film (etapy 1–16) | dni od zakupu względem planu |
+| 2. Pierwsza paczka | pierwszy film → dostarczone pierwsze 8 filmów (albo tyle, ile klient kupił na pierwszy miesiąc) | X z 8 zaakceptowanych i opublikowanych |
+| 3. Obsługa miesięczna | każdy kolejny miesiąc rozliczeniowy, liczony od daty zakupu | kupione w zamówieniu vs scenariusze zaakceptowane vs filmy wysłane, zaakceptowane, opublikowane |
+
+„Kupione” bierzemy z zamówienia (Lejek → karta klienta, kolumna Filmy/mies.), nie z pamięci. Brak tej liczby to brak danych do uzupełnienia przez Michała, nie zero.
+
 Każdy etap ma: co się dzieje, kto to robi, co kończy etap.
 
 | Nr | Etap | Kto | Koniec etapu |

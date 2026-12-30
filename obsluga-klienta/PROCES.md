@@ -133,6 +133,38 @@ Link ze zgodą HeyGena jest ważny krótko, więc nie wysyłamy go w ciemno.
 
 Docelowo: stały link na naszej stronie, który tworzy świeży link HeyGena w chwili kliknięcia, wtedy umawianie nie jest potrzebne.
 
+## Ścieżka zapasowa: awatar ze zdjęcia (propozycja Marka 30.12, do zatwierdzenia szczegółów)
+
+Dla klientów, którzy utknęli na nagraniu albo na potwierdzeniu klona. Zamiast realistycznego klona z nagrania robimy
+prostszego, mniej realistycznego awatara z jednego zdjęcia klienta. Cel: klient dostaje pierwszy film w obiecanym
+czasie, a wdrożenie nie stoi tygodniami.
+
+**Kiedy proponujemy** (pierwszy spełniony warunek):
+- 5 dni od prośby o nagranie i brak nagrania mimo dwóch przypomnień;
+- 2 nieudane próby potwierdzenia klona (link wygasł, klient nie dał rady przejść kroku);
+- klient sam mówi, że nie chce albo nie może się nagrać.
+
+**Czego potrzebujemy od klienta:**
+- jednego dobrego zdjęcia wysłanego przez niego samego (zasady jak w „Zdjęcia: trzy drogi”);
+- pisemnej zgody w SMS-ie na użycie zdjęcia do awatara w jego filmach. Bez tej wiadomości nie zaczynamy.
+  Zdjęć z internetu ani z jego profili nie bierzemy sami;
+- głosu: krótka wiadomość głosowa od klienta (30–60 s) albo, gdy jej nie przyśle, neutralny głos z biblioteki,
+  który klient wybiera z dwóch próbek. Głosu z nagrań rozmów telefonicznych nie klonujemy.
+
+**Jak to idzie:** propozycja SMS-em (szablon do napisania) → zdjęcie i zgoda → 2 wersje awatara i 2 próbki głosu →
+klient wybiera tak jak przy klonie (etapy 9–12) → dalej zwykły proces od scenariuszy.
+
+**Zasady:**
+- klientowi mówimy wprost, że to wersja prostsza od pełnego klona i że w każdej chwili może dosłać nagranie,
+  a wtedy przechodzimy na pełnego klona bez dopłaty;
+- w karcie klienta kolumna „Uwagi”: „Typ: awatar ze zdjęcia” i data; panel pokazuje to przy kliencie;
+- decyzję o przejściu na tę ścieżkę podejmuje Marek (zadanie na Telegram: „<klient> utknął na <etap> od <n> dni,
+  zaproponować awatar ze zdjęcia?”); Claude sam jej nie proponuje klientowi;
+- kredyty: próbki 1–2 zdania, jak przy klonie.
+
+**Do sprawdzenia przed pierwszym użyciem:** jakość awatara ze zdjęcia na koncie, na którym jest klient (ruch, usta,
+gesty) i czy nadaje się do ujęć innych niż popiersie; porównanie na jednym kliencie testowym.
+
 ## Od scenariuszy do publikacji: kolejność i punkty kontrolne
 
 Automat w Make dla wymiany Grok–ChatGPT i dla b-roll: `SCENARIUSZE-MAKE.md`. Instrukcja dla modeli: `SCENARIUSZE-INSTRUKCJA.md`.

@@ -31,6 +31,7 @@ Stan: wersja pilotażowa dla 2–3 klientów. Część kroków jest ręczna i je
 17. **Kto dostaje powiadomienia** (decyzja Marka 30.12): do chwili zakupu wszystko o kliencie idzie do Michała (leady, rozmowy, płatność w toku). Od zakupu wszystko idzie do Marka: zadania, wiadomości od klienta, kontrole, zastoje. Samo powiadomienie „nowy klient kupił” dostają obaj (propozycja Claude, do potwierdzenia). Michał po zakupie dostaje tylko sprawy pieniędzy i reklamacji (zasada 9).
 
 18. **Nie pytamy klientów o liczbę zapytań** (decyzja Marka 30.12). Żadnych wiadomości w rodzaju „ile osób się odezwało po filmach?” ani o słabych wynikach: jeśli nikt nie pisze, sami zwracamy na to uwagę i źle nastawiamy klienta. Do klientów piszemy o tym, co zrobiliśmy i co wyszło dobrze. Zapytania oceniamy z danych (komentarze, kliknięcia, wiadomości, o których klient sam napisze).
+19. **SMS z efektami** (decyzja Marka 30.12). Zamiast pytać, wysyłamy klientowi krótką, motywującą wiadomość o wynikach: najwyżej raz na 7 dni i tylko gdy jest konkretny dobry wynik z Metricoola (próg wyświetleń, najlepszy film do tej pory, wzrost tydzień do tygodnia). 2–3 zdania po angielsku, prawdziwe liczby z nazwą filmu i kanału, na końcu co wychodzi dalej. Bez linków, bez nazw narzędzi, bez obietnic. Gdy nie ma się czym pochwalić, nie naciągamy liczb. Projekt przygotowuje nadzorca, zatwierdza Marek.
 
 ## Role
 

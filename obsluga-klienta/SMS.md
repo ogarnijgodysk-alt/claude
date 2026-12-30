@@ -103,3 +103,18 @@ Po drugim braku odpowiedzi nie piszemy trzeci raz: zadanie dla Michała, żeby z
 ## 18. Po STOP
 
 Nie wysyłamy nic. Powiadomienie dla Marka i Michała.
+
+## Awatar ze zdjęcia: propozycja i zgoda (wersja robocza, do zatwierdzenia przez Marka)
+
+Wysyłamy tylko po decyzji Marka dla konkretnego klienta (patrz PROCES.md, „Ścieżka zapasowa: awatar ze zdjęcia").
+
+**A. Propozycja**
+
+> Hi {first_name}, Mark here. To get your first video out without waiting on the recording, we can start with a simpler avatar made from one photo of you. It looks a bit less lifelike than the full version, and you can switch to the full one any time by sending the recording. Is that OK with you? Reply YES and I'll tell you what photo to send.
+
+**B. Po odpowiedzi YES**
+
+> Great, thank you. Please text me one clear photo of yourself: facing the camera, good light, the look you want in your videos. By sending it you confirm we can use this photo to create your avatar for your videos.
+
+Zgodą jest odpowiedź YES na A oraz zdjęcie przysłane przez klienta po B. Obie wiadomości zostają w rozmowie jako zapis.
+Bez YES nie prosimy o zdjęcie i niczego nie tworzymy.

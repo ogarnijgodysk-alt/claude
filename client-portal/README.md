@@ -1,4 +1,4 @@
-# Client Portal – AI Models Partners (wersja 0.3.0)
+# Client Portal – AI Models Partners (wersja 0.3.1)
 
 Osobna wtyczka WordPress z trzema stronami dla klienta pod stałym, prywatnym linkiem (bez logowania, po angielsku, pod telefon)
 i panelem dla obsługi (po polsku).
@@ -16,8 +16,13 @@ i panelem dla obsługi (po polsku).
   dziennik zdarzeń.
 - **Webhook**: akceptacja filmu, uwagi do filmu, nowe materiały, akceptacja scenariusza, uwagi do scenariusza.
   Format: [WEBHOOK.md](WEBHOOK.md).
-- **Wejście dla automatu** (od 0.3.0): `POST /wp-json/ampcp/v1/scripts` z nagłówkiem `X-AMPCP-Key` wstawia klientowi paczkę
-  scenariuszy bez klikania. Opis: [WEBHOOK.md](WEBHOOK.md), rozdział „Wejście: scenariusze".
+- **Wejścia dla automatu** z nagłówkiem `X-AMPCP-Key`, bez klikania w panelu. Opis: [WEBHOOK.md](WEBHOOK.md), rozdziały „Wejście: …".
+  - `/wp-json/ampcp/v1/clients` (od 0.3.1): załóż klienta albo zwróć istniejącego po `client_ref`; lista klientów z linkami i licznikami.
+  - `/wp-json/ampcp/v1/scripts` (od 0.3.0): wstaw paczkę scenariuszy; statusy i uwagi.
+  - `/wp-json/ampcp/v1/videos` (od 0.3.1): dodaj film z linku YouTube'a; statusy i uwagi.
+
+Zmiany w 0.3.1: wejścia dla automatu `clients` i `videos`, treść uwagi w statusach scenariuszy, klient może nie mieć folderu
+na Dysku (wtedy zakładka „Send footage" jest ukryta, a sam link pokazuje uprzejmy komunikat). Dane, linki i klucz bez zmian.
 
 Zmiany w 0.3.0: zakładka „Your scripts", sekcja „Scenariusze" w panelu, wejście REST dla automatu z kluczem, zdarzenia
 `script_approved` i `script_feedback`, pole `client.scripts_url` w zdarzeniach. Filmy i materiały działają bez zmian.
@@ -26,8 +31,8 @@ Zmiany w 0.2.0: link YouTube'a jako źródło filmu, pole „Format (YouTube)", 
 
 ## Wdrożenie (około 15 minut)
 
-1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `dist/amp-client-portal-0.3.0.zip` → Włącz.
-   Aktualizacja z 0.1.0 albo 0.2.0: wgraj nowy zip i potwierdź zastąpienie wtyczki; dane i linki klientów zostają.
+1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `dist/amp-client-portal-0.3.1.zip` → Włącz.
+   Aktualizacja z wcześniejszej wersji: wgraj nowy zip i potwierdź zastąpienie wtyczki; dane i linki klientów zostają.
 2. **Portal klienta → Ustawienia**: kliknij „Kopiuj kod".
 3. [script.google.com](https://script.google.com/) na koncie z folderem „Client Uploads" → Nowy projekt → wklej kod w miejsce Code.gs.
    To jest **nowy, osobny skrypt**; skryptu Avatar Capture nie ruszamy.
@@ -57,7 +62,7 @@ Hook: Two roofs, same street, very different price.
 Here is what actually drives the cost of a roof.
 ```
 
-**Automatem**: Ustawienia → „Wejście dla automatu (scenariusze)" pokazuje adres i klucz. Ten sam scenariusz (to samo
+**Automatem**: Ustawienia → „Wejście dla automatu" pokazuje adres i klucz. Ten sam scenariusz (to samo
 `external_id`) wysłany drugi raz niczego nie dubluje; wysłany ze zmienioną treścią staje się nową wersją i klient decyduje od nowa.
 
 **Co widzi obsługa**: status każdego scenariusza (czeka na klienta / zaakceptowany / uwagi klienta), historię decyzji z treścią
@@ -103,8 +108,8 @@ podlinkowany poza stroną klienta, ale nie jest chroniony tokenem.
   Nieważny link daje stronę 404 bez żadnych danych.
 - Każde wywołanie API działa tylko na danych klienta z tokenu: cudzy identyfikator filmu, scenariusza albo paczki zwraca 404.
 - Wejście dla automatu wymaga klucza w nagłówku `X-AMPCP-Key` (48 losowych znaków, porównanie odporne na pomiar czasu);
-  klucz w adresie nie działa. „Wygeneruj nowy klucz" w Ustawieniach od razu unieważnia stary. Kto ma klucz, może dodawać
-  scenariusze każdemu klientowi i czytać ich statusy, więc klucz trzymamy tylko w automacie.
+  klucz w adresie nie działa. „Wygeneruj nowy klucz" w Ustawieniach od razu unieważnia stary. Kto ma klucz, może zakładać
+  klientów, dodawać im scenariusze i filmy oraz czytać prywatne linki i statusy, więc klucz trzymamy tylko w automacie.
 - Panel: uprawnienie `manage_options` (filtr `ampcp_capability`) i nonce przy każdej zmianie.
 - Pliki: tylko zdjęcia, wideo i dźwięk (lista rozszerzeń), limit rozmiaru (domyślnie 2 GB) i 30 plików na paczkę.
   Typ pliku ustala serwer, nie przeglądarka.
@@ -122,6 +127,7 @@ plugin/amp-client-portal/
   includes/api.php           API stron klienta (token zamiast logowania)
   includes/events.php        webhook: wysyłka, ponawianie, zamykanie przerwanych paczek
   includes/scripts.php       scenariusze: API strony klienta, wejście dla automatu, sekcja w panelu
+  includes/automation.php    wejścia dla automatu: klienci i filmy z YouTube'a
   includes/admin.php         panel obsługi
   templates/, assets/        strony klienta i panel (CSS, JS)
   apps-script/Code.gs        skrypt Google: odbiór plików na Dysk

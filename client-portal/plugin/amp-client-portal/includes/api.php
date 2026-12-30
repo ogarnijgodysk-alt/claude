@@ -176,7 +176,7 @@ function ampcp_api_tickets( WP_REST_Request $request ) {
 	if ( ! $client ) {
 		return ampcp_api_error( 'bad_link', 'This link is not valid.', 403 );
 	}
-	if ( ! ampcp_script_url() || ! ampcp_secret() ) {
+	if ( ! ampcp_script_url() || ! ampcp_secret() || '' === $client->folder ) {
 		return ampcp_api_error( 'not_ready', 'Uploads are not available right now. Please text Marek.', 503 );
 	}
 	$files = $request->get_param( 'files' );

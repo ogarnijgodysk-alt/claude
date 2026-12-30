@@ -301,6 +301,16 @@ function ampcp_api_script_row( $script ) {
 	return $row;
 }
 
+/**
+ * Wiersz statusu z treścią ostatniej uwagi do bieżącej wersji: żeby nadzorca widział ją bez webhooka.
+ */
+function ampcp_api_script_status( $script ) {
+	$row            = ampcp_api_script_row( $script );
+	$view           = ampcp_script_view( $script );
+	$row['comment'] = 'changes' === $script->status ? $view['comment'] : '';
+	return $row;
+}
+
 function ampcp_api_scripts_in( WP_REST_Request $request ) {
 	$client = ampcp_api_find_client( $request );
 	if ( $client instanceof WP_REST_Response ) {
@@ -357,7 +367,7 @@ function ampcp_api_scripts_out( WP_REST_Request $request ) {
 				'ref' => $client->ref,
 			),
 			'scripts_url' => ampcp_client_url( $client, 'scripts' ),
-			'scripts'     => array_map( 'ampcp_api_script_row', ampcp_scripts( $client->id ) ),
+			'scripts'     => array_map( 'ampcp_api_script_status', ampcp_scripts( $client->id ) ),
 		)
 	);
 }

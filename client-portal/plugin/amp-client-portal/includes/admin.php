@@ -153,7 +153,7 @@ function ampcp_admin_clients_page() {
 				<tr class="<?php echo $c->active ? '' : 'ampcp-off'; ?>">
 					<td><strong><a href="<?php echo esc_url( ampcp_admin_url( array( 'client' => $c->id ) ) ); ?>"><?php echo esc_html( ampcp_client_name( $c ) ); ?></a></strong><?php echo $c->active ? '' : ' <span class="ampcp-tag">wyłączony</span>'; ?></td>
 					<td><?php echo esc_html( $c->ref ); ?></td>
-					<td><?php echo esc_html( $c->folder ); ?></td>
+					<td><?php echo '' !== $c->folder ? esc_html( $c->folder ) : '<span class="description">brak (materiały wyłączone)</span>'; ?></td>
 					<td>
 						<?php
 						$sc    = isset( $scounts[ $c->id ] ) ? $scounts[ $c->id ] : array();
@@ -204,7 +204,7 @@ function ampcp_admin_client_form( $client ) {
 			<tr><th><label for="ampcp-first">Imię</label></th><td><input id="ampcp-first" name="first_name" type="text" class="regular-text" required maxlength="100" value="<?php echo esc_attr( $client ? $client->first_name : '' ); ?>"><p class="description">Tak, jak zwracamy się do klienta. Widoczne na jego stronach („Hi Jane”).</p></td></tr>
 			<tr><th><label for="ampcp-last">Nazwisko</label></th><td><input id="ampcp-last" name="last_name" type="text" class="regular-text" maxlength="100" value="<?php echo esc_attr( $client ? $client->last_name : '' ); ?>"></td></tr>
 			<tr><th><label for="ampcp-ref">Identyfikator</label></th><td><input id="ampcp-ref" name="ref" type="text" class="regular-text" maxlength="100" value="<?php echo esc_attr( $client ? $client->ref : '' ); ?>"><p class="description">Identyfikator klienta z CRM (np. numer wiersza w zakładce „Klienci”). Trafia do zdarzeń na webhooku.</p></td></tr>
-			<tr><th><label for="ampcp-folder">Folder na Dysku</label></th><td><input id="ampcp-folder" name="folder" type="text" class="regular-text" maxlength="120" value="<?php echo esc_attr( $client ? $client->folder : '' ); ?>" placeholder="Imię Nazwisko"><p class="description">Nazwa folderu klienta w „Client Uploads”, dokładnie taka jak na Dysku. Puste = „Imię Nazwisko”. Materiały trafiają do podfolderu 04_Materials.</p></td></tr>
+			<tr><th><label for="ampcp-folder">Folder na Dysku</label></th><td><input id="ampcp-folder" name="folder" type="text" class="regular-text" maxlength="120" value="<?php echo esc_attr( $client ? $client->folder : '' ); ?>" placeholder="Imię Nazwisko"><p class="description">Nazwa folderu klienta w „Client Uploads”, dokładnie taka jak na Dysku. Przy dodawaniu puste = „Imię Nazwisko”. U istniejącego klienta puste = strona „Send footage” jest wyłączona (uprzejmy komunikat, zakładka ukryta). Materiały trafiają do podfolderu 04_Materials.</p></td></tr>
 		</table>
 		<?php submit_button( $client ? 'Zapisz dane klienta' : 'Dodaj klienta' ); ?>
 	</form>
@@ -221,7 +221,8 @@ function ampcp_handle_save_client() {
 		ampcp_admin_back( 'err_name', $id ? array( 'client' => $id ) : array() );
 	}
 	$folder = ampcp_clean_folder( ampcp_post( 'folder' ) );
-	if ( '' === $folder ) {
+	// Nowy klient z pustym polem dostaje folder „Imię Nazwisko”. Przy edycji puste zostaje puste (= bez wysyłki materiałów).
+	if ( '' === $folder && ! ( $id && ampcp_client( $id ) ) ) {
 		$folder = ampcp_clean_folder( $first . ' ' . $last );
 	}
 	$data = array(
@@ -627,18 +628,20 @@ function ampcp_admin_settings_page() {
 			<button type="submit" name="do" value="test_webhook" class="button">Wyślij zdarzenie testowe na webhook</button>
 		</form>
 
-		<h2 id="ampcp-api">Wejście dla automatu (scenariusze)</h2>
-		<p>Automat (np. Make) może wstawić klientowi paczkę scenariuszy bez klikania w panelu. Każde wywołanie musi mieć nagłówek <code>X-AMPCP-Key</code> z poniższym kluczem; bez niego albo z błędnym kluczem serwer odpowiada 401.</p>
+		<h2 id="ampcp-api">Wejście dla automatu</h2>
+		<p>Automat (np. Make) może bez klikania w panelu: założyć klienta, wstawić mu paczkę scenariuszy, dodać film z linku YouTube'a i odczytać statusy. Każde wywołanie musi mieć nagłówek <code>X-AMPCP-Key</code> z poniższym kluczem; bez niego albo z błędnym kluczem serwer odpowiada 401.</p>
 		<table class="form-table" role="presentation">
-			<tr><th>Adres</th><td><input type="text" readonly class="large-text code" value="<?php echo esc_attr( rest_url( 'ampcp/v1/scripts' ) ); ?>" onfocus="this.select()"><p class="description">POST = dodaj paczkę, GET z <code>?client_ref=…</code> = statusy scenariuszy klienta.</p></td></tr>
-			<tr><th>Klucz (X-AMPCP-Key)</th><td><input type="text" readonly class="large-text code" value="<?php echo esc_attr( (string) get_option( 'ampcp_api_key', '' ) ); ?>" onfocus="this.select()"><p class="description">Trzymaj go tylko w automacie. Kto ma klucz, może dodawać scenariusze każdemu klientowi.</p></td></tr>
-			<tr><th>Przykład treści</th><td><pre class="ampcp-pre">{
+			<tr><th>Adres</th><td><input type="text" readonly class="large-text code" value="<?php echo esc_attr( rest_url( 'ampcp/v1/scripts' ) ); ?>" onfocus="this.select()"><p class="description">Scenariusze: POST = dodaj paczkę, GET z <code>?client_ref=…</code> = statusy scenariuszy klienta.</p>
+				<p><code><?php echo esc_html( rest_url( 'ampcp/v1/clients' ) ); ?></code><br><span class="description">Klienci: POST = załóż klienta albo zwróć istniejącego (po <code>client_ref</code>), GET = lista klientów z linkami i licznikami.</span></p>
+				<p><code><?php echo esc_html( rest_url( 'ampcp/v1/videos' ) ); ?></code><br><span class="description">Filmy: POST = dodaj film z linku YouTube'a, GET z <code>?client_ref=…</code> = statusy i uwagi do filmów klienta.</span></p></td></tr>
+			<tr><th>Klucz (X-AMPCP-Key)</th><td><input type="text" readonly class="large-text code" value="<?php echo esc_attr( (string) get_option( 'ampcp_api_key', '' ) ); ?>" onfocus="this.select()"><p class="description">Trzymaj go tylko w automacie. Kto ma klucz, może zakładać klientów, dodawać im scenariusze i filmy oraz czytać ich prywatne linki.</p></td></tr>
+			<tr><th>Przykład treści (scenariusze)</th><td><pre class="ampcp-pre">{
   "client_ref": "identyfikator klienta z panelu",
   "batch": "Month 1",
   "scripts": [
     { "external_id": "m1-01", "number": 1, "title": "Script title", "hook": "First line that stops the scroll", "body": "Full script text…" }
   ]
-}</pre><p class="description">Pełny opis pól i odpowiedzi: plik WEBHOOK.md we wtyczce, rozdział „Wejście: scenariusze”.</p></td></tr>
+}</pre><p class="description">Pełny opis pól i odpowiedzi: plik WEBHOOK.md we wtyczce, rozdziały „Wejście: …”.</p></td></tr>
 		</table>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ampcp-inline">
 			<input type="hidden" name="action" value="ampcp_tools">

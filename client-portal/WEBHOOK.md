@@ -155,6 +155,127 @@ i tyle zdarzeń, ile scenariuszy zaakceptował).
   przy akceptacji jest pusty.
 - Nazwy tych dwóch zdarzeń mają podkreślnik (`script_approved`), a zdarzeń filmów kropkę (`video.approved`): tak zostały zamówione.
 
+## Wejście: klienci (automat → wtyczka)
+
+Od 0.3.1. Ten sam nagłówek `X-AMPCP-Key` co w pozostałych wejściach (brak albo zły klucz = `401`).
+
+### `POST /wp-json/ampcp/v1/clients` – załóż klienta albo zwróć istniejącego
+
+```json
+{ "client_ref": "CRM-20", "first_name": "Maria", "last_name": "Lopez", "folder": "" }
+```
+
+| Pole | Wymagane | Opis |
+|---|---|---|
+| `client_ref` | tak | Identyfikator klienta z CRM, do 100 znaków. Po nim wtyczka rozpoznaje klienta. |
+| `first_name` | przy zakładaniu | Imię, widoczne na stronach klienta („Hi Maria"). |
+| `last_name` | nie | Nazwisko. |
+| `folder` | nie | Nazwa folderu klienta w „Client Uploads" na Dysku. Może być pusty albo pominięty. |
+
+Odpowiedź `200`:
+
+```json
+{
+  "ok": true,
+  "created": true,
+  "updated": false,
+  "client": { "id": 3, "ref": "CRM-20", "name": "Maria Lopez", "first_name": "Maria", "last_name": "Lopez", "folder": "", "active": true },
+  "scripts_url": "https://aimodelspartners.com/client/<token>/scripts/",
+  "videos_url": "https://aimodelspartners.com/client/<token>/videos/",
+  "footage_url": "https://aimodelspartners.com/client/<token>/footage/",
+  "footage_enabled": false
+}
+```
+
+- Ponowne wywołanie z tym samym `client_ref` niczego nie dubluje i nie zmienia linków: `created: false`.
+- U istniejącego klienta zmieniają się tylko pola, które przyszły w żądaniu i różnią się od zapisanych (`updated: true`).
+  Pole pominięte zostaje bez zmian; `"folder": ""` czyści folder. Samo `{ "client_ref": "…" }` tylko zwraca klienta i linki.
+- **Pusty folder**: klient nie ma dokąd wysyłać materiałów, więc `footage_enabled` jest `false`, zakładka „Send footage"
+  znika z jego stron, a sam `footage_url` pokazuje uprzejmy komunikat (bez formularza i bez błędu). Tego linku wtedy nie wysyłaj.
+  Po ustawieniu folderu wszystko wraca samo.
+- Klient dodany ręcznie w panelu też jest znajdowany po `client_ref`.
+- Wtyczka nie wysyła klientowi żadnej wiadomości.
+
+| Kod HTTP | `code` | Kiedy |
+|---|---|---|
+| 401 | `ampcp_unauthorized` | Brak albo zły `X-AMPCP-Key`. |
+| 400 | `no_ref` | Brak `client_ref`. |
+| 400 | `no_name` | Klienta jeszcze nie ma, a nie podano `first_name`. |
+| 409 | `ambiguous_client` | Dwóch klientów ma ten sam `client_ref` (da się to zrobić tylko ręcznie w panelu): popraw w panelu. |
+
+### `GET /wp-json/ampcp/v1/clients` – lista klientów z licznikami
+
+Opcjonalnie `?client_ref=CRM-20` (nieznany identyfikator = pusta lista, nie błąd).
+
+```json
+{
+  "ok": true,
+  "clients": [
+    {
+      "client": { "id": 3, "ref": "CRM-20", "name": "Maria Lopez", "first_name": "Maria", "last_name": "Lopez", "folder": "", "active": true },
+      "scripts_url": "…", "videos_url": "…", "footage_url": "…", "footage_enabled": false,
+      "scripts": { "review": 1, "approved": 4, "changes": 1, "total": 6 },
+      "videos":  { "review": 0, "approved": 2, "changes": 0, "total": 2 }
+    }
+  ]
+}
+```
+
+`review` = czeka na klienta, `approved` = zaakceptowane, `changes` = klient zgłosił uwagi. Szczegóły (które i z jaką uwagą)
+dają `GET /scripts?client_ref=…` i `GET /videos?client_ref=…`.
+
+## Wejście: filmy z YouTube'a (automat → wtyczka)
+
+Od 0.3.1.
+
+### `POST /wp-json/ampcp/v1/videos` – dodaj film klientowi
+
+```json
+{ "client_ref": "CRM-20", "title": "Why I started roofing", "youtube_url": "https://youtu.be/dQw4w9WgXcQ", "pilot": true, "external_id": "v-01", "format": "vertical" }
+```
+
+| Pole | Wymagane | Opis |
+|---|---|---|
+| `client_ref` albo `client_id` | tak, jedno z nich | Jak w scenariuszach. Klient musi już istnieć (najpierw `POST /clients`). |
+| `title` | tak | Tytuł widoczny dla klienta, do 190 znaków. |
+| `youtube_url` | tak | Link `https://` do jednego filmu: `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…`, `youtube.com/embed/…`. Film może być niepubliczny, ale nie prywatny. |
+| `pilot` | nie | `true` = film pilotażowy (klient dostaje trzy dodatkowe pytania). Domyślnie `false`. |
+| `format` | nie | `vertical` (albo `pionowy`), `horizontal` (albo `poziomy`); puste = automatycznie (link Shortsa = pionowy, inne = poziomy). |
+| `external_id` | nie, ale zalecane | Stały identyfikator filmu po stronie automatu, do 100 znaków. |
+
+Odpowiedź `200`:
+
+```json
+{
+  "ok": true,
+  "result": "created",
+  "client": { "id": 3, "ref": "CRM-20" },
+  "videos_url": "https://aimodelspartners.com/client/<token>/videos/",
+  "video": { "id": 9, "title": "Why I started roofing", "is_pilot": true, "version": 1, "status": "review", "source": "youtube", "youtube_id": "dQw4w9WgXcQ", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "external_id": "v-01", "format": "vertical", "decided_at": null }
+}
+```
+
+- `result`: `created`, `unchanged` (ten sam `external_id` i te same dane: bezpieczne ponowienie) albo `updated`.
+- Ten sam `external_id` z **innym linkiem** = poprawiona wersja: `version` rośnie o 1, status wraca do `review`, klient decyduje
+  od nowa. Zmiana samego tytułu, `pilot` albo `format` aktualizuje film bez ruszania decyzji klienta.
+- Bez `external_id` każde wywołanie dodaje nowy film.
+- Po decyzji klienta idą te same zdarzenia co dla filmów dodanych w panelu (`video.approved`, `video.changes_requested`).
+
+| Kod HTTP | `code` | Kiedy |
+|---|---|---|
+| 401 | `ampcp_unauthorized` | Brak albo zły `X-AMPCP-Key`. |
+| 400 / 404 | `no_client` | Nie podano klienta / nie ma takiego klienta. |
+| 409 | `ambiguous_client`, `client_mismatch` | Jak w scenariuszach. |
+| 400 | `no_title` | Brak tytułu. |
+| 400 | `bad_youtube` | Link nie wskazuje jednego filmu na YouTubie (kanał, playlista, inny serwis, `http://`). |
+| 400 | `bad_format` | Nieznana wartość `format`. |
+
+### `GET /wp-json/ampcp/v1/videos?client_ref=CRM-20` – statusy filmów klienta
+
+Zwraca `{ "ok": true, "client": {…}, "videos_url": "…", "videos": [ … ] }`. Każdy film ma pola jak wyżej oraz `feedback`:
+ostatnią opinię klienta do bieżącej wersji (`{ "decision", "comment", "timed_notes", "decided_at" }`) albo `null`, gdy klient
+jeszcze się nie wypowiedział. Lista obejmuje wszystkie filmy klienta, także dodane w panelu (pliki MP4, Dysk).
+
 ## Wejście: scenariusze (automat → wtyczka)
 
 Od 0.3.0. Automat może wstawić klientowi paczkę scenariuszy bez klikania w panelu.
@@ -223,8 +344,9 @@ Błędy mają postać `{ "ok": false, "code": "…", "message": "…" }` (błąd
 ### Statusy scenariuszy klienta
 
 `GET /wp-json/ampcp/v1/scripts?client_ref=CRM-7` (albo `?client_id=1`) z tym samym nagłówkiem `X-AMPCP-Key` zwraca
-`{ "ok": true, "client": {…}, "scripts_url": "…", "scripts": [ { "id", "number", "title", "batch", "external_id", "version", "status", "decided_at" } ] }`.
-`status`: `review` (czeka na klienta), `approved`, `changes`. Treści uwag są w zdarzeniach `script_feedback` i w panelu.
+`{ "ok": true, "client": {…}, "scripts_url": "…", "scripts": [ { "id", "number", "title", "batch", "external_id", "version", "status", "decided_at", "comment" } ] }`.
+`status`: `review` (czeka na klienta), `approved`, `changes`. `comment` (od 0.3.1) to treść uwagi klienta, gdy status to `changes`;
+w pozostałych przypadkach pusty tekst.
 
 ## `test`
 

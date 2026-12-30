@@ -47,6 +47,7 @@ function ampcp_install_tables() {
   attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
   is_pilot tinyint(1) NOT NULL DEFAULT 0,
   aspect varchar(12) NOT NULL DEFAULT '',
+  external_id varchar(100) NOT NULL DEFAULT '',
   version int(11) NOT NULL DEFAULT 1,
   status varchar(20) NOT NULL DEFAULT 'review',
   decided_at datetime DEFAULT NULL,

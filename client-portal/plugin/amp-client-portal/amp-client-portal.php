@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AI Models Partners – Client Portal
  * Description:       Strony klienta pod stałym, prywatnym linkiem: „Your scripts” (akceptacja scenariuszy), „Your videos” (akceptacja filmów i uwagi) oraz „Send us your footage” (wysyłka materiałów na Dysk Google). Panel obsługi: Portal klienta.
- * Version:           0.3.0
+ * Version:           0.3.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            AI Models Partners
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AMPCP_VERSION', '0.3.0' );
+define( 'AMPCP_VERSION', '0.3.1' );
 define( 'AMPCP_FILE', __FILE__ );
 define( 'AMPCP_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -23,6 +23,7 @@ require_once AMPCP_DIR . 'includes/settings.php';
 require_once AMPCP_DIR . 'includes/events.php';
 require_once AMPCP_DIR . 'includes/api.php';
 require_once AMPCP_DIR . 'includes/scripts.php';
+require_once AMPCP_DIR . 'includes/automation.php';
 require_once AMPCP_DIR . 'includes/admin.php';
 
 /**
@@ -292,7 +293,8 @@ function ampcp_render_page() {
 		$config['scripts'] = array_map( 'ampcp_script_view', ampcp_scripts( $client->id ) );
 		$ampcp_title       = 'Your scripts';
 	} else {
-		$config['scriptUrl'] = ampcp_script_url();
+		// Klient bez folderu na Dysku (np. założony automatem): strona pokazuje uprzejmy komunikat zamiast formularza.
+		$config['scriptUrl'] = '' !== $client->folder ? ampcp_script_url() : '';
 		$config['maxBytes']  = ampcp_max_bytes();
 		$config['maxFiles']  = AMPCP_MAX_FILES;
 		$ampcp_title         = 'Send us your footage';
@@ -303,6 +305,9 @@ function ampcp_render_page() {
 	$ampcp_assets = $assets;
 	$ampcp_tabs   = array();
 	foreach ( array( 'scripts' => 'Scripts', 'videos' => 'Videos', 'footage' => 'Send footage' ) as $key => $label ) {
+		if ( 'footage' === $key && '' === $client->folder && 'footage' !== $page ) {
+			continue; // bez folderu nie ma dokąd wysyłać, więc nie kusimy zakładką
+		}
 		$ampcp_tabs[ $key ] = array( $label, ampcp_client_url( $client, $key ) );
 	}
 	include AMPCP_DIR . 'templates/page.php';

@@ -10,6 +10,8 @@ Nie dotykają żywej strony, prawdziwego Dysku ani YouTube'a: usługi Google i o
 | `e2e3.js` | Nowa wersja filmu, cofnięcie decyzji, ponawianie wysyłki i webhooka, przerwane paczki, nonce i uprawnienia, wymiana linków. |
 | `e2e4.js` | YouTube jako źródło filmu (od 0.2.0): formy linków, odrzucanie złych, odtwarzacz 16:9 i 9:16, uwagi do momentu, webhook. |
 | `e2e5.js` | Scenariusze (od 0.3.0): wklejanie paczki w panelu, wejście dla automatu z kluczem, strona „Your scripts", „Approve all", webhooki, izolacja klientów, nonce. |
+| `e2e6.js` | Wejścia dla automatu (od 0.3.1): zakładanie i aktualizacja klienta po `client_ref`, lista klientów z licznikami, filmy z linku YouTube'a, klient bez folderu. |
+| `upgrade-check.php` | Aktualizacja wtyczki na istniejących danych: klucz, sekrety, linki klientów i liczba wierszy bez zmian. |
 | `mock-google-and-webhook.js` | Uruchamia prawdziwy `Code.gs` na podstawionych usługach Google i odbiera webhooki (port 8099). |
 | `router.php`, `mu-plugin-test-hooks.php`, `install.php`, `reset.php`, `addmedia.php` | Lokalny WordPress: serwer, przekierowanie wyjść HTTP do atrap, instalacja, czyszczenie danych, pliki testowe. |
 
@@ -30,5 +32,6 @@ S=$S node e2e1.js && S=$S WH=<opcja ampcp_webhook_secret> node e2e2.js && S=$S n
 ```
 
 Kolejność ma znaczenie: `e2e1` tworzy klientów i filmy, `e2e3` zakłada stan po `e2e2`.
-`e2e5` działa na stanie po `e2e4` (atrapę webhooka uruchom na świeżo przed przebiegiem).
-Ostatni pełny przebieg (0.3.0): 204 z 204 asercji.
+`e2e5` działa na stanie po `e2e4` (atrapę webhooka uruchom na świeżo przed przebiegiem). `e2e6` uruchom po `e2e5`
+z aktualnym kluczem (`e2e5` na końcu generuje nowy): `S=$S KEY=<opcja ampcp_api_key> node e2e6.js`.
+Ostatni pełny przebieg (0.3.1): 260 z 260 asercji.

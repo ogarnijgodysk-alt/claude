@@ -83,7 +83,9 @@ const FAKE = (silent) => `<body style="margin:0;background:#123;color:#fff;font:
   await s.locator('.btn.small').click();
   await s.locator('.tnotes textarea').fill('Wrong price on screen');
   const yt = page.frames().find(f => f.url().includes('/embed/a-B_c1D2e3F'));
-  ok('player got pause command; messages addressed to page origin', (await yt.evaluate(() => window.__cmds.join(','))) === 'pauseVideo' && (await yt.evaluate(() => window.__origin)) === 'http://localhost:8088');
+  await yt.waitForFunction(() => window.__cmds && window.__cmds.length, null, { timeout: 5000 }).catch(() => {}); // wiadomość do ramki dochodzi asynchronicznie
+  const ytSeen = await yt.evaluate(() => [(window.__cmds || []).join(','), window.__origin]);
+  ok('player got pause command; messages addressed to page origin', ytSeen[0] === 'pauseVideo' && ytSeen[1] === 'http://localhost:8088', ytSeen.join(' | '));
   await yt.evaluate(() => { t = 75; tell(); });
   await page.waitForFunction(() => [...document.querySelectorAll('.btn.small')].some(b => b.textContent === 'Add a note at 1:15'));
   await s.locator('.btn.small', { hasText: 'Add a note at 1:15' }).waitFor();

@@ -1,4 +1,4 @@
-# Client Portal: zdarzenia na webhook
+# Client Portal: zdarzenia na webhook i wejście dla automatu
 
 Wtyczka wysyła zdarzenia metodą `POST` na adres z **Portal klienta → Ustawienia → Adres webhooka**.
 Pusty adres = nic nie wysyła (zdarzenia i tak zapisują się w dzienniku w Ustawieniach).
@@ -28,13 +28,14 @@ Pusty adres = nic nie wysyła (zdarzenia i tak zapisują się w dzienniku w Usta
     "last_name": "Doe",
     "folder": "Jane Doe",
     "videos_url": "https://aimodelspartners.com/client/<token>/videos/",
-    "footage_url": "https://aimodelspartners.com/client/<token>/footage/"
+    "footage_url": "https://aimodelspartners.com/client/<token>/footage/",
+    "scripts_url": "https://aimodelspartners.com/client/<token>/scripts/"
   }
 }
 ```
 
-`client.ref` to „Identyfikator" wpisany w panelu (np. numer z CRM). `videos_url` i `footage_url` to prywatne linki klienta:
-nie wklejaj ich w miejsca publiczne.
+`client.ref` to „Identyfikator" wpisany w panelu (np. numer z CRM). `videos_url`, `footage_url` i `scripts_url` (od 0.3.0)
+to prywatne linki klienta: nie wklejaj ich w miejsca publiczne.
 
 ## `video.approved` – klient zaakceptował film (zgoda na publikację)
 
@@ -111,6 +112,119 @@ Jedno zdarzenie na paczkę (jedno kliknięcie „Send"), po zakończeniu wysyłk
   Jeśli klient potem dokończy tę samą paczkę, przyjdzie drugie zdarzenie z tym samym `batch_id`, `complete: true`
   i pełną listą plików (inne `event_id`). Odbiornik powinien wtedy zastąpić poprzedni stan paczki, a nie dopisywać.
 - Zamykanie przerwanych paczek korzysta z WP-Cron, więc może się opóźnić do najbliższej wizyty na stronie.
+
+## `script_approved` – klient zaakceptował scenariusz
+
+Od 0.3.0. Jedno zdarzenie na scenariusz, także gdy klient kliknął „Approve all" (wtedy `approved_all: true`
+i tyle zdarzeń, ile scenariuszy zaakceptował).
+
+```json
+{
+  "event": "script_approved",
+  "script": { "id": 14, "number": 3, "title": "Three mistakes first-time buyers make", "batch": "Month 1", "external_id": "m1-03", "version": 1, "status": "approved" },
+  "feedback": {
+    "decision": "approved",
+    "comment": "",
+    "approved_all": false,
+    "decided_at": "2026-12-30T12:21:06Z"
+  }
+}
+```
+
+## `script_feedback` – klient napisał, co zmienić w scenariuszu
+
+```json
+{
+  "event": "script_feedback",
+  "script": { "id": 15, "number": 4, "title": "Why your quote is higher than the neighbor's", "batch": "Month 1", "external_id": "m1-04", "version": 1, "status": "changes" },
+  "feedback": {
+    "decision": "changes",
+    "comment": "I never say \"dream home\". Please mention the free estimate at the end.",
+    "approved_all": false,
+    "decided_at": "2026-12-30T12:20:41Z"
+  }
+}
+```
+
+- Klienta wskazuje wspólne pole `client` (`client.ref` = identyfikator z panelu, `client.id` = numer we wtyczce).
+- `script.number` to numer scenariusza widoczny dla klienta („Script 4"). `script.id` jest stały i jednoznaczny w całej wtyczce.
+- `script.external_id` i `script.batch` to wartości podane przy dodawaniu (puste teksty, jeśli ich nie było).
+- `script.version` rośnie, gdy przyjdzie poprawiona treść albo obsługa cofnie decyzję; klient decyduje wtedy od nowa
+  i przyjdzie kolejne zdarzenie dla tego samego `script.id` z wyższą wersją.
+- `feedback.comment` to treść pola „What to change" (zwykły tekst, do 4000 znaków, znaczniki HTML usunięte);
+  przy akceptacji jest pusty.
+- Nazwy tych dwóch zdarzeń mają podkreślnik (`script_approved`), a zdarzeń filmów kropkę (`video.approved`): tak zostały zamówione.
+
+## Wejście: scenariusze (automat → wtyczka)
+
+Od 0.3.0. Automat może wstawić klientowi paczkę scenariuszy bez klikania w panelu.
+
+- Adres: `POST https://aimodelspartners.com/wp-json/ampcp/v1/scripts` (dokładny adres jest w Ustawieniach).
+- Nagłówki: `Content-Type: application/json` i `X-AMPCP-Key: <klucz z Ustawień → Wejście dla automatu>`.
+  Brak klucza albo zły klucz = `401`. Klucz podany w adresie nie jest przyjmowany.
+
+```json
+{
+  "client_ref": "CRM-7",
+  "batch": "Month 1",
+  "scripts": [
+    { "external_id": "m1-01", "number": 1, "title": "Three mistakes first-time buyers make", "hook": "Most first-time buyers lose money before they even see a house.", "body": "Mistake one: …\n\nMistake two: …" },
+    { "external_id": "m1-02", "number": 2, "title": "What staging really costs", "body": "…" }
+  ]
+}
+```
+
+| Pole | Wymagane | Opis |
+|---|---|---|
+| `client_ref` albo `client_id` | tak, jedno z nich | `client_ref` = „Identyfikator" klienta z panelu; `client_id` = numer klienta we wtyczce (z adresu strony klienta w panelu). |
+| `batch` | nie | Nazwa paczki dla obsługi i zdarzeń, do 100 znaków. Klient jej nie widzi. |
+| `scripts` | tak | Od 1 do 50 scenariuszy. |
+| `scripts[].title` | tak | Tytuł, do 190 znaków. |
+| `scripts[].body` | tak | Treść do czytania, do 20 000 znaków. Podziały linii zostają. |
+| `scripts[].hook` | nie | Pierwsze zdanie, do 1000 znaków. |
+| `scripts[].number` | nie | Numer widoczny dla klienta. Bez niego: kolejny wolny numer klienta. |
+| `scripts[].external_id` | nie, ale zalecane | Stały identyfikator scenariusza po stronie automatu, do 100 znaków. |
+
+Wszystkie teksty są zapisywane jako zwykły tekst (znaczniki HTML są usuwane).
+
+Odpowiedź `200`:
+
+```json
+{
+  "ok": true,
+  "client": { "id": 1, "ref": "CRM-7" },
+  "scripts_url": "https://aimodelspartners.com/client/<token>/scripts/",
+  "created":   [ { "id": 14, "number": 1, "title": "…", "batch": "Month 1", "external_id": "m1-01", "version": 1, "status": "review", "decided_at": null } ],
+  "updated":   [],
+  "unchanged": []
+}
+```
+
+- `scripts_url` to prywatny link klienta do strony „Your scripts", gotowy do wysłania w SMS-ie.
+- **Ponowienie jest bezpieczne, jeśli podajesz `external_id`.** Ten sam `external_id` z tą samą treścią trafia do `unchanged`
+  i nic się nie zmienia. Ze zmienioną treścią (tytuł, hook albo treść) trafia do `updated`: wersja rośnie o 1, status wraca
+  do `review`, a klient decyduje od nowa. Scenariusze bez `external_id` są zawsze dodawane jako nowe.
+- Paczka wchodzi cała albo wcale: jeden błędny scenariusz odrzuca całe żądanie i nic nie jest zapisywane.
+- Wtyczka nie wysyła klientowi żadnej wiadomości. SMS z linkiem wysyła automat.
+
+Błędy mają postać `{ "ok": false, "code": "…", "message": "…" }` (błąd klucza: standardowa odpowiedź WordPressa z `code: "ampcp_unauthorized"`):
+
+| Kod HTTP | `code` | Kiedy |
+|---|---|---|
+| 401 | `ampcp_unauthorized` | Brak albo zły `X-AMPCP-Key`. |
+| 400 | `no_client` | Nie podano `client_ref` ani `client_id`. |
+| 404 | `no_client` | Nie ma takiego klienta. |
+| 409 | `ambiguous_client` | Dwóch klientów ma ten sam `client_ref`: użyj `client_id`. |
+| 409 | `client_mismatch` | Podano `client_id` i `client_ref`, które wskazują różnych klientów. |
+| 400 | `no_scripts` | Brak albo pusta lista `scripts`. |
+| 400 | `too_many` | Więcej niż 50 scenariuszy w jednym żądaniu. |
+| 400 | `bad_script` | Scenariusz bez tytułu albo treści, albo powtórzony `external_id`; pole `index` wskazuje, który (od 0). |
+
+### Statusy scenariuszy klienta
+
+`GET /wp-json/ampcp/v1/scripts?client_ref=CRM-7` (albo `?client_id=1`) z tym samym nagłówkiem `X-AMPCP-Key` zwraca
+`{ "ok": true, "client": {…}, "scripts_url": "…", "scripts": [ { "id", "number", "title", "batch", "external_id", "version", "status", "decided_at" } ] }`.
+`status`: `review` (czeka na klienta), `approved`, `changes`. Treści uwag są w zdarzeniach `script_feedback` i w panelu.
 
 ## `test`
 

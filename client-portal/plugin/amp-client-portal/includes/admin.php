@@ -67,6 +67,13 @@ function ampcp_admin_messages() {
 		'err_name'       => array( 'Podaj imię klienta.', 'error' ),
 		'err_youtube'    => array( 'Nie rozpoznaję tego linku YouTube\'a. Wklej link do filmu w jednej z form: youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/… albo youtube.com/embed/…', 'error' ),
 		'err_video'      => array( 'Podaj tytuł i wybierz plik wideo albo wklej link zaczynający się od https://.', 'error' ),
+		'scripts_added'  => array( 'Scenariusze dodane. Czekają na decyzję klienta.', 'success' ),
+		'script_saved'   => array( 'Scenariusz zapisany.', 'success' ),
+		'script_version' => array( 'Nowa wersja scenariusza zapisana. Scenariusz znowu czeka na decyzję klienta.', 'success' ),
+		'script_reopened' => array( 'Decyzja cofnięta. Scenariusz znowu czeka na decyzję klienta.', 'warning' ),
+		'script_deleted' => array( 'Scenariusz usunięty.', 'warning' ),
+		'api_key_new'    => array( 'Nowy klucz wygenerowany. Stary przestał działać: wpisz nowy w automacie.', 'warning' ),
+		'err_scripts'    => array( 'Nie dodano scenariuszy. Każdy scenariusz musi mieć tytuł (pierwsza linia) i treść; najwyżej 50 naraz.', 'error' ),
 		'err_webhook'    => array( 'Najpierw wpisz adres webhooka.', 'error' ),
 	);
 }
@@ -127,6 +134,7 @@ function ampcp_admin_clients_page() {
 		$last_up[ $row->client_id ] = $row->t;
 	}
 	$clients = ampcp_clients();
+	$scounts = ampcp_admin_script_counts();
 	?>
 	<div class="wrap ampcp">
 		<h1>Portal klienta</h1>
@@ -135,10 +143,10 @@ function ampcp_admin_clients_page() {
 			<div class="notice notice-warning"><p>Wysyłka materiałów jest wyłączona: brak adresu skryptu Google. <a href="<?php echo esc_url( ampcp_admin_url( array(), 'ampcp-settings' ) ); ?>">Ustawienia</a></p></div>
 		<?php endif; ?>
 		<table class="widefat striped">
-			<thead><tr><th>Klient</th><th>Identyfikator</th><th>Folder na Dysku</th><th>Filmy</th><th>Ostatnie materiały</th><th>Linki</th></tr></thead>
+			<thead><tr><th>Klient</th><th>Identyfikator</th><th>Folder na Dysku</th><th>Scenariusze</th><th>Filmy</th><th>Ostatnie materiały</th><th>Linki</th></tr></thead>
 			<tbody>
 			<?php if ( ! $clients ) : ?>
-				<tr><td colspan="6">Nie ma jeszcze klientów. Dodaj pierwszego poniżej.</td></tr>
+				<tr><td colspan="7">Nie ma jeszcze klientów. Dodaj pierwszego poniżej.</td></tr>
 			<?php endif; ?>
 			<?php foreach ( $clients as $c ) : ?>
 				<?php $cc = isset( $counts[ $c->id ] ) ? $counts[ $c->id ] : array(); ?>
@@ -146,6 +154,18 @@ function ampcp_admin_clients_page() {
 					<td><strong><a href="<?php echo esc_url( ampcp_admin_url( array( 'client' => $c->id ) ) ); ?>"><?php echo esc_html( ampcp_client_name( $c ) ); ?></a></strong><?php echo $c->active ? '' : ' <span class="ampcp-tag">wyłączony</span>'; ?></td>
 					<td><?php echo esc_html( $c->ref ); ?></td>
 					<td><?php echo esc_html( $c->folder ); ?></td>
+					<td>
+						<?php
+						$sc    = isset( $scounts[ $c->id ] ) ? $scounts[ $c->id ] : array();
+						$parts = array();
+						foreach ( array( 'review', 'changes', 'approved' ) as $st ) {
+							if ( ! empty( $sc[ $st ] ) ) {
+								$parts[] = '<span class="ampcp-st ampcp-st-' . esc_attr( $st ) . '">' . esc_html( ampcp_status_label( $st ) ) . ': ' . (int) $sc[ $st ] . '</span>';
+							}
+						}
+						echo $parts ? wp_kses_post( implode( ' ', $parts ) ) : '<span class="description">brak</span>';
+						?>
+					</td>
 					<td>
 						<?php
 						$parts = array();
@@ -159,6 +179,7 @@ function ampcp_admin_clients_page() {
 					</td>
 					<td><?php echo isset( $last_up[ $c->id ] ) ? esc_html( ampcp_local_time( $last_up[ $c->id ] ) ) : '<span class="description">brak</span>'; ?></td>
 					<td>
+						<button type="button" class="button button-small ampcp-copy-btn" data-copy="<?php echo esc_attr( ampcp_client_url( $c, 'scripts' ) ); ?>">Kopiuj: scenariusze</button>
 						<button type="button" class="button button-small ampcp-copy-btn" data-copy="<?php echo esc_attr( ampcp_client_url( $c, 'videos' ) ); ?>">Kopiuj: filmy</button>
 						<button type="button" class="button button-small ampcp-copy-btn" data-copy="<?php echo esc_attr( ampcp_client_url( $c, 'footage' ) ); ?>">Kopiuj: materiały</button>
 					</td>
@@ -340,10 +361,14 @@ function ampcp_admin_client_page( $client ) {
 
 		<div class="ampcp-box">
 			<h2>Linki klienta</h2>
-			<p class="description">Stałe, prywatne linki bez logowania. Kto ma link, widzi filmy tego klienta, więc wysyłamy je tylko klientowi.</p>
+			<p class="description">Stałe, prywatne linki bez logowania. Kto ma link, widzi scenariusze i filmy tego klienta, więc wysyłamy je tylko klientowi.</p>
 			<?php ampcp_copy_field( 'Your videos (akceptacja filmów)', ampcp_client_url( $client, 'videos' ) ); ?>
 			<?php ampcp_copy_field( 'Send us your footage (materiały)', ampcp_client_url( $client, 'footage' ) ); ?>
+			<?php ampcp_copy_field( 'Your scripts (akceptacja scenariuszy)', ampcp_client_url( $client, 'scripts' ) ); ?>
+			<p class="description">Na stronie klienta są zakładki, więc każdy z tych linków prowadzi też do pozostałych dwóch stron.</p>
 		</div>
+
+		<?php ampcp_admin_scripts_section( $client ); ?>
 
 		<h2>Filmy</h2>
 		<?php if ( ! $videos ) : ?>
@@ -588,7 +613,7 @@ function ampcp_admin_settings_page() {
 					<?php if ( $raw_hook && ! ampcp_webhook_url() ) : ?>
 						<p class="ampcp-err">Adres musi zaczynać się od https://.</p>
 					<?php endif; ?>
-					<p class="description">Puste = nic nie wysyłamy (zdarzenia i tak zapisują się w dzienniku poniżej). Zdarzenia: akceptacja filmu, uwagi do filmu, nowe materiały. Format: plik WEBHOOK.md we wtyczce.</p>
+					<p class="description">Puste = nic nie wysyłamy (zdarzenia i tak zapisują się w dzienniku poniżej). Zdarzenia: akceptacja filmu, uwagi do filmu, nowe materiały, akceptacja scenariusza, uwagi do scenariusza. Format: plik WEBHOOK.md we wtyczce.</p>
 				</td></tr>
 				<tr><th>Sekret podpisu</th><td><input type="text" readonly class="large-text code" value="<?php echo esc_attr( (string) get_option( 'ampcp_webhook_secret', '' ) ); ?>" onfocus="this.select()"><p class="description">Każde zdarzenie ma nagłówek X-AMPCP-Signature (HMAC SHA-256 treści tym sekretem). Odbiornik może go sprawdzać, ale nie musi.</p></td></tr>
 			</table>
@@ -600,6 +625,25 @@ function ampcp_admin_settings_page() {
 			<?php wp_nonce_field( 'ampcp_tools' ); ?>
 			<button type="submit" name="do" value="check_script" class="button">Sprawdź połączenie ze skryptem Google</button>
 			<button type="submit" name="do" value="test_webhook" class="button">Wyślij zdarzenie testowe na webhook</button>
+		</form>
+
+		<h2 id="ampcp-api">Wejście dla automatu (scenariusze)</h2>
+		<p>Automat (np. Make) może wstawić klientowi paczkę scenariuszy bez klikania w panelu. Każde wywołanie musi mieć nagłówek <code>X-AMPCP-Key</code> z poniższym kluczem; bez niego albo z błędnym kluczem serwer odpowiada 401.</p>
+		<table class="form-table" role="presentation">
+			<tr><th>Adres</th><td><input type="text" readonly class="large-text code" value="<?php echo esc_attr( rest_url( 'ampcp/v1/scripts' ) ); ?>" onfocus="this.select()"><p class="description">POST = dodaj paczkę, GET z <code>?client_ref=…</code> = statusy scenariuszy klienta.</p></td></tr>
+			<tr><th>Klucz (X-AMPCP-Key)</th><td><input type="text" readonly class="large-text code" value="<?php echo esc_attr( (string) get_option( 'ampcp_api_key', '' ) ); ?>" onfocus="this.select()"><p class="description">Trzymaj go tylko w automacie. Kto ma klucz, może dodawać scenariusze każdemu klientowi.</p></td></tr>
+			<tr><th>Przykład treści</th><td><pre class="ampcp-pre">{
+  "client_ref": "identyfikator klienta z panelu",
+  "batch": "Month 1",
+  "scripts": [
+    { "external_id": "m1-01", "number": 1, "title": "Script title", "hook": "First line that stops the scroll", "body": "Full script text…" }
+  ]
+}</pre><p class="description">Pełny opis pól i odpowiedzi: plik WEBHOOK.md we wtyczce, rozdział „Wejście: scenariusze”.</p></td></tr>
+		</table>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ampcp-inline">
+			<input type="hidden" name="action" value="ampcp_tools">
+			<?php wp_nonce_field( 'ampcp_tools' ); ?>
+			<button type="submit" name="do" value="new_api_key" class="button" onclick="return confirm('Wygenerować nowy klucz? Stary od razu przestanie działać i trzeba będzie wpisać nowy w automacie.');">Wygeneruj nowy klucz</button>
 		</form>
 
 		<h2>Kod skryptu Google</h2>
@@ -666,6 +710,10 @@ function ampcp_handle_tools() {
 		}
 		$ok = ampcp_send_event( (int) ampcp_post( 'event_id' ) );
 		ampcp_admin_back( $ok ? 'event_sent' : 'event_failed', array(), 'ampcp-settings' );
+	}
+	if ( 'new_api_key' === $do ) {
+		update_option( 'ampcp_api_key', wp_generate_password( 48, false, false ), false );
+		ampcp_admin_back( 'api_key_new', array(), 'ampcp-settings' );
 	}
 	if ( 'test_webhook' === $do ) {
 		$url = ampcp_webhook_url();

@@ -19,6 +19,7 @@ function ampcp_client_payload( $client ) {
 		'folder'      => $client->folder,
 		'videos_url'  => ampcp_client_url( $client, 'videos' ),
 		'footage_url' => ampcp_client_url( $client, 'footage' ),
+		'scripts_url' => ampcp_client_url( $client, 'scripts' ),
 	);
 }
 
@@ -29,7 +30,7 @@ function ampcp_iso( $mysql_gmt ) {
 /**
  * Zapisuje zdarzenie i od razu próbuje je wysłać.
  */
-function ampcp_emit( $type, $client, array $data ) {
+function ampcp_emit( $type, $client, array $data, $defer = false ) {
 	global $wpdb;
 	$payload = array_merge(
 		array(
@@ -53,9 +54,39 @@ function ampcp_emit( $type, $client, array $data ) {
 	);
 	$id = (int) $wpdb->insert_id;
 	if ( $id && ampcp_webhook_url() ) {
-		ampcp_send_event( $id );
+		if ( $defer ) {
+			// Kilka zdarzeń naraz (np. „Approve all”): klient dostaje odpowiedź od razu, wysyłka idzie tuż po niej.
+			ampcp_deferred_events( $id );
+			// Zabezpieczenie: gdyby proces padł przed wysyłką, zdarzenie pójdzie przy najbliższym ponawianiu.
+			$wpdb->update( ampcp_table( 'events' ), array( 'next_try' => gmdate( 'Y-m-d H:i:s', time() + 120 ) ), array( 'id' => $id ) );
+			if ( ! wp_next_scheduled( 'ampcp_retry_events' ) ) {
+				wp_schedule_single_event( time() + 120, 'ampcp_retry_events' );
+			}
+		} else {
+			ampcp_send_event( $id );
+		}
 	}
 	return $id;
+}
+
+function ampcp_deferred_events( $id = 0 ) {
+	static $ids = array();
+	if ( $id ) {
+		if ( ! $ids ) {
+			add_action( 'shutdown', 'ampcp_flush_deferred_events' );
+		}
+		$ids[] = (int) $id;
+	}
+	return $ids;
+}
+
+function ampcp_flush_deferred_events() {
+	if ( function_exists( 'fastcgi_finish_request' ) ) {
+		fastcgi_finish_request();
+	}
+	foreach ( ampcp_deferred_events() as $id ) {
+		ampcp_send_event( $id );
+	}
 }
 
 function ampcp_send_event( $id ) {

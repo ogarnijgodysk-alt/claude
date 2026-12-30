@@ -88,6 +88,45 @@ function ampcp_install_tables() {
   KEY client_id (client_id)
 ) {$charset};"
 	);
+	$scripts = ampcp_table( 'scripts' );
+	$sfb     = ampcp_table( 'script_feedback' );
+	dbDelta(
+		"CREATE TABLE {$scripts} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  client_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  batch varchar(100) NOT NULL DEFAULT '',
+  external_id varchar(100) NOT NULL DEFAULT '',
+  number int(11) NOT NULL DEFAULT 0,
+  title varchar(190) NOT NULL DEFAULT '',
+  hook text NOT NULL,
+  body longtext NOT NULL,
+  version int(11) NOT NULL DEFAULT 1,
+  status varchar(20) NOT NULL DEFAULT 'review',
+  decided_at datetime DEFAULT NULL,
+  PRIMARY KEY  (id),
+  KEY client_id (client_id),
+  KEY external_id (external_id)
+) {$charset};"
+	);
+	dbDelta(
+		"CREATE TABLE {$sfb} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  script_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  client_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  version int(11) NOT NULL DEFAULT 1,
+  decision varchar(20) NOT NULL DEFAULT '',
+  comment text NOT NULL,
+  approved_all tinyint(1) NOT NULL DEFAULT 0,
+  ip varchar(64) NOT NULL DEFAULT '',
+  user_agent varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY  (id),
+  KEY script_id (script_id),
+  KEY client_id (client_id)
+) {$charset};"
+	);
 	dbDelta(
 		"CREATE TABLE {$events} (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

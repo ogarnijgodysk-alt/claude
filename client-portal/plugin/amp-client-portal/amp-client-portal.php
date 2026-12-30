@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       AI Models Partners – Client Portal
- * Description:       Strony klienta pod stałym, prywatnym linkiem: „Your videos” (akceptacja filmów i uwagi) oraz „Send us your footage” (wysyłka materiałów na Dysk Google). Panel obsługi: Portal klienta.
- * Version:           0.2.0
+ * Description:       Strony klienta pod stałym, prywatnym linkiem: „Your scripts” (akceptacja scenariuszy), „Your videos” (akceptacja filmów i uwagi) oraz „Send us your footage” (wysyłka materiałów na Dysk Google). Panel obsługi: Portal klienta.
+ * Version:           0.3.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            AI Models Partners
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AMPCP_VERSION', '0.2.0' );
+define( 'AMPCP_VERSION', '0.3.0' );
 define( 'AMPCP_FILE', __FILE__ );
 define( 'AMPCP_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -22,17 +22,18 @@ require_once AMPCP_DIR . 'includes/db.php';
 require_once AMPCP_DIR . 'includes/settings.php';
 require_once AMPCP_DIR . 'includes/events.php';
 require_once AMPCP_DIR . 'includes/api.php';
+require_once AMPCP_DIR . 'includes/scripts.php';
 require_once AMPCP_DIR . 'includes/admin.php';
 
 /**
- * Adresy klienta: /client/<token>/videos i /client/<token>/footage.
+ * Adresy klienta: /client/<token>/scripts, /client/<token>/videos i /client/<token>/footage.
  */
 function ampcp_pages() {
-	return array( 'videos', 'footage' );
+	return array( 'scripts', 'videos', 'footage' );
 }
 
 function ampcp_add_rewrite_rules() {
-	add_rewrite_rule( '^client/([A-Za-z0-9]{20,64})/(videos|footage)/?$', 'index.php?ampcp_page=$matches[2]&ampcp_key=$matches[1]', 'top' );
+	add_rewrite_rule( '^client/([A-Za-z0-9]{20,64})/(scripts|videos|footage)/?$', 'index.php?ampcp_page=$matches[2]&ampcp_key=$matches[1]', 'top' );
 }
 add_action( 'init', 'ampcp_add_rewrite_rules' );
 
@@ -65,7 +66,7 @@ function ampcp_request_fallback( $qv ) {
 	if ( '' !== $home && 0 === strpos( $path, $home . '/' ) ) {
 		$path = substr( $path, strlen( $home ) + 1 );
 	}
-	if ( ! preg_match( '#^client/([A-Za-z0-9]{20,64})/(videos|footage)$#', $path, $m ) ) {
+	if ( ! preg_match( '#^client/([A-Za-z0-9]{20,64})/(scripts|videos|footage)$#', $path, $m ) ) {
 		return $qv;
 	}
 	return array(
@@ -287,6 +288,9 @@ function ampcp_render_page() {
 	if ( 'videos' === $page ) {
 		$config['videos'] = array_map( 'ampcp_video_view', ampcp_videos( $client->id ) );
 		$ampcp_title      = 'Your videos';
+	} elseif ( 'scripts' === $page ) {
+		$config['scripts'] = array_map( 'ampcp_script_view', ampcp_scripts( $client->id ) );
+		$ampcp_title       = 'Your scripts';
 	} else {
 		$config['scriptUrl'] = ampcp_script_url();
 		$config['maxBytes']  = ampcp_max_bytes();
@@ -297,7 +301,10 @@ function ampcp_render_page() {
 	$ampcp_page   = $page;
 	$ampcp_config = $config;
 	$ampcp_assets = $assets;
-	$ampcp_other  = ampcp_client_url( $client, 'videos' === $page ? 'footage' : 'videos' );
+	$ampcp_tabs   = array();
+	foreach ( array( 'scripts' => 'Scripts', 'videos' => 'Videos', 'footage' => 'Send footage' ) as $key => $label ) {
+		$ampcp_tabs[ $key ] = array( $label, ampcp_client_url( $client, $key ) );
+	}
 	include AMPCP_DIR . 'templates/page.php';
 	exit;
 }

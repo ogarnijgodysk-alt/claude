@@ -1,7 +1,7 @@
 /* Panel obsługi Portalu klienta. */
 .ampcp .ampcp-box { background: #fff; border: 1px solid #dcdcde; border-radius: 6px; padding: 12px 16px; margin: 14px 0; max-width: 1000px; }
 .ampcp .ampcp-box h2, .ampcp .ampcp-box h3 { margin-top: 4px; }
-.ampcp .ampcp-video h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ampcp .ampcp-video h3, .ampcp .ampcp-script h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ampcp .ampcp-st, .ampcp .ampcp-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #f0f0f1; color: #3c434a; white-space: nowrap; }
 .ampcp .ampcp-st-review { background: #e5ecff; color: #1d3fc4; }
 .ampcp .ampcp-st-approved { background: #e5f4eb; color: #0f5c32; }

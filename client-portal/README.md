@@ -1,23 +1,33 @@
-# Client Portal – AI Models Partners (wersja 0.2.0)
+# Client Portal – AI Models Partners (wersja 0.3.0)
 
-Osobna wtyczka WordPress z dwiema stronami dla klienta pod stałym, prywatnym linkiem (bez logowania, po angielsku, pod telefon)
+Osobna wtyczka WordPress z trzema stronami dla klienta pod stałym, prywatnym linkiem (bez logowania, po angielsku, pod telefon)
 i panelem dla obsługi (po polsku).
 
+- **Your scripts** `/client/<token>/scripts/` (od 0.3.0): scenariusze klienta do przeczytania na telefonie (numer, tytuł, hook,
+  treść, status). Przy każdym „Approve" albo „Request changes" z polem „What to change"; po akceptacji „Approved on <data>".
+  „Approve all" akceptuje naraz wszystkie czekające, po potwierdzeniu.
 - **Your videos** `/client/<token>/videos/`: filmy klienta z odtwarzaczem, „Approve" (= zgoda na publikację, napisane przy przycisku
   i w potwierdzeniu) albo „Request changes" z uwagami, także przypiętymi do momentu filmu. Film pilotażowy ma trzy krótkie pytania
   o treść i styl. Status każdego filmu jest widoczny.
 - **Send us your footage** `/client/<token>/footage/`: wiele zdjęć i nagrań naraz, notka tekstowa, głosówka do 3 minut.
   Pliki trafiają do `Client Uploads/<folder klienta>/04_Materials` na Dysku Google, w kawałkach z wznawianiem
   (ten sam mechanizm co Avatar Capture).
-- **Portal klienta** w panelu WP: klienci, filmy, akceptacje i uwagi, materiały, kopiowanie linków, ustawienia, dziennik zdarzeń.
-- **Webhook**: akceptacja filmu, uwagi do filmu, nowe materiały. Format: [WEBHOOK.md](WEBHOOK.md).
+- **Portal klienta** w panelu WP: klienci, scenariusze, filmy, akceptacje i uwagi, materiały, kopiowanie linków, ustawienia,
+  dziennik zdarzeń.
+- **Webhook**: akceptacja filmu, uwagi do filmu, nowe materiały, akceptacja scenariusza, uwagi do scenariusza.
+  Format: [WEBHOOK.md](WEBHOOK.md).
+- **Wejście dla automatu** (od 0.3.0): `POST /wp-json/ampcp/v1/scripts` z nagłówkiem `X-AMPCP-Key` wstawia klientowi paczkę
+  scenariuszy bez klikania. Opis: [WEBHOOK.md](WEBHOOK.md), rozdział „Wejście: scenariusze".
+
+Zmiany w 0.3.0: zakładka „Your scripts", sekcja „Scenariusze" w panelu, wejście REST dla automatu z kluczem, zdarzenia
+`script_approved` i `script_feedback`, pole `client.scripts_url` w zdarzeniach. Filmy i materiały działają bez zmian.
 
 Zmiany w 0.2.0: link YouTube'a jako źródło filmu, pole „Format (YouTube)", pola `video.source` i `video.youtube_id` w zdarzeniach.
 
 ## Wdrożenie (około 15 minut)
 
-1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `dist/amp-client-portal-0.2.0.zip` → Włącz.
-   Aktualizacja z 0.1.0: wgraj nowy zip i potwierdź zastąpienie wtyczki; dane i linki klientów zostają.
+1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `dist/amp-client-portal-0.3.0.zip` → Włącz.
+   Aktualizacja z 0.1.0 albo 0.2.0: wgraj nowy zip i potwierdź zastąpienie wtyczki; dane i linki klientów zostają.
 2. **Portal klienta → Ustawienia**: kliknij „Kopiuj kod".
 3. [script.google.com](https://script.google.com/) na koncie z folderem „Client Uploads" → Nowy projekt → wklej kod w miejsce Code.gs.
    To jest **nowy, osobny skrypt**; skryptu Avatar Capture nie ruszamy.
@@ -27,7 +37,37 @@ Zmiany w 0.2.0: link YouTube'a jako źródło filmu, pole „Format (YouTube)", 
 7. Adres webhooka zostaw pusty, dopóki odbiornik w Make nie jest gotowy. Zdarzenia i tak zapisują się w dzienniku.
 8. **Portal klienta → Klienci → Dodaj klienta** (testowego, np. siebie): imię, nazwisko, identyfikator z CRM,
    folder dokładnie taki jak na Dysku. Dodaj film (plik MP4 z biblioteki mediów), zaznacz „pilotażowy".
-9. Otwórz oba linki klienta na telefonie: obejrzyj film, wyślij uwagi, wyślij zdjęcie i głosówkę. Sprawdź w panelu i na Dysku.
+9. Na stronie klienta w panelu, w sekcji „Scenariusze", wklej jeden albo dwa scenariusze testowe (po angielsku).
+10. Otwórz linki klienta na telefonie: przeczytaj i zaakceptuj scenariusz, obejrzyj film, wyślij uwagi, wyślij zdjęcie i głosówkę.
+    Sprawdź w panelu i na Dysku.
+
+## Scenariusze
+
+**W panelu** (strona klienta → „Scenariusze" → „Dodaj scenariusze"): wklej jeden albo kilka naraz. Kolejne scenariusze oddziela
+linia `---`. W każdym pierwsza linia to tytuł (numer na początku, np. `3. Tytuł`, jest opcjonalny; bez niego numery nadają się
+same), linia zaczynająca się od `Hook:` to hook (opcjonalna), reszta to treść. „Nazwa paczki" jest tylko dla obsługi i zdarzeń.
+
+```
+1. Three mistakes first-time buyers make
+Hook: Most first-time buyers lose money before they even see a house.
+Mistake one: shopping before you know your budget.
+---
+2. Why your quote is higher than the neighbor's
+Hook: Two roofs, same street, very different price.
+Here is what actually drives the cost of a roof.
+```
+
+**Automatem**: Ustawienia → „Wejście dla automatu (scenariusze)" pokazuje adres i klucz. Ten sam scenariusz (to samo
+`external_id`) wysłany drugi raz niczego nie dubluje; wysłany ze zmienioną treścią staje się nową wersją i klient decyduje od nowa.
+
+**Co widzi obsługa**: status każdego scenariusza (czeka na klienta / zaakceptowany / uwagi klienta), historię decyzji z treścią
+uwag i datą, oznaczenie akceptacji zrobionych przez „Approve all". „Zmień scenariusz" z zaznaczonym „Nowa wersja" prosi klienta
+o decyzję od nowa (domyślnie zaznaczone, gdy klient zgłosił uwagi); bez zaznaczenia to cicha poprawka, np. literówki.
+
+**Zabezpieczenie „Approve all"**: akceptowane są tylko scenariusze, które klient miał na ekranie, w wersji, którą widział.
+Scenariusz dodany albo zmieniony po otwarciu strony zostaje jako czekający.
+
+Teksty scenariuszy trafiają do klienta tak, jak je wkleisz: nie wpisuj w nich nazw narzędzi ani notatek wewnętrznych.
 
 ## Skąd odtwarzać filmy
 
@@ -61,7 +101,10 @@ podlinkowany poza stroną klienta, ale nie jest chroniony tokenem.
 
 - Link klienta zawiera losowy token (28 znaków). Strony mają `noindex`, brak cache i `Referrer-Policy: no-referrer`.
   Nieważny link daje stronę 404 bez żadnych danych.
-- Każde wywołanie API działa tylko na danych klienta z tokenu: cudzy identyfikator filmu albo paczki zwraca 404.
+- Każde wywołanie API działa tylko na danych klienta z tokenu: cudzy identyfikator filmu, scenariusza albo paczki zwraca 404.
+- Wejście dla automatu wymaga klucza w nagłówku `X-AMPCP-Key` (48 losowych znaków, porównanie odporne na pomiar czasu);
+  klucz w adresie nie działa. „Wygeneruj nowy klucz" w Ustawieniach od razu unieważnia stary. Kto ma klucz, może dodawać
+  scenariusze każdemu klientowi i czytać ich statusy, więc klucz trzymamy tylko w automacie.
 - Panel: uprawnienie `manage_options` (filtr `ampcp_capability`) i nonce przy każdej zmianie.
 - Pliki: tylko zdjęcia, wideo i dźwięk (lista rozszerzeń), limit rozmiaru (domyślnie 2 GB) i 30 plików na paczkę.
   Typ pliku ustala serwer, nie przeglądarka.
@@ -74,15 +117,16 @@ podlinkowany poza stroną klienta, ale nie jest chroniony tokenem.
 ```
 plugin/amp-client-portal/
   amp-client-portal.php      adresy /client/<token>/…, wyświetlanie stron
-  includes/db.php            tabele: klienci, filmy, opinie, paczki materiałów, zdarzenia
+  includes/db.php            tabele: klienci, filmy, opinie, scenariusze, paczki materiałów, zdarzenia
   includes/settings.php      ustawienia, dozwolone pliki, bilety wysyłki
   includes/api.php           API stron klienta (token zamiast logowania)
   includes/events.php        webhook: wysyłka, ponawianie, zamykanie przerwanych paczek
+  includes/scripts.php       scenariusze: API strony klienta, wejście dla automatu, sekcja w panelu
   includes/admin.php         panel obsługi
   templates/, assets/        strony klienta i panel (CSS, JS)
   apps-script/Code.gs        skrypt Google: odbiór plików na Dysk
 tools/build.sh               lint + paczka dist/*.zip
-WEBHOOK.md                   format zdarzeń
+WEBHOOK.md                   format zdarzeń i wejścia dla automatu
 ```
 
 ## Budowanie

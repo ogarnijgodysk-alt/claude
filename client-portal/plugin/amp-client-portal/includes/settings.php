@@ -20,6 +20,9 @@ function ampcp_ensure_secret() {
 	if ( ! get_option( 'ampcp_secret' ) ) {
 		add_option( 'ampcp_secret', wp_generate_password( 48, false, false ), '', false );
 	}
+	if ( ! get_option( 'ampcp_api_key' ) ) {
+		add_option( 'ampcp_api_key', wp_generate_password( 48, false, false ), '', false );
+	}
 	if ( ! get_option( 'ampcp_webhook_secret' ) ) {
 		add_option( 'ampcp_webhook_secret', wp_generate_password( 40, false, false ), '', false );
 	}

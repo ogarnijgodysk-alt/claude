@@ -28,6 +28,8 @@ Stan: wersja pilotażowa dla 2–3 klientów. Część kroków jest ręczna i je
 
 16. **Konto HeyGen przełącza człowiek, ręcznie** (decyzja Marka 30.12: bez API HeyGena, bez dodatkowych opłat). Przed każdym renderem i przed linkiem ze zgodą Claude sprawdza, czy podłączone konto to konto z kolumny „Konto HeyGen” w karcie klienta (lista klonów na koncie musi zawierać klona klienta). Gdy nie: zadanie dla Marka „przełącz HeyGen na <konto> dla <klient>”, etap czeka „na Marka”, a prace dla klientów z tego samego konta grupujemy, żeby przełączać jak najrzadziej. Nigdy nie renderujemy na innym koncie „na próbę”. Czekanie na przełączenie niczego nie blokuje: dopóki konto nie jest przełączone, Claude robi wszystko, co się da, dla klientów z aktualnie podłączonego konta, a dla klientów z drugiego konta prace bez HeyGena (brief, scenariusze, SMS-y, materiały do montażu). Po przełączeniu od razu nadrabia kolejkę renderów dla tego konta.
 
+17. **Kto dostaje powiadomienia** (decyzja Marka 30.12): do chwili zakupu wszystko o kliencie idzie do Michała (leady, rozmowy, płatność w toku). Od zakupu wszystko idzie do Marka: zadania, wiadomości od klienta, kontrole, zastoje. Samo powiadomienie „nowy klient kupił” dostają obaj (propozycja Claude, do potwierdzenia). Michał po zakupie dostaje tylko sprawy pieniędzy i reklamacji (zasada 9).
+
 ## Role
 
 | Kto | Zakres |

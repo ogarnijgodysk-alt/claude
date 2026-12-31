@@ -171,6 +171,7 @@ Od 0.3.1. Ten sam nagłówek `X-AMPCP-Key` co w pozostałych wejściach (brak al
 | `first_name` | przy zakładaniu | Imię, widoczne na stronach klienta („Hi Maria"). |
 | `last_name` | nie | Nazwisko. |
 | `folder` | nie | Nazwa folderu klienta w „Client Uploads" na Dysku. Może być pusty albo pominięty. |
+| `active` | nie | Od 0.3.2. `false` wyłącza klienta, `true` włącza z powrotem. Pominięte = bez zmian (nowy klient jest włączony). |
 
 Odpowiedź `200`:
 
@@ -193,6 +194,10 @@ Odpowiedź `200`:
 - **Pusty folder**: klient nie ma dokąd wysyłać materiałów, więc `footage_enabled` jest `false`, zakładka „Send footage"
   znika z jego stron, a sam `footage_url` pokazuje uprzejmy komunikat (bez formularza i bez błędu). Tego linku wtedy nie wysyłaj.
   Po ustawieniu folderu wszystko wraca samo.
+- **`"active": false`** (od 0.3.2) działa jak „Wyłącz klienta" w panelu: wszystkie trzy linki klienta dają stronę 404
+  bez żadnych danych, a jego strony przestają przyjmować akceptacje i pliki. Nic nie jest kasowane: scenariusze, filmy, opinie
+  i sam token zostają, a `"active": true` przywraca te same linki. Wyłączony klient dalej jest na liście `GET /clients`
+  (z `"active": false`) i w panelu (oznaczony „wyłączony"); automat może mu nadal dodawać scenariusze i filmy.
 - Klient dodany ręcznie w panelu też jest znajdowany po `client_ref`.
 - Wtyczka nie wysyła klientowi żadnej wiadomości.
 
@@ -340,6 +345,32 @@ Błędy mają postać `{ "ok": false, "code": "…", "message": "…" }` (błąd
 | 400 | `no_scripts` | Brak albo pusta lista `scripts`. |
 | 400 | `too_many` | Więcej niż 50 scenariuszy w jednym żądaniu. |
 | 400 | `bad_script` | Scenariusz bez tytułu albo treści, albo powtórzony `external_id`; pole `index` wskazuje, który (od 0). |
+
+### `DELETE /wp-json/ampcp/v1/scripts` – wycofaj scenariusz
+
+Od 0.3.2. Usuwa scenariusz razem z opiniami klienta, tak jak przycisk „Usuń scenariusz" w panelu. Tego nie da się cofnąć.
+
+```json
+{ "client_ref": "CRM-7", "external_id": "m1-02" }
+```
+
+- Klient: `client_ref` albo `client_id`. Scenariusz: `external_id` albo `id` (numer `script.id` ze zdarzeń i odpowiedzi).
+  Parametry mogą być w treści JSON albo w adresie (`?client_ref=…&external_id=…`).
+- Scenariusz musi należeć do wskazanego klienta; cudzy `id` albo `external_id` daje `404` i niczego nie usuwa.
+- Odpowiedź `200`: `{ "ok": true, "client": { "id", "ref" }, "deleted": { "id", "number", "title", "batch", "external_id", "version", "status", "decided_at" } }`.
+- Ponowne wywołanie dla już usuniętego scenariusza daje `404 no_script` (dla automatu to znaczy „już go nie ma").
+- Po usunięciu ten sam `external_id` można wysłać ponownie przez `POST /scripts`: powstaje nowy scenariusz od wersji 1.
+- Wtyczka nie wysyła przy tym żadnego zdarzenia ani wiadomości do klienta.
+- Jeśli serwer albo narzędzie nie przepuszcza metody `DELETE`: `POST /wp-json/ampcp/v1/scripts/delete` z tą samą treścią robi to samo.
+
+| Kod HTTP | `code` | Kiedy |
+|---|---|---|
+| 401 | `ampcp_unauthorized` | Brak albo zły `X-AMPCP-Key`. |
+| 400 / 404 | `no_client` | Nie podano klienta / nie ma takiego klienta. |
+| 409 | `ambiguous_client`, `client_mismatch` | Jak przy dodawaniu. |
+| 400 | `no_script_id` | Nie podano ani `external_id`, ani `id`. |
+| 404 | `no_script` | Ten klient nie ma takiego scenariusza. |
+| 409 | `script_mismatch` | Podano `id` i `external_id`, które wskazują różne scenariusze. |
 
 ### Statusy scenariuszy klienta
 

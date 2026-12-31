@@ -1,4 +1,4 @@
-# Client Portal – AI Models Partners (wersja 0.3.1)
+# Client Portal – AI Models Partners (wersja 0.3.2)
 
 Osobna wtyczka WordPress z trzema stronami dla klienta pod stałym, prywatnym linkiem (bez logowania, po angielsku, pod telefon)
 i panelem dla obsługi (po polsku).
@@ -18,8 +18,11 @@ i panelem dla obsługi (po polsku).
   Format: [WEBHOOK.md](WEBHOOK.md).
 - **Wejścia dla automatu** z nagłówkiem `X-AMPCP-Key`, bez klikania w panelu. Opis: [WEBHOOK.md](WEBHOOK.md), rozdziały „Wejście: …".
   - `/wp-json/ampcp/v1/clients` (od 0.3.1): załóż klienta albo zwróć istniejącego po `client_ref`; lista klientów z linkami i licznikami.
-  - `/wp-json/ampcp/v1/scripts` (od 0.3.0): wstaw paczkę scenariuszy; statusy i uwagi.
+  - `/wp-json/ampcp/v1/scripts` (od 0.3.0): wstaw paczkę scenariuszy; statusy i uwagi; od 0.3.2 `DELETE` wycofuje scenariusz.
   - `/wp-json/ampcp/v1/videos` (od 0.3.1): dodaj film z linku YouTube'a; statusy i uwagi.
+
+Zmiany w 0.3.2: automat może wycofać scenariusz (`DELETE /wp-json/ampcp/v1/scripts`) i wyłączyć albo włączyć klienta
+(`"active": false` / `true` w `POST /clients`). Dane, linki i klucz bez zmian.
 
 Zmiany w 0.3.1: wejścia dla automatu `clients` i `videos`, treść uwagi w statusach scenariuszy, klient może nie mieć folderu
 na Dysku (wtedy zakładka „Send footage" jest ukryta, a sam link pokazuje uprzejmy komunikat). Dane, linki i klucz bez zmian.
@@ -31,7 +34,7 @@ Zmiany w 0.2.0: link YouTube'a jako źródło filmu, pole „Format (YouTube)", 
 
 ## Wdrożenie (około 15 minut)
 
-1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `dist/amp-client-portal-0.3.1.zip` → Włącz.
+1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `dist/amp-client-portal-0.3.2.zip` → Włącz.
    Aktualizacja z wcześniejszej wersji: wgraj nowy zip i potwierdź zastąpienie wtyczki; dane i linki klientów zostają.
 2. **Portal klienta → Ustawienia**: kliknij „Kopiuj kod".
 3. [script.google.com](https://script.google.com/) na koncie z folderem „Client Uploads" → Nowy projekt → wklej kod w miejsce Code.gs.
@@ -109,7 +112,7 @@ podlinkowany poza stroną klienta, ale nie jest chroniony tokenem.
 - Każde wywołanie API działa tylko na danych klienta z tokenu: cudzy identyfikator filmu, scenariusza albo paczki zwraca 404.
 - Wejście dla automatu wymaga klucza w nagłówku `X-AMPCP-Key` (48 losowych znaków, porównanie odporne na pomiar czasu);
   klucz w adresie nie działa. „Wygeneruj nowy klucz" w Ustawieniach od razu unieważnia stary. Kto ma klucz, może zakładać
-  klientów, dodawać im scenariusze i filmy oraz czytać prywatne linki i statusy, więc klucz trzymamy tylko w automacie.
+  i wyłączać klientów, dodawać im scenariusze i filmy, usuwać scenariusze oraz czytać prywatne linki i statusy, więc klucz trzymamy tylko w automacie.
 - Panel: uprawnienie `manage_options` (filtr `ampcp_capability`) i nonce przy każdej zmianie.
 - Pliki: tylko zdjęcia, wideo i dźwięk (lista rozszerzeń), limit rozmiaru (domyślnie 2 GB) i 30 plików na paczkę.
   Typ pliku ustala serwer, nie przeglądarka.

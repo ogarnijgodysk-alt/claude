@@ -631,10 +631,10 @@ function ampcp_admin_settings_page() {
 		<h2 id="ampcp-api">Wejście dla automatu</h2>
 		<p>Automat (np. Make) może bez klikania w panelu: założyć klienta, wstawić mu paczkę scenariuszy, dodać film z linku YouTube'a i odczytać statusy. Każde wywołanie musi mieć nagłówek <code>X-AMPCP-Key</code> z poniższym kluczem; bez niego albo z błędnym kluczem serwer odpowiada 401.</p>
 		<table class="form-table" role="presentation">
-			<tr><th>Adres</th><td><input type="text" readonly class="large-text code" value="<?php echo esc_attr( rest_url( 'ampcp/v1/scripts' ) ); ?>" onfocus="this.select()"><p class="description">Scenariusze: POST = dodaj paczkę, GET z <code>?client_ref=…</code> = statusy scenariuszy klienta.</p>
-				<p><code><?php echo esc_html( rest_url( 'ampcp/v1/clients' ) ); ?></code><br><span class="description">Klienci: POST = załóż klienta albo zwróć istniejącego (po <code>client_ref</code>), GET = lista klientów z linkami i licznikami.</span></p>
+			<tr><th>Adres</th><td><input type="text" readonly class="large-text code" value="<?php echo esc_attr( rest_url( 'ampcp/v1/scripts' ) ); ?>" onfocus="this.select()"><p class="description">Scenariusze: POST = dodaj paczkę, GET z <code>?client_ref=…</code> = statusy scenariuszy klienta, DELETE = wycofaj scenariusz.</p>
+				<p><code><?php echo esc_html( rest_url( 'ampcp/v1/clients' ) ); ?></code><br><span class="description">Klienci: POST = załóż klienta albo zwróć istniejącego (po <code>client_ref</code>; <code>"active": false</code> wyłącza jego linki), GET = lista klientów z linkami i licznikami.</span></p>
 				<p><code><?php echo esc_html( rest_url( 'ampcp/v1/videos' ) ); ?></code><br><span class="description">Filmy: POST = dodaj film z linku YouTube'a, GET z <code>?client_ref=…</code> = statusy i uwagi do filmów klienta.</span></p></td></tr>
-			<tr><th>Klucz (X-AMPCP-Key)</th><td><input type="text" readonly class="large-text code" value="<?php echo esc_attr( (string) get_option( 'ampcp_api_key', '' ) ); ?>" onfocus="this.select()"><p class="description">Trzymaj go tylko w automacie. Kto ma klucz, może zakładać klientów, dodawać im scenariusze i filmy oraz czytać ich prywatne linki.</p></td></tr>
+			<tr><th>Klucz (X-AMPCP-Key)</th><td><input type="text" readonly class="large-text code" value="<?php echo esc_attr( (string) get_option( 'ampcp_api_key', '' ) ); ?>" onfocus="this.select()"><p class="description">Trzymaj go tylko w automacie. Kto ma klucz, może zakładać i wyłączać klientów, dodawać im scenariusze i filmy, usuwać scenariusze oraz czytać prywatne linki.</p></td></tr>
 			<tr><th>Przykład treści (scenariusze)</th><td><pre class="ampcp-pre">{
   "client_ref": "identyfikator klienta z panelu",
   "batch": "Month 1",

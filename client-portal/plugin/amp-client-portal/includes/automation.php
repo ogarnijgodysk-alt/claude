@@ -58,6 +58,8 @@ function ampcp_api_clients_in( WP_REST_Request $request ) {
 	$first      = ampcp_param_text( $request, 'first_name', 100 );
 	$has_last   = null !== $request->get_param( 'last_name' );
 	$has_folder = null !== $request->get_param( 'folder' );
+	$has_active = null !== $request->get_param( 'active' );
+	$active     = $has_active ? ( ampcp_param_bool( $request->get_param( 'active' ) ) ? 1 : 0 ) : 1;
 	$last       = ampcp_param_text( $request, 'last_name', 100 );
 	$folder     = ampcp_clean_folder( ampcp_param_text( $request, 'folder', 190 ) );
 	$rows       = ampcp_clients_by_ref( $ref );
@@ -76,6 +78,10 @@ function ampcp_api_clients_in( WP_REST_Request $request ) {
 		}
 		if ( $has_folder && $folder !== $client->folder ) {
 			$data['folder'] = $folder;
+		}
+		// active:false wyłącza linki klienta bez kasowania danych (jak „Wyłącz klienta” w panelu); active:true włącza je z powrotem.
+		if ( $has_active && $active !== (int) $client->active ) {
+			$data['active'] = $active;
 		}
 		if ( $data ) {
 			$wpdb->update( ampcp_table( 'clients' ), $data, array( 'id' => $client->id ) );
@@ -100,7 +106,7 @@ function ampcp_api_clients_in( WP_REST_Request $request ) {
 			'ref'        => $ref,
 			'folder'     => $folder,
 			'token'      => ampcp_new_token(),
-			'active'     => 1,
+			'active'     => $active,
 		)
 	);
 	$id = (int) $wpdb->insert_id;

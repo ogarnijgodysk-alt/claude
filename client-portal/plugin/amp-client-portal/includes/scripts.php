@@ -372,6 +372,47 @@ function ampcp_api_scripts_out( WP_REST_Request $request ) {
 	);
 }
 
+/**
+ * Wycofanie scenariusza przez automat: usuwa scenariusz razem z opiniami klienta, tak jak „Usuń scenariusz” w panelu.
+ * Scenariusz wskazuje external_id albo id; zawsze w obrębie klienta z client_ref / client_id.
+ */
+function ampcp_api_scripts_delete( WP_REST_Request $request ) {
+	global $wpdb;
+	$client = ampcp_api_find_client( $request );
+	if ( $client instanceof WP_REST_Response ) {
+		return $client;
+	}
+	$table    = ampcp_table( 'scripts' );
+	$id       = (int) $request->get_param( 'id' );
+	$external = $request->get_param( 'external_id' );
+	$external = ampcp_cut( sanitize_text_field( is_scalar( $external ) ? (string) $external : '' ), 100 );
+	if ( ! $id && '' === $external ) {
+		return ampcp_api_error( 'no_script_id', 'Send external_id or id of the script.', 400 );
+	}
+	if ( $id ) {
+		$script = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d AND client_id = %d", $id, $client->id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( $script && '' !== $external && $script->external_id !== $external ) {
+			return ampcp_api_error( 'script_mismatch', 'id and external_id point to different scripts.', 409 );
+		}
+	} else {
+		$script = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE client_id = %d AND external_id = %s ORDER BY id ASC LIMIT 1", $client->id, $external ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+	if ( ! $script ) {
+		return ampcp_api_error( 'no_script', 'Script not found for this client.', 404 );
+	}
+	$wpdb->delete( $table, array( 'id' => $script->id ) );
+	$wpdb->delete( ampcp_table( 'script_feedback' ), array( 'script_id' => $script->id ) );
+	return ampcp_api_ok(
+		array(
+			'client'  => array(
+				'id'  => (int) $client->id,
+				'ref' => $client->ref,
+			),
+			'deleted' => ampcp_api_script_row( $script ),
+		)
+	);
+}
+
 function ampcp_register_script_routes() {
 	foreach ( array( 'script-feedback' => 'ampcp_api_script_feedback', 'scripts-approve-all' => 'ampcp_api_scripts_approve_all' ) as $path => $callback ) {
 		register_rest_route(
@@ -398,6 +439,21 @@ function ampcp_register_script_routes() {
 				'callback'            => 'ampcp_api_scripts_out',
 				'permission_callback' => 'ampcp_api_key_ok',
 			),
+			array(
+				'methods'             => 'DELETE',
+				'callback'            => 'ampcp_api_scripts_delete',
+				'permission_callback' => 'ampcp_api_key_ok',
+			),
+		)
+	);
+	// To samo co DELETE /scripts, dla serwerów i narzędzi, które nie przepuszczają metody DELETE.
+	register_rest_route(
+		'ampcp/v1',
+		'/scripts/delete',
+		array(
+			'methods'             => 'POST',
+			'callback'            => 'ampcp_api_scripts_delete',
+			'permission_callback' => 'ampcp_api_key_ok',
 		)
 	);
 }

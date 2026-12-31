@@ -83,6 +83,7 @@ function amptp_sync( $payload ) {
 			$wpdb->insert( $t, $data );
 			$id = (int) $wpdb->insert_id;
 			amptp_add_history( $id, $stage_no, $stage_label, $since_ymd ? $since_ymd['ymd'] : $today, $since_ymd ? 'arkusz' : 'panel', $now );
+			$wpdb->update( $t, array( 'who_since' => $since_ymd ? $since_ymd['ymd'] : $today ), array( 'id' => $id ) );
 			$stats['new_clients']++;
 			$was_who = '';
 			// Pierwsza synchronizacja wczytuje całą listę naraz – wtedy nie zgłaszamy „nowych”.
@@ -95,8 +96,18 @@ function amptp_sync( $payload ) {
 			}
 		} else {
 			$id = (int) $old->id;
+			// Klient założony przez API i potem wpisany do arkusza przechodzi pod arkusz.
+			$data['source'] = 'arkusz';
+			if ( $old->who !== $who || '' === $old->who_since ) {
+				$data['who_since'] = $today;
+			}
+			$stage_changed = (int) $old->stage_no !== $stage_no || ( 0 === $stage_no && $old->stage_label !== $stage_label );
+			if ( $stage_changed ) {
+				// Status ustawiony ręcznie dotyczył poprzedniego etapu.
+				$data = array_merge( $data, array( 'm_status' => '', 'm_reason' => '', 'm_since' => '' ) );
+			}
 			$wpdb->update( $t, $data, array( 'id' => $id ) );
-			if ( (int) $old->stage_no !== $stage_no || ( 0 === $stage_no && $old->stage_label !== $stage_label ) ) {
+			if ( $stage_changed ) {
 				// Data wejścia: „Etap od” z arkusza, jeśli ktoś ją zmienił razem z etapem; inaczej dzień synchronizacji.
 				$use_sheet = $since_ymd && $since !== $old->stage_since;
 				amptp_add_history( $id, $stage_no, $stage_label, $use_sheet ? $since_ymd['ymd'] : $today, $use_sheet ? 'arkusz' : 'panel', $now );
@@ -123,7 +134,7 @@ function amptp_sync( $payload ) {
 	}
 
 	// Klienci usunięci z arkusza przestają być widoczni; ich historia zostaje w bazie.
-	foreach ( $wpdb->get_results( "SELECT id, ckey FROM $t WHERE active = 1" ) as $c ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	foreach ( $wpdb->get_results( "SELECT id, ckey FROM $t WHERE active = 1 AND source <> 'api'" ) as $c ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( ! isset( $seen[ $c->ckey ] ) ) {
 			$wpdb->update( $t, array( 'active' => 0 ), array( 'id' => (int) $c->id ) );
 		}

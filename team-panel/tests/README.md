@@ -24,7 +24,7 @@ php tests/install.php $S/wp/site                       # raz: instalacja, aktywa
 node tests/e2e.js                                      # SHOTS=<katalog> zapisuje zrzuty ekranu
 ```
 
-Test sam czyści dane wtyczki na początku. Ostatni pełny przebieg (0.1.0): logika 80 z 80, e2e 90 z 90 asercji
+Test sam czyści dane wtyczki na początku. Ostatni pełny przebieg (0.4.0): logika 186 z 186, e2e 219 z 219 asercji
 (WordPress 6.5, PHP 8.3, SQLite).
 
 ## Czego te testy nie sprawdzają

@@ -10,27 +10,27 @@
  */
 function amptp_stages() {
 	return array(
-		1  => array( 'name' => 'Zakup', 'owner' => 'klient', 'limit' => 1, 'tbd' => true, 'done' => 'Płatność zaksięgowana' ),
-		2  => array( 'name' => 'Karta klienta', 'owner' => 'Claude', 'limit' => 1, 'tbd' => true, 'done' => 'Wiersz w „Klienci” wypełniony, Michał potwierdził pakiet' ),
-		3  => array( 'name' => 'Zapowiedź', 'owner' => 'Michał', 'limit' => 1, 'tbd' => true, 'done' => 'Michał napisał, że odezwie się Marek' ),
-		4  => array( 'name' => 'Powitanie', 'owner' => 'Claude', 'limit' => 2, 'tbd' => true, 'done' => 'SMS 1 wysłany, klient odpisał, SMS 2 z linkiem wysłany' ),
-		5  => array( 'name' => 'Nagranie i zdjęcia', 'owner' => 'klient', 'limit' => 7, 'tbd' => false, 'done' => 'Nagranie i zdjęcia w folderze klienta' ),
-		6  => array( 'name' => 'Brief klienta', 'owner' => 'Claude', 'limit' => 1, 'tbd' => true, 'done' => 'brief.md w folderze klienta' ),
-		7  => array( 'name' => 'Wybór zdjęć', 'owner' => 'Marek', 'limit' => 1, 'tbd' => true, 'done' => 'Wskazane zdjęcia do klona' ),
-		8  => array( 'name' => 'Klon i głos', 'owner' => 'Claude', 'limit' => 1, 'tbd' => true, 'done' => 'Klon i głos utworzone, konto HeyGen zapisane w karcie' ),
-		9  => array( 'name' => 'Zgoda', 'owner' => 'klient', 'limit' => 7, 'tbd' => false, 'done' => 'Klient kliknął link ze zgodą' ),
-		10 => array( 'name' => 'Próbki', 'owner' => 'Claude', 'limit' => 1, 'tbd' => true, 'done' => 'Kilka wersji próbek gotowych' ),
-		11 => array( 'name' => 'Kontrola próbek', 'owner' => 'Marek', 'limit' => 1, 'tbd' => true, 'done' => 'Próbki zatwierdzone do wysyłki' ),
-		12 => array( 'name' => 'Wybór klona', 'owner' => 'klient', 'limit' => 7, 'tbd' => false, 'done' => 'Wybrany obraz i głos' ),
+		1  => array( 'name' => 'Zakup', 'owner' => 'klient', 'limit' => 2, 'tbd' => false, 'done' => 'Płatność zaksięgowana' ),
+		2  => array( 'name' => 'Karta klienta', 'owner' => 'Claude', 'limit' => 2, 'tbd' => false, 'done' => 'Wiersz w „Klienci” wypełniony, Michał potwierdził pakiet' ),
+		3  => array( 'name' => 'Zapowiedź', 'owner' => 'Michał', 'limit' => 2, 'tbd' => false, 'done' => 'Michał napisał, że odezwie się Marek' ),
+		4  => array( 'name' => 'Powitanie', 'owner' => 'Claude', 'limit' => 2, 'tbd' => false, 'done' => 'SMS 1 wysłany, klient odpisał, SMS 2 z linkiem wysłany' ),
+		5  => array( 'name' => 'Nagranie i zdjęcia', 'owner' => 'klient', 'limit' => 2, 'tbd' => false, 'done' => 'Nagranie i zdjęcia w folderze klienta' ),
+		6  => array( 'name' => 'Brief klienta', 'owner' => 'Claude', 'limit' => 2, 'tbd' => false, 'done' => 'brief.md w folderze klienta' ),
+		7  => array( 'name' => 'Wybór zdjęć', 'owner' => 'Marek', 'limit' => 2, 'tbd' => false, 'done' => 'Wskazane zdjęcia do klona' ),
+		8  => array( 'name' => 'Klon i głos', 'owner' => 'Claude', 'limit' => 2, 'tbd' => false, 'done' => 'Klon i głos utworzone, konto HeyGen zapisane w karcie' ),
+		9  => array( 'name' => 'Zgoda', 'owner' => 'klient', 'limit' => 2, 'tbd' => false, 'done' => 'Klient kliknął link ze zgodą' ),
+		10 => array( 'name' => 'Próbki', 'owner' => 'Claude', 'limit' => 2, 'tbd' => false, 'done' => 'Kilka wersji próbek gotowych' ),
+		11 => array( 'name' => 'Kontrola próbek', 'owner' => 'Marek', 'limit' => 2, 'tbd' => false, 'done' => 'Próbki zatwierdzone do wysyłki' ),
+		12 => array( 'name' => 'Wybór klona', 'owner' => 'klient', 'limit' => 2, 'tbd' => false, 'done' => 'Wybrany obraz i głos' ),
 		13 => array( 'name' => 'Scenariusze', 'owner' => 'Claude', 'limit' => 2, 'tbd' => false, 'done' => 'Scenariusze sprawdzone i wysłane' ),
-		14 => array( 'name' => 'Akceptacja scenariuszy', 'owner' => 'klient', 'limit' => 7, 'tbd' => false, 'done' => 'Zaakceptowane albo uwagi naniesione' ),
-		15 => array( 'name' => 'Konta do publikacji', 'owner' => 'klient', 'limit' => 3, 'tbd' => false, 'done' => 'Konta podpięte w Metricoolu' ),
+		14 => array( 'name' => 'Akceptacja scenariuszy', 'owner' => 'klient', 'limit' => 3, 'tbd' => false, 'done' => 'Zaakceptowane albo uwagi naniesione' ),
+		15 => array( 'name' => 'Konta do publikacji', 'owner' => 'klient', 'limit' => 2, 'tbd' => false, 'done' => 'Konta podpięte w Metricoolu' ),
 		16 => array( 'name' => 'Film pilotażowy', 'owner' => 'Claude', 'limit' => 2, 'tbd' => false, 'done' => 'Jeden film, klient ocenił treść i styl' ),
 		17 => array( 'name' => 'Paczka filmów', 'owner' => 'Claude', 'limit' => 2, 'tbd' => false, 'done' => 'Reszta pierwszej paczki w ustalonym stylu' ),
-		18 => array( 'name' => 'Kontrola filmów', 'owner' => 'Marek', 'limit' => 1, 'tbd' => true, 'done' => 'Filmy zatwierdzone' ),
-		19 => array( 'name' => 'Akceptacja filmów', 'owner' => 'klient', 'limit' => 7, 'tbd' => false, 'done' => 'Klient zaakceptował filmy' ),
-		20 => array( 'name' => 'Dostawa', 'owner' => 'Claude', 'limit' => 2, 'tbd' => true, 'done' => 'Publikacja albo pliki z opisami w folderze klienta' ),
-		21 => array( 'name' => 'Wyniki', 'owner' => 'Claude', 'limit' => 7, 'tbd' => false, 'done' => 'Wyniki po 48 godzinach i 7 dniach zapisane' ),
+		18 => array( 'name' => 'Kontrola filmów', 'owner' => 'Marek', 'limit' => 2, 'tbd' => false, 'done' => 'Filmy zatwierdzone' ),
+		19 => array( 'name' => 'Akceptacja filmów', 'owner' => 'klient', 'limit' => 2, 'tbd' => false, 'done' => 'Klient zaakceptował filmy' ),
+		20 => array( 'name' => 'Dostawa', 'owner' => 'Claude', 'limit' => 2, 'tbd' => false, 'done' => 'Publikacja albo pliki z opisami w folderze klienta' ),
+		21 => array( 'name' => 'Wyniki', 'owner' => 'Claude', 'limit' => 0, 'tbd' => false, 'done' => 'Wyniki po 48 godzinach i 7 dniach zapisane' ),
 	);
 }
 
@@ -968,4 +968,226 @@ function amptp_recipients( $kind ) {
 /** Czy niedostarczoną wiadomość można wydać ponownie: najwyżej 5 prób, nie częściej niż co 10 minut. */
 function amptp_may_retry( $tries, $tried_ts, $now ) {
 	return $tries < 5 && ( ! $tried_ts || $now - $tried_ts >= 600 );
+}
+
+/* ---------- 0.4: grupy etapów, sygnał kolorem, cele, wyniki dzienne ---------- */
+
+/** Dziesięć kroków realizacji widocznych na liście klientów; każdy obejmuje kilka z 21 etapów. */
+function amptp_stage_groups() {
+	return array(
+		1  => array( 'Przywitanie', 1, 4 ),
+		2  => array( 'Nagranie i zdjęcia', 5, 8 ),
+		3  => array( 'Zgoda', 9, 9 ),
+		4  => array( 'Wersje klona', 10, 11 ),
+		5  => array( 'Wybór klona', 12, 12 ),
+		6  => array( 'Scenariusze do akceptacji', 13, 14 ),
+		7  => array( 'Produkcja filmów', 15, 18 ),
+		8  => array( 'Akceptacja filmów', 19, 19 ),
+		9  => array( 'Publikacja', 20, 20 ),
+		10 => array( 'Wyniki', 21, 21 ),
+	);
+}
+
+/** Etap 1–21 → array( numer kroku 1–10, nazwa ); nieznany etap → array( 0, '' ). */
+function amptp_stage_group( $stage_no ) {
+	foreach ( amptp_stage_groups() as $i => $g ) {
+		if ( $stage_no >= $g[1] && $stage_no <= $g[2] ) {
+			return array( $i, $g[0] );
+		}
+	}
+	return array( 0, '' );
+}
+
+/** Kto robi następny krok, słowami z panelu: automat / Marek / Michał / klient. */
+function amptp_doer_label( $who ) {
+	if ( 'Claude' === $who || 'Grok' === $who ) {
+		return 'automat';
+	}
+	return '' !== $who && 'inne' !== $who ? $who : 'nieprzypisane';
+}
+
+function amptp_signal_colors() {
+	return array( 'red' => 'Wymaga uwagi', 'orange' => 'W toku', 'green' => 'Na bieżąco' );
+}
+
+/**
+ * Sygnał kolorem dla klienta.
+ * Czerwony: opóźnienie względem planu albo coś czeka na człowieka. Pomarańczowy: praca w toku.
+ * Zielony: wszystko na bieżąco. Opóźnienie wygrywa ze statusem ustawionym przez API.
+ *
+ * @param array $e      Wynik amptp_evaluate().
+ * @param array $manual status ('' = brak), reason, since (RRRR-MM-DD) – ustawione przez API.
+ * @param array $ctx    who_since (RRRR-MM-DD), arrears (int), arrears_cause.
+ */
+function amptp_signal( array $e, array $manual, array $ctx ) {
+	$stage = ( $e['stage_no'] ? $e['stage_no'] . '. ' : '' ) . $e['stage_name'];
+	if ( 'late' === $e['status'] ) {
+		$over_limit = null !== $e['days'] && $e['limit'] > 0 && $e['days'] > $e['limit'];
+		if ( $over_limit ) {
+			$reason = 'Opóźnienie: etap „' . $e['stage_name'] . '” trwa ' . amptp_days_label( $e['days'] ) . ', limit ' . amptp_days_label( $e['limit'] );
+			$since  = amptp_add_days( $e['since'], $e['limit'] + 1 );
+		} else {
+			$reason = 'Termin minął: ' . $e['next_step'];
+			$since  = $e['due_ymd'];
+		}
+		return array( 'color' => 'red', 'reason' => $reason, 'since' => $since, 'source' => 'late' );
+	}
+	if ( ! empty( $ctx['arrears'] ) ) {
+		return array( 'color' => 'red', 'reason' => 'Zaległe publikacje: ' . (int) $ctx['arrears'] . ( ! empty( $ctx['arrears_cause'] ) ? ' (' . $ctx['arrears_cause'] . ')' : '' ), 'since' => '', 'source' => 'arrears' );
+	}
+	$status = isset( $manual['status'] ) ? (string) $manual['status'] : '';
+	if ( isset( amptp_signal_colors()[ $status ] ) ) {
+		return array( 'color' => $status, 'reason' => isset( $manual['reason'] ) ? (string) $manual['reason'] : '', 'since' => isset( $manual['since'] ) ? (string) $manual['since'] : '', 'source' => 'api' );
+	}
+	if ( 'Marek' === $e['who'] || 'Michał' === $e['who'] ) {
+		$gen   = 'Marek' === $e['who'] ? 'Marka' : 'Michała';
+		$since = ! empty( $ctx['who_since'] ) ? $ctx['who_since'] : $e['since'];
+		return array( 'color' => 'red', 'reason' => 'Czeka na ' . $gen . ': ' . $e['next_step'], 'since' => $since, 'source' => 'human' );
+	}
+	if ( $e['stage_no'] >= 20 ) {
+		return array( 'color' => 'green', 'reason' => 'Filmy dostarczone, nic nie czeka', 'since' => $e['since'], 'source' => 'auto' );
+	}
+	$doer = amptp_doer_label( $e['who'] );
+	return array( 'color' => 'orange', 'reason' => $stage . ' – ' . ( 'klient' === $doer ? 'czekamy na klienta' : 'robi ' . $doer ), 'since' => $e['since'], 'source' => 'auto' );
+}
+
+/** Liczba z API: „12”, 12, „12,5”, „1 200” → float; puste albo nie-liczba → null. */
+function amptp_number( $v ) {
+	if ( is_int( $v ) || is_float( $v ) ) {
+		return (float) $v;
+	}
+	$t = str_replace( array( ' ', "\xc2\xa0", ',' ), array( '', '', '.' ), trim( (string) $v ) );
+	return is_numeric( $t ) ? (float) $t : null;
+}
+
+/** Cel z formularza albo z API → czysty wiersz; null, gdy brak nazwy. */
+function amptp_clean_goal( $g, DateTimeZone $tz ) {
+	if ( ! is_array( $g ) ) {
+		return null;
+	}
+	$name = trim( preg_replace( '/\s+/', ' ', isset( $g['name'] ) ? (string) $g['name'] : '' ) );
+	if ( '' === $name ) {
+		return null;
+	}
+	$target = amptp_number( isset( $g['target'] ) ? $g['target'] : '' );
+	$done   = amptp_number( isset( $g['done'] ) ? $g['done'] : '' );
+	$due    = amptp_parse_date( isset( $g['due'] ) ? $g['due'] : '', $tz );
+	return array(
+		'name'   => function_exists( 'mb_substr' ) ? mb_substr( $name, 0, 190 ) : substr( $name, 0, 190 ),
+		'target' => null === $target ? 0.0 : max( 0.0, $target ),
+		'done'   => null === $done ? 0.0 : max( 0.0, $done ),
+		'due'    => $due ? $due['ymd'] : '',
+	);
+}
+
+/** Postęp celu: procent 0–100 i stan (done / late / open / none, gdy brak wartości docelowej). */
+function amptp_goal_progress( array $g, $today ) {
+	$target = (float) $g['target'];
+	$done   = (float) $g['done'];
+	if ( $target <= 0 ) {
+		return array( 'pct' => 0, 'state' => 'none' );
+	}
+	$pct = (int) floor( min( 100, 100 * $done / $target ) );
+	if ( $done >= $target ) {
+		return array( 'pct' => 100, 'state' => 'done' );
+	}
+	return array( 'pct' => $pct, 'state' => ! empty( $g['due'] ) && $g['due'] < $today ? 'late' : 'open' );
+}
+
+function amptp_metric_fields() {
+	return array( 'views' => 'Wyświetlenia', 'likes' => 'Polubienia', 'comments' => 'Komentarze', 'shares' => 'Udostępnienia', 'saves' => 'Zapisy', 'posts' => 'Publikacje' );
+}
+
+/** Dzienny wynik z API → czysty wiersz; null, gdy brak poprawnej daty. Pola pominięte zostają null (nie nadpisują). */
+function amptp_clean_metric( $m ) {
+	if ( ! is_array( $m ) || empty( $m['day'] ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $m['day'] ) || ! checkdate( (int) substr( $m['day'], 5, 2 ), (int) substr( $m['day'], 8, 2 ), (int) substr( $m['day'], 0, 4 ) ) ) {
+		return null;
+	}
+	$channel = strtolower( preg_replace( '/[^A-Za-z0-9_-]/', '', isset( $m['channel'] ) ? (string) $m['channel'] : '' ) );
+	$out     = array( 'day' => (string) $m['day'], 'channel' => '' !== $channel ? substr( $channel, 0, 30 ) : 'wszystkie' );
+	foreach ( amptp_metric_fields() as $f => $label ) {
+		$n         = array_key_exists( $f, $m ) ? amptp_number( $m[ $f ] ) : null;
+		$out[ $f ] = null === $n ? null : (int) max( 0, round( $n ) );
+	}
+	return $out;
+}
+
+/** Zmiana procentowa względem poprzedniego okresu; null, gdy poprzedni okres był pusty. */
+function amptp_change_pct( $cur, $prev ) {
+	return $prev > 0 ? (int) round( 100 * ( $cur - $prev ) / $prev ) : null;
+}
+
+/**
+ * Podsumowanie wyników dziennych: ostatnie 7 i 30 dni (z dniem dzisiejszym), poprzednie okresy, zmiana,
+ * seria dzienna z 30 dni i sumy po kanałach.
+ *
+ * @param array $rows Wiersze: day, channel, views, likes, comments, shares, saves, posts.
+ */
+function amptp_metrics_summary( array $rows, $today ) {
+	$keys   = array( 'views', 'engagement', 'posts', 'likes', 'comments', 'shares', 'saves' );
+	$zero   = array_fill_keys( $keys, 0 );
+	$out    = array( 'has_data' => false, 'last_day' => '', 'series' => array(), 'channels' => array() );
+	$starts = array(
+		'cur7'   => amptp_add_days( $today, -6 ),
+		'prev7'  => amptp_add_days( $today, -13 ),
+		'cur30'  => amptp_add_days( $today, -29 ),
+		'prev30' => amptp_add_days( $today, -59 ),
+	);
+	foreach ( array_keys( $starts ) as $w ) {
+		$out[ $w ] = $zero;
+	}
+	for ( $i = 29; $i >= 0; $i-- ) {
+		$out['series'][ amptp_add_days( $today, -$i ) ] = array( 'views' => 0, 'engagement' => 0, 'posts' => 0 );
+	}
+	foreach ( $rows as $r ) {
+		$day = (string) $r['day'];
+		if ( $day > $today || $day < $starts['prev30'] ) {
+			continue;
+		}
+		$v = array();
+		foreach ( array( 'views', 'posts', 'likes', 'comments', 'shares', 'saves' ) as $f ) {
+			$v[ $f ] = isset( $r[ $f ] ) ? (int) $r[ $f ] : 0;
+		}
+		$v['engagement']  = $v['likes'] + $v['comments'] + $v['shares'] + $v['saves'];
+		$out['has_data']  = true;
+		$out['last_day']  = max( $out['last_day'], $day );
+		$windows          = array( $day >= $starts['cur30'] ? 'cur30' : 'prev30' );
+		if ( $day >= $starts['cur7'] ) {
+			$windows[] = 'cur7';
+		} elseif ( $day >= $starts['prev7'] ) {
+			$windows[] = 'prev7';
+		}
+		foreach ( $windows as $w ) {
+			foreach ( $keys as $k ) {
+				$out[ $w ][ $k ] += $v[ $k ];
+			}
+		}
+		if ( isset( $out['series'][ $day ] ) ) {
+			foreach ( array( 'views', 'engagement', 'posts' ) as $k ) {
+				$out['series'][ $day ][ $k ] += $v[ $k ];
+			}
+			$ch = (string) $r['channel'];
+			if ( ! isset( $out['channels'][ $ch ] ) ) {
+				$out['channels'][ $ch ] = array( 'views' => 0, 'engagement' => 0, 'posts' => 0 );
+			}
+			foreach ( array( 'views', 'engagement', 'posts' ) as $k ) {
+				$out['channels'][ $ch ][ $k ] += $v[ $k ];
+			}
+		}
+	}
+	ksort( $out['channels'] );
+	$out['change7']  = array();
+	$out['change30'] = array();
+	foreach ( array( 'views', 'engagement', 'posts' ) as $k ) {
+		$out['change7'][ $k ]  = amptp_change_pct( $out['cur7'][ $k ], $out['prev7'][ $k ] );
+		$out['change30'][ $k ] = amptp_change_pct( $out['cur30'][ $k ], $out['prev30'][ $k ] );
+	}
+	return $out;
+}
+
+function amptp_change_label( $pct ) {
+	if ( null === $pct ) {
+		return 'brak danych z poprzedniego okresu';
+	}
+	return ( $pct > 0 ? '▲ +' : ( $pct < 0 ? '▼ −' : '= ' ) ) . abs( $pct ) . '%';
 }

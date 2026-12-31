@@ -7,9 +7,9 @@ czy mieści się w planie, następny krok i termin. Zrobiony pod telefon.
 Źródłem prawdy jest arkusz Google „CRM Michała” (zakładki „Klienci” i „Filmy”). Automaty i Claude piszą do arkusza,
 Make co godzinę wysyła jego stan do wtyczki, panel tylko pokazuje. W panelu niczego się nie edytuje.
 
-Paczka do wgrania: `dist/amp-team-panel-0.3.0.zip`. Zrzuty ekranu (dane zmyślone): `docs/`.
+Paczka do wgrania: `dist/amp-team-panel-0.4.0.zip`. Zrzuty ekranu (dane zmyślone): `docs/`.
 
-## Co jest w wersji 0.3
+## Co jest w wersji 0.4
 
 - **Dziś** – zadania na dziś i zaległe, pogrupowane po osobie (Marek, Michał, Claude, Grok, „czekamy na klienta”).
 - **Klienci** – lista: etap, od kiedy, dni w etapie i limit, na kogo czeka, status (w terminie / zagrożone / po terminie), następny krok, termin.
@@ -23,11 +23,13 @@ Paczka do wgrania: `dist/amp-team-panel-0.3.0.zip`. Zrzuty ekranu (dane zmyślon
 
 - Od 0.3: przycisk **„Odśwież teraz”** (gdy w Ustawieniach jest adres webhooka Make), **ponawianie wysyłki** na Telegram, **dwie rozmowy** (Marek i Michał) z regułą wyboru odbiorcy, zadanie **„Przełącz HeyGen”** łączone po koncie, numer **paczki** przy filmie.
 
-Aktualizacja z 0.1 lub 0.2: wgrać nowy zip przez „Dodaj nową → Wyślij wtyczkę” i potwierdzić zastąpienie. Ustawienia, sekret i historia zostają.
+- Od 0.4: **nowa lista klientów** (branża, krok realizacji 1–10, dni w etapie, następny krok i kto go robi), **sygnał kolorem** z filtrem „Wymaga mojej uwagi” i licznikami, **cele minimalne z umowy** i **zasięgi** na karcie klienta, **API dla automatów**. Opis niżej, w sekcji „Wersja 0.4”.
+
+Aktualizacja z 0.1, 0.2 lub 0.3: wgrać nowy zip przez „Dodaj nową → Wyślij wtyczkę” i potwierdzić zastąpienie. Ustawienia, sekret i historia zostają.
 
 ## Instalacja w 5 krokach
 
-1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `amp-team-panel-0.3.0.zip` → Włącz.
+1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `amp-team-panel-0.4.0.zip` → Włącz.
 2. W menu pojawia się **Team Panel**. Wejdź w zakładkę **Ustawienia** i skopiuj **Sekret**.
 3. W Make otwórz scenariusz „Team Panel – synchronizacja…” (id 9507343), kliknij ostatni moduł („Wyślij do Team Panelu”),
    w nagłówku `X-AMPTP-Secret` zamień `WKLEJ_SEKRET_Z_USTAWIEN_WTYCZKI` na skopiowany sekret, zapisz.
@@ -102,6 +104,75 @@ Jeden wiersz na film.
 - **Przyczyna zaległości**: „na nas” (zaakceptowane filmy czekają na publikację albo brak nowej paczki), „czeka na klienta”, „czeka na Marka”. Panel wnioskuje ją ze statusów filmów.
 - Zadania z rozliczenia trafiają do widoku „Dziś” i do porannej wiadomości na Telegram.
 
+## Wersja 0.4: sygnał kolorem, cele, zasięgi, API
+
+### Lista klientów
+
+Każdy klient to karta: imię i nazwisko, branża, sygnał, krok realizacji (pasek 10 kroków), etap szczegółowy, dni w etapie i limit, następny krok, kto go robi (automat / Marek / Michał / klient), termin, faza. Na górze filtr **„Wymaga mojej uwagi”** (tylko czerwone), „Wszyscy”, „W toku”, „Na bieżąco” i licznik czerwonych / pomarańczowych / zielonych. Czerwone są zawsze na początku listy.
+
+Dziesięć kroków obejmuje 21 etapów z PROCES.md: Przywitanie (1–4), Nagranie i zdjęcia (5–8), Zgoda (9), Wersje klona (10–11), Wybór klona (12), Scenariusze do akceptacji (13–14), Produkcja filmów (15–18), Akceptacja filmów (19), Publikacja (20), Wyniki (21).
+
+### Sygnał kolorem
+
+| Kolor | Kiedy | Co widać |
+|---|---|---|
+| Czerwony „Wymaga uwagi” | Przekroczony limit dni etapu albo wpisany termin; zaległe publikacje; etap czeka na Marka lub Michała; status czerwony ustawiony przez API. | Powód i „od kiedy”. |
+| Pomarańczowy „W toku” | Pracuje automat albo czekamy na klienta, w limicie. | Etap i kto pracuje. |
+| Zielony „Na bieżąco” | Etapy 20–21 bez zaległości albo status zielony z API. | – |
+
+Kolejność: opóźnienie i zaległe publikacje wygrywają ze wszystkim (także ze statusem z API); potem status z API; potem „czeka na człowieka”; reszta wyliczana. Status z API znika przy zmianie etapu. Kolor ma zawsze ikonę i słowo.
+
+**Limity dni** (Ustawienia): domyślnie 2 dni na etap, akceptacja scenariuszy u klienta (etap 14) 3 dni, etap 21 „Wyniki” bez limitu, bo trwa przez całą obsługę – tam pilnują zaległe publikacje. Jeśli limity były już zapisane w Ustawieniach w starszej wersji, zostają takie, jak zapisano.
+
+### Karta klienta
+
+- **Cele minimalne z umowy**: pozycje „cel, wartość docelowa, wykonano, termin” z paskiem postępu. Edycja w panelu („Edytuj cele”) i przez API. Panel nie ma żadnych liczb wpisanych z góry; klient bez celów ma pustą listę.
+- **Zasięgi**: wyświetlenia, zaangażowanie (polubienia + komentarze + udostępnienia + zapisy), liczba publikacji – suma z ostatnich 7 i 30 dni, zmiana wobec poprzednich 7 i 30 dni, wykres wyświetleń dzień po dniu, tabela kanałów i dni. Dane przysyła zewnętrzny automat przez API; **panel sam nie łączy się z Metricoolem**. Okno liczone do dnia dzisiejszego włącznie (czas polski).
+
+### API dla automatów
+
+Każde wywołanie ma nagłówek `X-AMPTP-Secret` (ten sam sekret co synchronizacja). `{klient}` w adresie to numer klienta z panelu (pole `id`), telefon, e-mail albo „Imię Nazwisko” zakodowane jak w adresie URL. W przykładach `$S` to sekret, `$U` to `https://aimodelspartners.com/wp-json/amptp/v1`. Dane w przykładach są zmyślone.
+
+```
+# Odczyt: wszyscy klienci (liczniki kolorów, etap, sygnał, cele). ?status=red – tylko czerwone, ?all=1 – także nieaktywni.
+curl -H "X-AMPTP-Secret: $S" "$U/clients"
+
+# Odczyt: wszystko o jednym kliencie (karta, historia etapów, cele, wyniki dzienne z 60 dni i podsumowanie).
+curl -H "X-AMPTP-Secret: $S" "$U/clients/12"
+curl -H "X-AMPTP-Secret: $S" "$U/clients/%2B15550100031"
+
+# Utworzenie albo aktualizacja klienta (szuka po client/id, telefonie, e-mailu, imieniu i nazwisku).
+curl -X POST -H "X-AMPTP-Secret: $S" -H "Content-Type: application/json" "$U/clients" -d '{
+  "name": "Nora Zapi", "phone": "+15550100031", "email": "nora@example.com", "industry": "Landscaping",
+  "purchase_date": "2031-06-09", "films_per_month": 4,
+  "stage": 4, "stage_since": "2031-06-09", "waiting": "Claude", "next_step": "SMS powitalny", "due": "2031-06-10"
+}'
+
+# Etap (numer 1–21 albo „13. Scenariusze”); „since” domyślnie dziś.
+curl -X POST -H "X-AMPTP-Secret: $S" -H "Content-Type: application/json" "$U/clients/12/stage" -d '{"stage": 13, "since": "2031-06-10"}'
+
+# Status: red / orange / green (albo czerwony / pomarańczowy / zielony) + powód + od kiedy. "auto" kasuje status ręczny.
+curl -X POST -H "X-AMPTP-Secret: $S" -H "Content-Type: application/json" "$U/clients/12/status" -d '{"status": "red", "reason": "Klient prosi o telefon", "since": "2031-06-08"}'
+curl -X POST -H "X-AMPTP-Secret: $S" -H "Content-Type: application/json" "$U/clients/12/status" -d '{"status": "auto"}'
+
+# Cele: cel o tej samej nazwie jest aktualizowany (pominięte pola zostają), nowy dopisywany. "replace": true zastępuje całą listę.
+curl -X POST -H "X-AMPTP-Secret: $S" -H "Content-Type: application/json" "$U/clients/12/goals" -d '{"goals": [
+  {"name": "Filmy w miesiącu", "target": 8, "done": 3, "due": "2031-06-30"},
+  {"name": "Publikacje tygodniowo", "target": 2, "done": 2, "due": "2031-06-14"}]}'
+curl -X POST -H "X-AMPTP-Secret: $S" -H "Content-Type: application/json" "$U/clients/12/goals" -d '{"name": "Filmy w miesiącu", "done": 5}'
+curl -H "X-AMPTP-Secret: $S" "$U/clients/12/goals"
+
+# Wyniki dzienne na kanał: jeden wiersz na (dzień, kanał). Ponowne wysłanie nadpisuje podane pola, pominięte zostają.
+curl -X POST -H "X-AMPTP-Secret: $S" -H "Content-Type: application/json" "$U/clients/12/metrics" -d '{"days": [
+  {"day": "2031-06-09", "channel": "instagram", "views": 1200, "likes": 40, "comments": 6, "shares": 3, "saves": 9, "posts": 1},
+  {"day": "2031-06-09", "channel": "tiktok", "views": 800, "likes": 25, "comments": 2, "shares": 1, "saves": 0, "posts": 1}]}'
+curl -H "X-AMPTP-Secret: $S" "$U/clients/12/metrics?from=2031-05-01"
+```
+
+Odpowiedzi: `200` z `"ok": true`; `401` zły sekret; `404` nie ma klienta; `422` brak albo zła wartość pola (komunikat po polsku w `message`). Zapis wyników zwraca `saved` i `skipped` (wiersze ze złą datą są pomijane); najwyżej 2000 wierszy w żądaniu.
+
+**Arkusz a API.** Dla klientów z arkusza źródłem prawdy zostaje arkusz: etap, „na kogo czeka”, następny krok, termin i dane karty ustawione przez API nadpisze najbliższa synchronizacja (odpowiedź zawiera wtedy pole `note`). Status, cele i wyniki dzienne żyją tylko w panelu i synchronizacja ich nie rusza. Klient utworzony przez API (`source: "api"`) nie znika przy synchronizacji; gdy pojawi się w arkuszu z tym samym telefonem lub e-mailem, przechodzi pod arkusz.
+
 ## Scenariusze Make (zespół 2175967, eu1)
 
 Wszystkie cztery są utworzone i **wyłączone**. Sekretu wtyczki nie ma w repozytorium; wkleja się go w Make (krok 3).
@@ -149,8 +220,8 @@ Wszystkie wymagają nagłówka `X-AMPTP-Secret`.
 
 ```
 tools/build.sh            # składnia PHP, testy logiki, zip w dist/
-php tests/logic-test.php  # 146 asercji
-node tests/e2e.js         # 154 asercji, opis w tests/README.md
+php tests/logic-test.php  # 186 asercji
+node tests/e2e.js         # 219 asercji, opis w tests/README.md
 ```
 
 Nie sprawdzone: działanie na serwerze aimodelspartners.com i pełny przebieg Make → wtyczka → Telegram (wymaga instalacji i sekretu).

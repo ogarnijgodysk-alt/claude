@@ -24,7 +24,8 @@ $tz  = new DateTimeZone( 'Europe/Warsaw' );
 $at  = function ( $s ) use ( $tz ) {
 	return ( new DateTime( $s, $tz ) )->getTimestamp();
 };
-$lim = amptp_default_limits();
+// Starsze testy liczą na limitach z wersji 0.1–0.3; domyślne z 0.4 sprawdzamy osobno niżej.
+$lim = array( 1 => 1, 2 => 1, 3 => 1, 4 => 2, 5 => 7, 6 => 1, 7 => 1, 8 => 1, 9 => 7, 10 => 1, 11 => 1, 12 => 7, 13 => 2, 14 => 7, 15 => 3, 16 => 2, 17 => 2, 18 => 1, 19 => 7, 20 => 2, 21 => 7 );
 $tbd = array( 1, 2, 3, 4, 6, 7, 8, 10, 11, 18, 20 );
 
 // Etapy.
@@ -305,6 +306,84 @@ eq( $ht[1]['client'], 'Ewa Fikcyjna', 'HeyGen: inne konto osobno' );
 eq( amptp_recipients( 'new' ), array( 'marek', 'michal' ), 'nowy klient: obaj' );
 eq( array( amptp_recipients( 'digest' ), amptp_recipients( 'wait' ), amptp_recipients( 'late' ) ), array( array( 'marek' ), array( 'marek' ), array( 'marek' ) ), 'po zakupie wszystko do Marka' );
 eq( array( amptp_may_retry( 0, 0, 1000 ), amptp_may_retry( 1, 1000, 1500 ), amptp_may_retry( 1, 1000, 1600 ), amptp_may_retry( 5, 1000, 99999 ) ), array( true, false, true, false ), 'ponawianie: co 10 minut, najwyżej 5 prób' );
+
+
+// ---------- 0.4: limity domyślne, kroki, sygnał kolorem, cele, wyniki dzienne ----------
+$d4 = amptp_default_limits();
+eq( array( $d4[1], $d4[13], $d4[14], $d4[19], $d4[21] ), array( 2, 2, 3, 2, 0 ), 'limity domyślne: 2 dni, akceptacja scenariuszy 3, wyniki bez limitu' );
+$none = true;
+foreach ( amptp_stages() as $st ) {
+	$none = $none && ! $st['tbd'];
+}
+ok( $none, 'żaden limit nie jest już „do ustalenia”' );
+eq( array( amptp_stage_group( 1 ), amptp_stage_group( 8 ), amptp_stage_group( 9 ), amptp_stage_group( 11 ), amptp_stage_group( 12 ), amptp_stage_group( 14 ), amptp_stage_group( 17 ), amptp_stage_group( 19 ), amptp_stage_group( 20 ), amptp_stage_group( 21 ), amptp_stage_group( 0 ) ), array( array( 1, 'Przywitanie' ), array( 2, 'Nagranie i zdjęcia' ), array( 3, 'Zgoda' ), array( 4, 'Wersje klona' ), array( 5, 'Wybór klona' ), array( 6, 'Scenariusze do akceptacji' ), array( 7, 'Produkcja filmów' ), array( 8, 'Akceptacja filmów' ), array( 9, 'Publikacja' ), array( 10, 'Wyniki' ), array( 0, '' ) ), 'dziesięć kroków obejmuje 21 etapów' );
+eq( array( amptp_doer_label( 'Claude' ), amptp_doer_label( 'Grok' ), amptp_doer_label( 'Marek' ), amptp_doer_label( 'klient' ), amptp_doer_label( '' ) ), array( 'automat', 'automat', 'Marek', 'klient', 'nieprzypisane' ), 'kto robi krok' );
+
+$ev = function ( $stage, $since, $waiting, $next = '', $due = '' ) use ( $d4, $at, $tz ) {
+	return amptp_evaluate( array( 'stage_no' => $stage, 'stage_label' => (string) $stage, 'stage_since' => $since, 'waiting' => $waiting, 'next_step' => $next, 'due' => $due ), $d4, array(), $at( '2031-06-10 12:00' ), $tz );
+};
+$nom = array( 'status' => '', 'reason' => '', 'since' => '' );
+$sg  = amptp_signal( $ev( 13, '2031-06-09', 'Claude' ), $nom, array() );
+eq( array( $sg['color'], $sg['source'] ), array( 'orange', 'auto' ), 'sygnał: automat pracuje w limicie – pomarańczowy' );
+ok( false !== strpos( $sg['reason'], 'automat' ), 'sygnał pomarańczowy mówi, kto pracuje' );
+$sg = amptp_signal( $ev( 14, '2031-06-07', 'klient' ), $nom, array() );
+eq( $sg['color'], 'orange', 'sygnał: scenariusze u klienta, dzień 3 z 3 – jeszcze w limicie' );
+$sg = amptp_signal( $ev( 14, '2031-06-06', 'klient' ), $nom, array() );
+eq( array( $sg['color'], $sg['source'], $sg['since'] ), array( 'red', 'late', '2031-06-10' ), 'sygnał: scenariusze u klienta 4 dni – czerwony od dnia przekroczenia' );
+ok( false !== strpos( $sg['reason'], 'trwa 4 dni, limit 3 dni' ), 'sygnał: powód opóźnienia z liczbami' );
+$sg = amptp_signal( $ev( 13, '2031-06-07', 'Claude' ), $nom, array() );
+eq( $sg['color'], 'red', 'sygnał: etap 13 trwa 3 dni przy limicie 2 – czerwony' );
+$sg = amptp_signal( $ev( 11, '2031-06-09', 'Marek', 'Zatwierdź próbki' ), $nom, array( 'who_since' => '2031-06-10' ) );
+eq( array( $sg['color'], $sg['source'], $sg['reason'], $sg['since'] ), array( 'red', 'human', 'Czeka na Marka: Zatwierdź próbki', '2031-06-10' ), 'sygnał: czeka na człowieka – czerwony, co i od kiedy' );
+$sg = amptp_signal( $ev( 3, '2031-06-10', 'Michał' ), $nom, array() );
+eq( array( $sg['color'], $sg['since'] ), array( 'red', '2031-06-10' ), 'sygnał: czeka na Michała, „od” z daty etapu gdy brak innej' );
+$sg = amptp_signal( $ev( 13, '2031-06-09', 'Claude' ), array( 'status' => 'red', 'reason' => 'Klient prosi o telefon', 'since' => '2031-06-08' ), array() );
+eq( array( $sg['color'], $sg['source'], $sg['reason'], $sg['since'] ), array( 'red', 'api', 'Klient prosi o telefon', '2031-06-08' ), 'sygnał z API: czerwony z powodem i datą' );
+$sg = amptp_signal( $ev( 11, '2031-06-09', 'Marek' ), array( 'status' => 'green', 'reason' => 'Załatwione', 'since' => '2031-06-10' ), array() );
+eq( $sg['color'], 'green', 'sygnał z API wygrywa z „czeka na człowieka”' );
+$sg = amptp_signal( $ev( 13, '2031-06-01', 'Claude' ), array( 'status' => 'green', 'reason' => '', 'since' => '' ), array() );
+eq( array( $sg['color'], $sg['source'] ), array( 'red', 'late' ), 'przekroczony limit wygrywa ze statusem z API' );
+$sg = amptp_signal( $ev( 21, '2031-05-01', 'Claude' ), $nom, array() );
+eq( $sg['color'], 'green', 'sygnał: etap wyników bez zaległości – zielony' );
+$sg = amptp_signal( $ev( 21, '2031-05-01', 'Claude' ), $nom, array( 'arrears' => 3, 'arrears_cause' => 'na nas: brak nowej paczki' ) );
+eq( array( $sg['color'], $sg['reason'] ), array( 'red', 'Zaległe publikacje: 3 (na nas: brak nowej paczki)' ), 'sygnał: zaległe publikacje – czerwony' );
+$sg = amptp_signal( $ev( 13, '2031-06-09', 'Claude', 'Wyślij scenariusze', '2031-06-09' ), $nom, array() );
+eq( array( $sg['color'], $sg['reason'], $sg['since'] ), array( 'red', 'Termin minął: Wyślij scenariusze', '2031-06-09' ), 'sygnał: minął wpisany termin' );
+
+eq( array( amptp_number( '12' ), amptp_number( '2,5' ), amptp_number( '1 200' ), amptp_number( 7 ), amptp_number( '' ), amptp_number( 'osiem' ) ), array( 12.0, 2.5, 1200.0, 7.0, null, null ), 'liczby z formularza i API' );
+eq( amptp_clean_goal( array( 'name' => '  Filmy   w miesiącu ', 'target' => '8', 'done' => '3', 'due' => '30.06.2031' ), $tz ), array( 'name' => 'Filmy w miesiącu', 'target' => 8.0, 'done' => 3.0, 'due' => '2031-06-30' ), 'cel: czyszczenie pól' );
+eq( amptp_clean_goal( array( 'name' => '', 'target' => 8 ), $tz ), null, 'cel bez nazwy odrzucony' );
+eq( amptp_clean_goal( array( 'name' => 'X', 'target' => -5, 'done' => 'abc', 'due' => 'kiedyś' ), $tz ), array( 'name' => 'X', 'target' => 0.0, 'done' => 0.0, 'due' => '' ), 'cel: złe wartości nie przechodzą' );
+eq( amptp_goal_progress( array( 'target' => 8, 'done' => 3, 'due' => '2031-06-30' ), '2031-06-10' ), array( 'pct' => 37, 'state' => 'open' ), 'postęp celu w toku' );
+eq( amptp_goal_progress( array( 'target' => 8, 'done' => 9, 'due' => '2031-06-01' ), '2031-06-10' ), array( 'pct' => 100, 'state' => 'done' ), 'cel wykonany z nadwyżką: 100%' );
+eq( amptp_goal_progress( array( 'target' => 8, 'done' => 7, 'due' => '2031-06-09' ), '2031-06-10' ), array( 'pct' => 87, 'state' => 'late' ), 'cel po terminie' );
+eq( amptp_goal_progress( array( 'target' => 8, 'done' => 7, 'due' => '2031-06-10' ), '2031-06-10' ), array( 'pct' => 87, 'state' => 'open' ), 'termin dziś to jeszcze nie po terminie' );
+eq( amptp_goal_progress( array( 'target' => 0, 'done' => 7, 'due' => '' ), '2031-06-10' ), array( 'pct' => 0, 'state' => 'none' ), 'cel bez wartości docelowej' );
+
+eq( amptp_clean_metric( array( 'day' => '2031-06-09', 'channel' => 'Instagram', 'views' => '1 200', 'likes' => 10, 'posts' => 1 ) ), array( 'day' => '2031-06-09', 'channel' => 'instagram', 'views' => 1200, 'likes' => 10, 'comments' => null, 'shares' => null, 'saves' => null, 'posts' => 1 ), 'wynik dzienny: pola pominięte zostają puste' );
+eq( amptp_clean_metric( array( 'day' => '2031-02-30', 'views' => 5 ) ), null, 'wynik dzienny: nieistniejąca data odrzucona' );
+eq( amptp_clean_metric( array( 'day' => '9.06.2031', 'views' => 5 ) ), null, 'wynik dzienny: data w złym zapisie odrzucona' );
+$cm = amptp_clean_metric( array( 'day' => '2031-06-09', 'views' => -4 ) );
+eq( array( $cm['channel'], $cm['views'] ), array( 'wszystkie', 0 ), 'wynik dzienny: brak kanału i liczba ujemna' );
+eq( array( amptp_change_pct( 150, 100 ), amptp_change_pct( 50, 100 ), amptp_change_pct( 10, 0 ), amptp_change_pct( 0, 0 ) ), array( 50, -50, null, null ), 'zmiana procentowa; brak poprzedniego okresu to brak danych' );
+eq( array( amptp_change_label( 50 ), amptp_change_label( -12 ), amptp_change_label( 0 ), amptp_change_label( null ) ), array( '▲ +50%', '▼ −12%', '= 0%', 'brak danych z poprzedniego okresu' ), 'zapis zmiany' );
+$mrows = array();
+for ( $i = 0; $i < 60; $i++ ) {
+	// Ostatnie 7 dni: 200 wyświetleń dziennie, wcześniej 100.
+	$mrows[] = array( 'day' => amptp_add_days( '2031-06-10', -$i ), 'channel' => 'instagram', 'views' => $i < 7 ? 200 : 100, 'likes' => 4, 'comments' => 3, 'shares' => 2, 'saves' => 1, 'posts' => 0 === $i % 7 ? 1 : 0 );
+}
+$mrows[] = array( 'day' => '2031-06-10', 'channel' => 'tiktok', 'views' => 50, 'likes' => 0, 'comments' => 0, 'shares' => 0, 'saves' => 0, 'posts' => 1 );
+$mrows[] = array( 'day' => '2031-06-11', 'channel' => 'tiktok', 'views' => 9999, 'likes' => 0, 'comments' => 0, 'shares' => 0, 'saves' => 0, 'posts' => 0 );
+$mrows[] = array( 'day' => '2031-01-01', 'channel' => 'tiktok', 'views' => 9999, 'likes' => 0, 'comments' => 0, 'shares' => 0, 'saves' => 0, 'posts' => 0 );
+$ms4 = amptp_metrics_summary( $mrows, '2031-06-10' );
+eq( array( $ms4['cur7']['views'], $ms4['prev7']['views'], $ms4['change7']['views'] ), array( 1450, 700, 107 ), 'wyniki: 7 dni wobec poprzednich 7' );
+eq( array( $ms4['cur30']['views'], $ms4['prev30']['views'], $ms4['change30']['views'] ), array( 3750, 3000, 25 ), 'wyniki: 30 dni wobec poprzednich 30' );
+eq( array( $ms4['cur7']['engagement'], $ms4['cur30']['engagement'], $ms4['cur30']['likes'], $ms4['change30']['engagement'] ), array( 70, 300, 120, 0 ), 'wyniki: zaangażowanie = polubienia + komentarze + udostępnienia + zapisy' );
+eq( array( $ms4['cur7']['posts'], $ms4['cur30']['posts'] ), array( 2, 6 ), 'wyniki: publikacje' );
+eq( array( count( $ms4['series'] ), $ms4['series']['2031-06-10']['views'], $ms4['series']['2031-05-12']['views'], $ms4['last_day'] ), array( 30, 250, 100, '2031-06-10' ), 'wyniki: seria 30 dni, dni z przyszłości i sprzed okna pominięte' );
+eq( array( array_keys( $ms4['channels'] ), $ms4['channels']['tiktok']['views'] ), array( array( 'instagram', 'tiktok' ), 50 ), 'wyniki: sumy po kanałach' );
+$ms0 = amptp_metrics_summary( array(), '2031-06-10' );
+eq( array( $ms0['has_data'], $ms0['cur7']['views'], $ms0['change7']['views'] ), array( false, 0, null ), 'wyniki: brak danych' );
 
 echo "logika: $pass z " . ( $pass + $fail ) . " asercji\n";
 exit( $fail ? 1 : 0 );

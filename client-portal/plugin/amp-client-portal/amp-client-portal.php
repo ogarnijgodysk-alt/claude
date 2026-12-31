@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AI Models Partners – Client Portal
  * Description:       Strony klienta pod stałym, prywatnym linkiem: „Your scripts” (akceptacja scenariuszy), „Your videos” (akceptacja filmów i uwagi) oraz „Send us your footage” (wysyłka materiałów na Dysk Google). Panel obsługi: Portal klienta.
- * Version:           0.3.2
+ * Version:           0.3.3
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            AI Models Partners
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AMPCP_VERSION', '0.3.2' );
+define( 'AMPCP_VERSION', '0.3.3' );
 define( 'AMPCP_FILE', __FILE__ );
 define( 'AMPCP_DIR', plugin_dir_path( __FILE__ ) );
 

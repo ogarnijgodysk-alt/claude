@@ -1,4 +1,4 @@
-# Client Portal – AI Models Partners (wersja 0.3.2)
+# Client Portal – AI Models Partners (wersja 0.3.3)
 
 Osobna wtyczka WordPress z trzema stronami dla klienta pod stałym, prywatnym linkiem (bez logowania, po angielsku, pod telefon)
 i panelem dla obsługi (po polsku).
@@ -21,6 +21,15 @@ i panelem dla obsługi (po polsku).
   - `/wp-json/ampcp/v1/scripts` (od 0.3.0): wstaw paczkę scenariuszy; statusy i uwagi; od 0.3.2 `DELETE` wycofuje scenariusz.
   - `/wp-json/ampcp/v1/videos` (od 0.3.1): dodaj film z linku YouTube'a; statusy i uwagi.
 
+Zmiany w 0.3.3 (poprawka stron klienta, bez zmian w danych i wejściach dla automatu):
+- strona „Your scripts" wołała adres z podwójnym ukośnikiem (`…/ampcp/v1//script-feedback`); teraz wszystkie trzy strony
+  składają adres zawsze z jednym ukośnikiem;
+- gdy zapis się nie uda (brak sieci, błąd serwera, odpowiedź WordPressa zamiast naszej), strona ponawia próbę raz po 2 sekundach;
+  jeśli i ta się nie uda, klient widzi „We couldn't save that. Please try again in a minute.", a przycisk zostaje aktywny.
+  Surowe komunikaty serwera (np. „No route was found…") nie są już pokazywane;
+- jeśli pierwsza próba doszła, a zginęła tylko odpowiedź, ponowienie nie zapisuje drugiej decyzji: strona odświeża się
+  i pokazuje stan z serwera.
+
 Zmiany w 0.3.2: automat może wycofać scenariusz (`DELETE /wp-json/ampcp/v1/scripts`) i wyłączyć albo włączyć klienta
 (`"active": false` / `true` w `POST /clients`). Dane, linki i klucz bez zmian.
 
@@ -34,7 +43,7 @@ Zmiany w 0.2.0: link YouTube'a jako źródło filmu, pole „Format (YouTube)", 
 
 ## Wdrożenie (około 15 minut)
 
-1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `dist/amp-client-portal-0.3.2.zip` → Włącz.
+1. WordPress → Wtyczki → Dodaj nową → Wyślij wtyczkę → `dist/amp-client-portal-0.3.3.zip` → Włącz.
    Aktualizacja z wcześniejszej wersji: wgraj nowy zip i potwierdź zastąpienie wtyczki; dane i linki klientów zostają.
 2. **Portal klienta → Ustawienia**: kliknij „Kopiuj kod".
 3. [script.google.com](https://script.google.com/) na koncie z folderem „Client Uploads" → Nowy projekt → wklej kod w miejsce Code.gs.

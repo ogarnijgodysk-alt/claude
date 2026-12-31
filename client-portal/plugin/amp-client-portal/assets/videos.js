@@ -36,15 +36,32 @@
     sec = Math.max(0, Math.round(sec));
     return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
   }
-  function post(path, body) {
-    body.token = CFG.token;
-    return fetch(CFG.api + path, {
+  var GENERIC = 'We couldn’t save that. Please try again in a minute.';
+  // Adres zawsze z jednym ukośnikiem między bazą a ścieżką, niezależnie od tego, jak je zapisano.
+  function apiUrl(path) {
+    return String(CFG.api || '').replace(/\/+$/, '') + '/' + String(path).replace(/^\/+/, '');
+  }
+  // Jedna próba. Wynik: odpowiedź naszego API (zawsze ma pole ok: true/false) albo tekst 'network' / 'foreign',
+  // gdy nie ma sieci albo odpowiedział ktoś inny niż nasze API (błąd WordPressa, serwera, strona HTML).
+  function attempt(path, body) {
+    return fetch(apiUrl(path), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'omit',
       body: JSON.stringify(body)
     }).then(function (r) {
-      return r.json().catch(function () { return { ok: false, message: 'Something went wrong. Please try again.' }; });
+      return r.json().then(function (j) { return j && typeof j.ok === 'boolean' ? j : 'foreign'; }, function () { return 'foreign'; });
+    }, function () { return 'network'; });
+  }
+  // Gdy zapis się nie udał (brak sieci, błąd serwera), ponawiamy raz po 2 sekundach. Nigdy nie odrzuca obietnicy
+  // i nigdy nie oddaje surowego komunikatu serwera: klient widzi nasz tekst.
+  function post(path, body) {
+    body.token = CFG.token;
+    return attempt(path, body).then(function (res) {
+      if (typeof res === 'object') return res;
+      return new Promise(function (done) { setTimeout(done, 2000); }).then(function () { return attempt(path, body); }).then(function (res2) {
+        return typeof res2 === 'object' ? res2 : { ok: false, code: 'unreachable', message: GENERIC };
+      });
     });
   }
 
@@ -294,12 +311,12 @@
         .then(function (res) {
           if (res.ok && res.video) { replaceCard(res.video); return; }
           if (res.code === 'stale') { location.reload(); return; }
-          throw new Error(res.message || 'Something went wrong. Please try again.');
+          throw new Error(res.message || GENERIC);
         })
         .catch(function (e) {
           state.busy = false;
           btnConfirm.disabled = btnSendNotes.disabled = false;
-          showError(e && e.message && e.message !== 'Failed to fetch' ? e.message : 'No connection. Please try again.');
+          showError(e && e.message && e.message !== 'Failed to fetch' ? e.message : GENERIC);
         });
     }
     return wrap;

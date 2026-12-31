@@ -44,12 +44,35 @@
 
   /* ---------- połączenia ---------- */
 
-  function wp(path, body) {
-    body.token = CFG.token;
-    return fetch(CFG.api + path, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', body: JSON.stringify(body)
+  var GENERIC = 'We couldn’t save that. Please try again in a minute.';
+  // Adres zawsze z jednym ukośnikiem między bazą a ścieżką, niezależnie od tego, jak je zapisano.
+  function apiUrl(path) {
+    return String(CFG.api || '').replace(/\/+$/, '') + '/' + String(path).replace(/^\/+/, '');
+  }
+  // Jedna próba. Wynik: odpowiedź naszego API (zawsze ma pole ok: true/false) albo tekst 'network' / 'foreign',
+  // gdy nie ma sieci albo odpowiedział ktoś inny niż nasze API (błąd WordPressa, serwera, strona HTML).
+  function attempt(path, body) {
+    return fetch(apiUrl(path), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'omit',
+      body: JSON.stringify(body)
     }).then(function (r) {
-      return r.json().catch(function () { return { ok: false, message: 'Something went wrong. Please try again.' }; });
+      return r.json().then(function (j) { return j && typeof j.ok === 'boolean' ? j : 'foreign'; }, function () { return 'foreign'; });
+    }, function () { return 'network'; });
+  }
+  // Ponawiamy raz po 2 sekundach. Przy zwykłym braku sieci nie wiadomo, czy serwer dostał pierwszą próbę, więc wywołania,
+  // których nie wolno powtórzyć w ciemno (onlyIfNotRun: założenie paczki), ponawiamy tylko wtedy, gdy na pewno nie doszły.
+  // Nigdy nie odrzuca obietnicy i nigdy nie oddaje surowego komunikatu serwera.
+  function wp(path, body, onlyIfNotRun) {
+    body.token = CFG.token;
+    var failed = { ok: false, code: 'unreachable', message: GENERIC };
+    return attempt(path, body).then(function (res) {
+      if (typeof res === 'object') return res;
+      if (onlyIfNotRun && res === 'network') return failed;
+      return sleep(2000).then(function () { return attempt(path, body); }).then(function (res2) {
+        return typeof res2 === 'object' ? res2 : failed;
+      });
     });
   }
   // Skrypt Google: zwykły POST bez nagłówków (bez zapytania wstępnego CORS), jak w aplikacji nagrywania.
@@ -311,8 +334,8 @@
           batch: S.batch || '',
           note: noteText,
           files: fresh.map(function (i) { return { name: i.name, size: i.size, voice: !!i.voice }; })
-        });
-        if (!res.ok) throw new Error(res.message || 'Something went wrong. Please try again.');
+        }, true);
+        if (!res.ok) throw new Error(res.message || GENERIC);
         S.batch = res.batch;
         fresh.forEach(function (item, idx) {
           var t = res.tickets[idx] || { error: 'x', message: 'Could not prepare this file.' };
@@ -378,7 +401,7 @@
       pick.hidden = false;
       sendBtn.hidden = false;
       note.readOnly = false;
-      showError(e4 && e4.message && e4.message !== 'Failed to fetch' ? e4.message : 'No connection. Please try again.');
+      showError(e4 && e4.message && e4.message !== 'Failed to fetch' ? e4.message : GENERIC);
       sendBtn.textContent = 'Try again';
       sendBtn.disabled = false;
     }
@@ -386,8 +409,9 @@
   function confirmFile(item) {
     var body = { batch: S.batch, ticket: item.ticket, file_id: item.fileId, receipt: item.receipt, folder_url: item.folderUrl || '' };
     // Plik jest już na Dysku; potwierdzenie do WordPressa ponawiamy kilka razy.
-    return wp('upload/file', body).catch(function () { return sleep(2000).then(function () { return wp('upload/file', body); }); })
-      .catch(function () { return sleep(5000).then(function () { return wp('upload/file', body); }); });
+    return wp('upload/file', body).then(function (res) {
+      return res.code === 'unreachable' ? sleep(5000).then(function () { return wp('upload/file', body); }) : res;
+    });
   }
   function releaseWake() { try { if (S.wake) S.wake.release(); } catch (e) { /* nic */ } S.wake = null; }
   function renderVoiceLocked() {

@@ -14,7 +14,7 @@
     approved: 'Approved',
     changes: 'Changes requested'
   };
-  var GENERIC = 'Something went wrong. Please try again.';
+  var GENERIC = 'We couldn’t save that. Please try again in a minute.';
 
   function el(tag, attrs, children) {
     var n = document.createElement(tag);
@@ -28,15 +28,31 @@
     (children || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return n;
   }
-  function post(path, body) {
-    body.token = CFG.token;
-    return fetch(CFG.api + path, {
+  // Adres zawsze z jednym ukośnikiem między bazą a ścieżką, niezależnie od tego, jak je zapisano.
+  function apiUrl(path) {
+    return String(CFG.api || '').replace(/\/+$/, '') + '/' + String(path).replace(/^\/+/, '');
+  }
+  // Jedna próba. Wynik: odpowiedź naszego API (zawsze ma pole ok: true/false) albo tekst 'network' / 'foreign',
+  // gdy nie ma sieci albo odpowiedział ktoś inny niż nasze API (błąd WordPressa, serwera, strona HTML).
+  function attempt(path, body) {
+    return fetch(apiUrl(path), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'omit',
       body: JSON.stringify(body)
     }).then(function (r) {
-      return r.json().catch(function () { return { ok: false, message: GENERIC }; });
+      return r.json().then(function (j) { return j && typeof j.ok === 'boolean' ? j : 'foreign'; }, function () { return 'foreign'; });
+    }, function () { return 'network'; });
+  }
+  // Gdy zapis się nie udał (brak sieci, błąd serwera), ponawiamy raz po 2 sekundach. Nigdy nie odrzuca obietnicy
+  // i nigdy nie oddaje surowego komunikatu serwera: klient widzi nasz tekst.
+  function post(path, body) {
+    body.token = CFG.token;
+    return attempt(path, body).then(function (res) {
+      if (typeof res === 'object') return res;
+      return new Promise(function (done) { setTimeout(done, 2000); }).then(function () { return attempt(path, body); }).then(function (res2) {
+        return typeof res2 === 'object' ? res2 : { ok: false, code: 'unreachable', message: GENERIC };
+      });
     });
   }
   function waiting() {
@@ -114,15 +130,17 @@
       }
       busy(true);
       showError('');
-      post('/script-feedback', { script_id: s.id, version: s.version, decision: decision, comment: decision === 'changes' ? comment : '' })
+      post('script-feedback', { script_id: s.id, version: s.version, decision: decision, comment: decision === 'changes' ? comment : '' })
         .then(function (res) {
           if (res && res.ok && res.script) { replaceScript(res.script); return; }
+          // Scenariusz ma już decyzję albo nową wersję (np. pierwsza próba doszła, a odpowiedź zginęła): pokaż stan z serwera.
+          if (res && res.code === 'stale') { location.reload(); return; }
           busy(false);
           showError((res && res.message) || GENERIC);
         })
         .catch(function () {
           busy(false);
-          showError('No connection. Please check your internet and try again.');
+          showError(GENERIC);
         });
     }
 
@@ -163,7 +181,7 @@
     var list = waiting().map(function (s) { return { id: s.id, version: s.version }; });
     btnAllYes.disabled = true;
     allError.hidden = true;
-    post('/scripts-approve-all', { scripts: list })
+    post('scripts-approve-all', { scripts: list })
       .then(function (res) {
         btnAllYes.disabled = false;
         if (res && res.ok && res.scripts) {
@@ -177,7 +195,7 @@
       })
       .catch(function () {
         btnAllYes.disabled = false;
-        allError.textContent = 'No connection. Please check your internet and try again.';
+        allError.textContent = GENERIC;
         allError.hidden = false;
       });
   }

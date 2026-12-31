@@ -39,6 +39,8 @@ Stan: wersja pilotażowa dla 2–3 klientów. Część kroków jest ręczna i je
 24. **Scenariusze łańcuchem przez Dysk, bez API** (decyzja Marka 30.12). W folderze „Grok – zadania”: ZADANIE (Claude) → WYNIK (Grok: research w sieci, scenariusze, paczka zdjęć z licencjami, lista ujęć do wygenerowania) → KOREKTA (ChatGPT: poprawione scenariusze, pliki „OBRAZ – …”) → FINAL (Grok: sprawdza zmiany ChatGPT i fakty, wersja ostateczna). Claude ocenia dopiero FINAL i pokazuje go Markowi. Przegląd co 2 godziny zgłasza, gdzie łańcuch stoi dłużej niż 6 godzin.
 25. **Wyniki z Metricoola dla Groka i ChatGPT** (decyzja Marka 31.12). Nadzorca codziennie tworzy w folderze „Grok – zadania" dokument „WYNIKI – <klient> – Metricool – stan na RRRR-MM-DD" dla każdej marki: obserwujący, opublikowane filmy z liczbami per kanał, co działa, wnioski do scenariuszy, braki danych. Grok czyta go przed pisaniem scenariuszy, ChatGPT przy korekcie.
 26. **Każdy scenariusz ma dać widzowi konkretny wniosek i powód do komentarza** (wniosek po filmie o Kubie, 31.12). Scenariusz kończący się na „za wcześnie, by oceniać" wraca do poprawy.
+27. **Film dopiero po akceptacji scenariusza przez klienta** (decyzja Marka 31.12). Scenariusze ocenione przez Claude'a trafiają na stronę klienta; klient dostaje wiadomość z linkiem, akceptuje każdy scenariusz albo wpisuje uwagi. Nagranie i montaż ruszają dopiero dla scenariuszy zaakceptowanych na stronie. Zmieniony tekst wcześniej zaakceptowanego scenariusza wymaga ponownej akceptacji.
+28. **Powiadomienie na Telegram**, gdy coś czeka na decyzję Marka (jedna krótka wiadomość na przebieg).
 
 ## Role
 
